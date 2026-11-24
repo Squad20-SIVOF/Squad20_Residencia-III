@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
 import { RequestForm } from './components/RequestForm'
 import { RouteCard } from './components/RouteCard'
-import { BackLink } from '@/components/BackLink/BackLink'
 import { REQUEST_FORM_ID, requestFieldId, useRequestForm } from './hooks/useRequestForm'
 import { createRequest } from './services/requestService'
 import type { RequestInput } from './types'
@@ -47,14 +46,24 @@ export function RequestFormPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
-        <PageHeader
-          title="Solicitar Veículo"
-          breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
-          subtitle="Preencha os dados abaixo para reservar um veículo oficial do setor SVO."
-        />
-        <p>Envio demonstrativo: este formulário ainda não registra solicitações.</p>
-      </div>
+      <PageHeader
+        className={styles.header}
+        title="Solicitar Veículo"
+        breadcrumb={
+          <>
+            <p>A solicitação será enviada para aprovação do gestor.</p>
+            <nav className={styles.breadcrumbLinks} aria-label="Navegação de viagens">
+              <Link to="/viagens" className={styles.backLink}>
+                <span aria-hidden="true">←</span> Voltar para o Painel de Viagens
+              </Link>
+              <Link to="/viagens/solicitacoes" className={styles.backLink}>
+                Ver solicitações pendentes
+              </Link>
+            </nav>
+          </>
+        }
+        subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
+      />
 
       <RouteCard
         className={styles.route}

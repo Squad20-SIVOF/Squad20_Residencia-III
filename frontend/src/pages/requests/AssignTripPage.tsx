@@ -87,6 +87,7 @@ export function AssignTripPage() {
   )
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [returnAt, setReturnAt] = useState('')
 
   const allVehicles = vehicles.status === 'success' ? vehicles.data : []
   const allDrivers = drivers.status === 'success' ? drivers.data : []
@@ -122,6 +123,7 @@ export function AssignTripPage() {
           requestId: id,
           vehicleId: selectedVehicle.id,
           driverId: selectedDriver.id,
+          ...(returnAt ? { returnAt: new Date(returnAt).toISOString() } : {}),
         })
       }
       setSaveStatus('saved')
@@ -165,6 +167,15 @@ export function AssignTripPage() {
         />
       )}
       {request.status === 'success' && <AssignmentSummary request={request.data} />}
+      <label>
+        Retorno previsto (preencha se não informado na solicitação)
+        <input
+          type="datetime-local"
+          value={returnAt}
+          onChange={(event) => setReturnAt(event.target.value)}
+          disabled={saveStatus !== 'idle'}
+        />
+      </label>
 
       <div className={styles.columns}>
         <ResourceColumn
@@ -225,8 +236,14 @@ export function AssignTripPage() {
             </Link>
           }
         >
-          Atribuição registrada (demonstrativo): {vehicleLabel} com {selectedDriver?.name}
-          . A seleção vale só nesta tela.
+          {example ? (
+            <>
+              Atribuição de demonstração: {vehicleLabel} com {selectedDriver?.name}.
+              A seleção vale só nesta tela.
+            </>
+          ) : (
+            <>Viagem agendada: {vehicleLabel} com {selectedDriver?.name}.</>
+          )}
         </Alert>
       )}
 
