@@ -1,6 +1,7 @@
+import { chooseOption } from '@/test/chooseOption'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from './App'
 
@@ -44,6 +45,19 @@ test('renderiza a página de login em /login', () => {
 
   expect(screen.getByRole('heading', { name: /login/i })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /confirmar/i })).toBeInTheDocument()
+})
+
+test('atualiza o título da aba ao sair de Notificações para Usuários e permissões', async () => {
+  render(
+    <MemoryRouter initialEntries={['/notificacoes']}>
+      <Link to="/usuarios">Abrir usuários</Link>
+      <AppRoutes />
+    </MemoryRouter>,
+  )
+
+  expect(document.title).toBe('Notificações — SIVOF Manager')
+  await userEvent.click(screen.getByRole('link', { name: 'Abrir usuários' }))
+  expect(document.title).toBe('Usuários e permissões — SIVOF Manager')
 })
 
 test('renderiza o início dentro do menu lateral', async () => {
@@ -112,9 +126,9 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
   expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
 
-  await user.selectOptions(screen.getByLabelText('Período'), 'Mês anterior')
-  await user.selectOptions(screen.getByLabelText('Tipo de Relatório'), 'Manutenção')
-  await user.selectOptions(screen.getByLabelText('Veículo/Motorista'), 'ABC-1234')
+  await chooseOption(user, screen.getByLabelText('Período'), 'Mês anterior')
+  await chooseOption(user, screen.getByLabelText('Tipo de Relatório'), 'Manutenção')
+  await chooseOption(user, screen.getByLabelText('Veículo/Motorista'), 'ABC-1234')
   expect(
     screen.getByRole('heading', { name: 'Relatório de Viagens — Este mês' }),
   ).toBeVisible()

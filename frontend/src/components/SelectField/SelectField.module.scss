@@ -17,14 +17,13 @@
   @include visually-hidden;
 }
 
-.select {
+.native {
   width: 100%;
   min-height: $touch-target;
   padding: $space-2 2rem $space-2 0.75rem;
-  font-size: $font-size-body; // mínimo de 16 px: evita o zoom automático no iOS
+  font-size: $font-size-body;
   text-overflow: ellipsis;
   background-color: $color-surface;
-  // Seta (chevron) desenhada à mão em SVG inline
   background-image: var(
     --select-chevron,
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%235b6575' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round' d='M4 6l4 4 4-4'/%3E%3C/svg%3E")
@@ -39,10 +38,146 @@
   &:focus-visible {
     border-color: $color-primary;
   }
+
+  &[aria-invalid='true'] {
+    border-color: $color-error;
+  }
 }
 
-.selectInvalid {
-  border-color: $color-error;
+.picker {
+  position: relative;
+  min-width: 0;
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--select-height, #{$touch-target});
+  padding: $space-2 $space-3;
+  padding-inline-start: var(--select-padding-start, #{$space-3});
+  color: $color-text;
+  background: var(--select-background, #{$color-surface});
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  font: inherit;
+  font-size: var(--select-font-size, #{$font-size-small});
+  text-align: start;
+  cursor: pointer;
+
+  &:enabled:hover,
+  &:focus-visible,
+  &[aria-expanded='true'] {
+    border-color: $color-primary;
+  }
+  &:focus-visible {
+    @include focus-ring;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  &[aria-invalid='true'] {
+    border-color: $color-error;
+  }
+}
+.arrow {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: $radius-sm;
+  color: $color-primary;
+  background: $color-primary-soft;
+}
+.trigger[aria-expanded='true'] .arrow svg {
+  transform: rotate(180deg);
+}
+.optionText {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+
+  strong {
+    font-weight: 600;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: $font-size-xsmall;
+  }
+
+  :is(strong, small) {
+    overflow-wrap: anywhere;
+  }
+}
+.menu {
+  position: fixed;
+  z-index: 1100;
+  display: grid;
+  gap: $space-1;
+  max-height: min(19rem, 50dvh);
+  margin: 0;
+  padding: $space-1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-card;
+}
+.option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1rem;
+  align-items: center;
+  gap: $space-2;
+  min-height: $touch-target;
+  padding: $space-2;
+  color: $color-text;
+  border-radius: $radius-sm;
+  font-size: $font-size-small;
+  cursor: pointer;
+
+  .menu[data-initials] & {
+    grid-template-columns: 2rem minmax(0, 1fr) 1rem;
+  }
+
+  &[aria-selected='true'] {
+    background: $color-primary-soft;
+    color: $color-primary;
+  }
+
+  &[data-active],
+  &:hover {
+    outline: 1px solid $color-primary;
+    outline-offset: -1px;
+  }
+}
+.initial {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border-radius: $radius-full;
+  color: $color-primary;
+  background: $color-surface;
+  font-weight: 700;
+}
+
+.validationInput {
+  @include visually-hidden;
+}
+
+@media (forced-colors: active) {
+  .option[aria-selected='true'] {
+    color: HighlightText;
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }
 
 .errorMessage {

@@ -25,6 +25,65 @@ test('login válido carrega a página inicial', async ({ page }) => {
   await expect(page.getByText('Veículos disponíveis', { exact: true })).toBeVisible()
 })
 
+test('lista do filtro de manutenção fica na frente da tabela', async ({
+  page,
+  isMobile,
+}) => {
+  if (!isMobile) await page.setViewportSize({ width: 1280, height: 960 })
+  const vehicles = Array.from({ length: 6 }, (_, index) => ({
+    id: `vehicle-${index}`,
+    placa: `SVO0A0${index}`,
+    modelo: 'Fiorino',
+    capacidade_maxima: 60,
+    quilometragem: 1000,
+    status: 'ativo',
+    ativo: true,
+  }))
+  await page.route('**/vehicles', (route) =>
+    route.fulfill({ json: { message: vehicles } }),
+  )
+  await page.route('**/maintance', (route) =>
+    route.fulfill({
+      json: {
+        message: [
+          {
+            id: 'maintenance-1',
+            veiculo_id: vehicles[0]?.id,
+            tipo_manutencao: 'preventiva',
+            data_inicio: '2026-11-12T12:00:00Z',
+            custo: 80,
+            status: 'Agendada',
+          },
+        ],
+      },
+    }),
+  )
+
+  await signIn(page)
+  await page.goto('/manutencoes')
+  const table = page.getByRole('table', { name: 'Histórico de manutenções' })
+  await expect(table).toBeVisible()
+  const field = page.getByRole('combobox', { name: 'Veículo', exact: true })
+  await field.click()
+
+  const list = page.getByRole('listbox', { name: 'Veículo' })
+  await expect(list).toBeVisible()
+  if (!isMobile) {
+    const listBox = (await list.boundingBox())!
+    const tableBox = (await table.boundingBox())!
+    const top = Math.max(listBox.y, tableBox.y)
+    const bottom = Math.min(listBox.y + listBox.height, tableBox.y + tableBox.height)
+    expect(bottom).toBeGreaterThan(top)
+    const isAboveTable = await list.evaluate(
+      (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+      { x: listBox.x + listBox.width / 2, y: (top + bottom) / 2 },
+    )
+    expect(isAboveTable).toBe(true)
+  }
+  await list.getByRole('option', { name: /SVO0A02/ }).click()
+  await expect(field).toContainText('SVO0A02')
+})
+
 test('modo escuro preserva o dashboard e persiste ao recarregar', async ({ page }) => {
   await signIn(page)
   await expect(

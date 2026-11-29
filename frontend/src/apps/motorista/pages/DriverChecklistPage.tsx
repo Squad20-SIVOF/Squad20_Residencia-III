@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { api } from '@/service/api'
 import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { Card } from '@/components/Card'
@@ -22,6 +23,7 @@ const emptyItems = ['Pneus e rodas', 'Freios', 'Iluminação', 'Documentação']
   (label, i) => ({ id: `item-${i + 1}`, label, isOk: false }),
 )
 export function DriverChecklistPage() {
+  useDocumentTitle('Checklist do veículo')
   const request = useAsync(load)
   const [vehicleId, setVehicleId] = useState('')
   const [checked, setChecked] = useState<InspectionItem[] | null>(null)

@@ -170,7 +170,7 @@ test('atualiza a prévia e envia a disponibilidade e a exclusividade selecionada
   const exclusive = screen.getByRole('switch', { name: 'Exclusivo SVO' })
   await user.click(exclusive)
   expect(exclusive).toBeChecked()
-  expect(screen.getByLabelText('Frota')).toHaveValue('SVO')
+  expect(screen.getByLabelText('Frota')).toHaveTextContent('SVO')
   await user.click(screen.getByRole('button', { name: 'Cadastrar veículo' }))
   const options = vi.mocked(api).mock.calls[vi.mocked(api).mock.calls.length - 1]?.[1]
   expect(JSON.parse(options?.body as string)).toMatchObject({

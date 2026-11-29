@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { currentUser } from '@/service/authService'
 import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { StateMessage } from '@/components/StateMessage'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -20,6 +21,7 @@ import { fuelService, monthRange, money, type FuelRecord } from './services/fuel
 import styles from './AbastecimentosPage.module.scss'
 
 export default function AbastecimentosPage() {
+  useDocumentTitle('Abastecimentos')
   const [params, setParams] = useSearchParams()
   const linkedId = params.get('registro')
   const [month, setMonth] = useState(() => {

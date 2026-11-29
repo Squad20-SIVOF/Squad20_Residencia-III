@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { AuthLayout } from '@/layouts/AuthLayout'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { login } from '@/service/authService'
 import { BrandPanel } from './components/BrandPanel'
 import { LoginForm } from './components/LoginForm'
@@ -12,6 +13,7 @@ export interface LoginPageProps {
 }
 
 export function LoginPage({ redirectTo = '/' }: LoginPageProps) {
+  useDocumentTitle('Login')
   const navigate = useNavigate()
 
   const handleSubmit = async (values: LoginFormValues) => {

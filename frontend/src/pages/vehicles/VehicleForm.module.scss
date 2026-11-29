@@ -60,6 +60,7 @@
 
 // Rótulos e campos no tamanho do protótipo (o campo mantém 16 px no celular, contra o zoom do iOS).
 .grid {
+  --select-background: #{$color-card};
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: $space-3;
@@ -71,8 +72,7 @@
     color: $color-text;
   }
 
-  input,
-  select {
+  input {
     min-width: 0;
     min-height: $touch-target;
     background-color: $color-card;
@@ -84,8 +84,7 @@
   }
 
   @media (pointer: fine) {
-    input,
-    select {
+    input {
       font-size: $font-size-small;
     }
   }
