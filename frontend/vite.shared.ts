@@ -22,6 +22,11 @@ export function createAppConfig(app: 'gestor' | 'motorista', port: number) {
     envDir: projectRoot,
     plugins: [react()],
     resolve: {
+      // The apps are rooted under `apps/` while dependencies live at the
+      // frontend/workspace root. Keep React and React DOM on one module
+      // instance so libraries such as lucide-react share the active hooks
+      // dispatcher during Vite development.
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         '/src': fileURLToPath(new URL('./src', import.meta.url)),
