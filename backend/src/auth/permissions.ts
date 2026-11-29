@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   "svo:ler",
   "solicitacoes:criar",
   "solicitacoes:ler-proprias",
+  "solicitacoes:ler-setor",
   "viagens:ler-proprias",
   "viagens:gerenciar",
   "viagens:atualizar-proprias",

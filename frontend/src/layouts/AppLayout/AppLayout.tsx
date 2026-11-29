@@ -33,6 +33,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'home',
     anyPermission: [
       'solicitacoes:ler-proprias',
+      'solicitacoes:ler-setor',
       'viagens:gerenciar',
       'veiculos:ler',
       'manutencoes:ler',
@@ -92,7 +93,7 @@ const NAV_ITEMS: NavItem[] = [
     to: '/viagens/minhas-solicitacoes',
     label: 'Minhas solicitações',
     icon: 'trips',
-    permission: 'solicitacoes:ler-proprias',
+    anyPermission: ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'],
     excludePermission: 'viagens:gerenciar',
   },
   { to: '/perfil', label: 'Perfil', icon: 'profile' },
@@ -252,9 +253,21 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={item.to === '/'}
-                    aria-label={isCollapsed ? item.label : undefined}
-                    data-tooltip={item.label}
+                    end={item.to === '/' || item.to === '/viagens'}
+                    aria-label={
+                      isCollapsed
+                        ? item.to === '/viagens/minhas-solicitacoes' &&
+                          user?.permissoes.includes('solicitacoes:ler-setor')
+                          ? 'Solicitações do setor'
+                          : item.label
+                        : undefined
+                    }
+                    data-tooltip={
+                      item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label
+                    }
                     className={({ isActive }) =>
                       classNames(
                         styles.navItem,
@@ -265,7 +278,12 @@ export function AppLayout({ children }: AppLayoutProps) {
                     onClick={() => setIsMenuOpen(false)}
                   >
                     <SidebarIcon name={item.icon} className={styles.icon} />
-                    <span className={styles.label}>{item.label}</span>
+                    <span className={styles.label}>
+                      {item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label}
+                    </span>
                   </NavLink>
                 </li>
               ))}

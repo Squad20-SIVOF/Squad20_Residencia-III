@@ -11,7 +11,7 @@ async function countRequests(status?: string): Promise<number> {
   return response.message.total
 }
 
-/** Métricas limitadas às solicitações próprias pelo escopo aplicado na API. */
+/** Métricas limitadas ao escopo próprio ou de setor aplicado pela API. */
 export async function getRequesterDashboard() {
   const [total, pending, scheduled, approved, refused, cancelled] = await Promise.all([
     countRequests(),

@@ -196,7 +196,7 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
   )
 }
 
-function RequesterDashboard() {
+function RequesterDashboard({ sectorView = false }: { sectorView?: boolean }) {
   const request = useAsync(getRequesterDashboard)
   if (request.status === 'loading')
     return <LoadingState label="Carregando suas solicitações" />
@@ -205,8 +205,12 @@ function RequesterDashboard() {
     <div className={styles.page}>
       <div className={styles.top}>
         <PageHeader
-          title="Minhas solicitações"
-          subtitle="Acompanhe os pedidos de viagem enviados pela sua conta."
+          title={sectorView ? 'Solicitações do meu setor' : 'Minhas solicitações'}
+          subtitle={
+            sectorView
+              ? 'Acompanhe os pedidos de viagem enviados pelos usuários do seu setor.'
+              : 'Acompanhe os pedidos de viagem enviados pela sua conta.'
+          }
         />
         <ButtonLink to="/viagens/solicitar">Nova solicitação</ButtonLink>
       </div>
@@ -223,7 +227,11 @@ function RequesterDashboard() {
         />
       ) : (
         <StatGrid
-          label="Resumo das suas solicitações"
+          label={
+            sectorView
+              ? 'Resumo das solicitações do setor'
+              : 'Resumo das suas solicitações'
+          }
           columns={4}
           cards={[
             {
@@ -314,7 +322,12 @@ export function HomePage() {
 
   const permissions = session.data.permissoes
   const isRequesterOnly =
-    permissions.includes('solicitacoes:ler-proprias') &&
+    (permissions.includes('solicitacoes:ler-proprias') ||
+      permissions.includes('solicitacoes:ler-setor')) &&
     !permissions.includes('viagens:gerenciar')
-  return isRequesterOnly ? <RequesterDashboard /> : <FleetDashboard />
+  return isRequesterOnly ? (
+    <RequesterDashboard sectorView={permissions.includes('solicitacoes:ler-setor')} />
+  ) : (
+    <FleetDashboard />
+  )
 }

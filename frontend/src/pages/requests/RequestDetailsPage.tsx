@@ -205,6 +205,7 @@ export function RequestDetailsPage() {
   const backPath = user?.permissoes.includes('viagens:gerenciar')
     ? '/viagens/solicitacoes'
     : '/viagens/minhas-solicitacoes'
+  const isSectorReader = user?.permissoes.includes('solicitacoes:ler-setor')
   const load = useCallback(() => getRequestDetails(id), [id])
   const result = useAsync(load)
   const assignmentPermission = useCanAssignTrip()
@@ -217,7 +218,9 @@ export function RequestDetailsPage() {
       <Link to={backPath} className={styles.back}>
         {user.permissoes.includes('viagens:gerenciar')
           ? '← Voltar para solicitações pendentes'
-          : '← Voltar para minhas solicitações'}
+          : isSectorReader
+            ? '← Voltar para solicitações do setor'
+            : '← Voltar para minhas solicitações'}
       </Link>
       {result.status === 'error' && (
         <StateMessage

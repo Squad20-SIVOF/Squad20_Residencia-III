@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
+import { BackLink } from '@/components/BackLink/BackLink'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
@@ -64,7 +65,7 @@ export function RequestFormPage() {
       <PageHeader
         className={styles.header}
         title="Solicitar Veículo"
-        breadcrumb={<Link to={backPath}>{backLabel}</Link>}
+        breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
         subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
       />
 

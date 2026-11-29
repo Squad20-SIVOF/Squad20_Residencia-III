@@ -11,7 +11,11 @@ import type {
 } from "../middleware/validations/schemas/requestSchema";
 
 export class RequestError extends DomainError {}
-export type RequestScope = { userId: string; manager: boolean };
+export type RequestScope = {
+  userId: string;
+  manager: boolean;
+  sectorId?: string | null;
+};
 type RequestRow = {
   id: string;
   solicitante_id: string | null;
@@ -24,6 +28,13 @@ const isManager = async (
 ): Promise<boolean> =>
   (await profiles.permissions(userId, client))?.includes("viagens:gerenciar") ??
   false;
+const sectorIdFor = async (userId: string): Promise<string | null> => {
+  const { rows } = await pool.query<{ setor_id: string | null }>(
+    "SELECT setor_id FROM usuarios WHERE id = $1 AND ativo = TRUE AND deletado_em IS NULL",
+    [userId],
+  );
+  return rows[0]?.setor_id ?? null;
+};
 const list = async (scope: RequestScope, filters: RequestQuery) => {
   const values: unknown[] = [];
   const clauses: string[] = [];
@@ -31,7 +42,18 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
     values.push(value);
     clauses.push(expression.replace("?", "$" + values.length));
   };
-  if (!scope.manager) add("s.solicitante_id = ?", scope.userId);
+  if (!scope.manager) {
+    values.push(scope.userId);
+    const ownerPosition = values.length;
+    if (scope.sectorId) {
+      values.push(scope.sectorId);
+      clauses.push(
+        `(s.solicitante_id = $${ownerPosition} OR u.setor_id = $${values.length})`,
+      );
+    } else {
+      clauses.push(`s.solicitante_id = $${ownerPosition}`);
+    }
+  }
   if (filters.status) add("s.status = ?", filters.status);
   if (filters.setor) add("u.setor_id = ?", filters.setor);
   if (filters.solicitante) add("s.solicitante_id = ?", filters.solicitante);
@@ -51,7 +73,8 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
   values.push(filters.limite, (filters.pagina - 1) * filters.limite);
   const { rows } = await pool.query(
     `WITH filtered AS (
-       SELECT s.*, u.nome AS solicitante_nome, u.setor_id, se.nome AS setor_nome
+       SELECT s.*, u.nome AS solicitante_nome, u.setor_id,
+         COALESCE(se.nome, s.setor) AS setor_nome
        FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
        LEFT JOIN setores se ON se.id = u.setor_id ${where}
      ), page AS (
@@ -66,13 +89,15 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
 };
 const get = async (id: string, scope: RequestScope) => {
   const { rows } = await pool.query(
-    `SELECT s.*, u.nome AS solicitante_nome, u.setor_id, se.nome AS setor_nome,
+    `SELECT s.*, u.nome AS solicitante_nome, u.setor_id,
+       COALESCE(se.nome, s.setor) AS setor_nome,
        COALESCE((SELECT jsonb_agg(h ORDER BY h.data_hora, h.id)
          FROM historico_status_solicitacao h WHERE h.solicitacao_id = s.id), '[]'::jsonb) AS historico
      FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
      LEFT JOIN setores se ON se.id = u.setor_id
-     WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3)`,
-    [id, scope.manager, scope.userId],
+     WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3
+       OR ($4::uuid IS NOT NULL AND u.setor_id = $4))`,
+    [id, scope.manager, scope.userId, scope.sectorId ?? null],
   );
   if (!rows[0]) throw new RequestError(404, "Solicitação não encontrada");
   return {
@@ -90,8 +115,12 @@ const lock = async (
   scope: RequestScope,
 ): Promise<RequestRow> => {
   const { rows } = await client.query<RequestRow>(
-    "SELECT id, solicitante_id, status, data_retorno_prevista FROM solicitacoes WHERE id = $1 AND ($2::boolean OR solicitante_id = $3) FOR UPDATE",
-    [id, scope.manager, scope.userId],
+    `SELECT s.id, s.solicitante_id, s.status, s.data_retorno_prevista
+     FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
+     WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3
+       OR ($4::uuid IS NOT NULL AND u.setor_id = $4))
+     FOR UPDATE OF s`,
+    [id, scope.manager, scope.userId, scope.sectorId ?? null],
   );
   if (!rows[0]) throw new RequestError(404, "Solicitação não encontrada");
   return rows[0];
@@ -174,4 +203,4 @@ const cancel = (id: string, motivo: string, scope: RequestScope) =>
     );
     return rows[0];
   });
-export default { isManager, list, get, update, cancel };
+export default { isManager, sectorIdFor, list, get, update, cancel };

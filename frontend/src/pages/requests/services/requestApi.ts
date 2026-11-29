@@ -4,6 +4,7 @@ export interface RequestRecord {
   id: string
   solicitante_id: string | null
   solicitante_nome: string | null
+  setor_id?: string | null
   setor_nome: string | null
   categoria: string
   flag_urgencia: boolean

@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -7,8 +6,10 @@ import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { StateMessage } from '@/components/StateMessage'
+import { BackLink } from '@/components/BackLink/BackLink'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { formatShortDateTime } from '@/utils/format'
 import { listOwnRequests } from './services/requestApi'
 import type { RequestRecord } from './services/requestApi'
@@ -21,7 +22,13 @@ const statusVariant = (status: string) => {
   return 'neutral'
 }
 
-function RequestItem({ request }: { request: RequestRecord }) {
+function RequestItem({
+  request,
+  showRequester,
+}: {
+  request: RequestRecord
+  showRequester: boolean
+}) {
   const code = request.id.slice(0, 8).toUpperCase()
   return (
     <article className={styles.item}>
@@ -33,6 +40,12 @@ function RequestItem({ request }: { request: RequestRecord }) {
         <Badge variant={statusVariant(request.status)}>{request.status}</Badge>
       </div>
       <dl className={styles.details}>
+        {showRequester && (
+          <div>
+            <dt>Solicitante</dt>
+            <dd>{request.solicitante_nome || 'Não informado'}</dd>
+          </div>
+        )}
         <div>
           <dt>Origem</dt>
           <dd>{request.origem || 'Não informada'}</dd>
@@ -61,20 +74,37 @@ function RequestItem({ request }: { request: RequestRecord }) {
 }
 
 export function MyRequestsPage() {
-  useDocumentTitle('Histórico das minhas solicitações')
+  const user = useSessionUser()
+  const showSectorRequests = user?.permissoes.includes('solicitacoes:ler-setor') ?? false
+  const title = showSectorRequests
+    ? 'Solicitações do meu setor'
+    : 'Histórico das minhas solicitações'
+  useDocumentTitle(title)
   const [page, setPage] = useState(1)
   const load = useCallback(() => listOwnRequests(page, TABLE_PAGE_SIZE), [page])
   const result = useAsync(load)
 
   if (result.status === 'loading')
-    return <LoadingState label="Carregando seu histórico de solicitações" />
+    return (
+      <LoadingState
+        label={
+          showSectorRequests
+            ? 'Carregando solicitações do setor'
+            : 'Carregando seu histórico de solicitações'
+        }
+      />
+    )
 
   return (
     <section className={styles.page}>
       <PageHeader
-        title="Minhas solicitações"
-        subtitle="Histórico dos pedidos enviados pela sua conta."
-        breadcrumb={<Link to="/">Voltar ao resumo</Link>}
+        title={showSectorRequests ? 'Solicitações do meu setor' : 'Minhas solicitações'}
+        subtitle={
+          showSectorRequests
+            ? 'Acompanhe o status e o histórico dos pedidos enviados pela sua equipe.'
+            : 'Histórico dos pedidos enviados pela sua conta.'
+        }
+        breadcrumb={<BackLink to="/">Voltar ao resumo</BackLink>}
       />
       {result.status === 'error' ? (
         <StateMessage
@@ -87,14 +117,22 @@ export function MyRequestsPage() {
         />
       ) : result.data.total === 0 ? (
         <StateMessage
-          title="Você ainda não enviou solicitações."
+          title={
+            showSectorRequests
+              ? 'Ainda não há solicitações vinculadas ao seu setor.'
+              : 'Você ainda não enviou solicitações.'
+          }
           action={<ButtonLink to="/viagens/solicitar">Criar solicitação</ButtonLink>}
         />
       ) : (
         <>
           <div className={styles.list}>
             {result.data.dados.map((request) => (
-              <RequestItem key={request.id} request={request} />
+              <RequestItem
+                key={request.id}
+                request={request}
+                showRequester={showSectorRequests}
+              />
             ))}
           </div>
           <Pagination

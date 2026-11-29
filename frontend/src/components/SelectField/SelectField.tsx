@@ -16,6 +16,7 @@ export interface SelectFieldProps<TValue extends string> {
   errorMessage?: string
   id?: string
   className?: string
+  required?: boolean
 }
 
 export function SelectField<TValue extends string>({
@@ -27,6 +28,7 @@ export function SelectField<TValue extends string>({
   errorMessage,
   id,
   className,
+  required = false,
 }: SelectFieldProps<TValue>) {
   const generatedId = useId()
   const selectId = id ?? generatedId
@@ -48,6 +50,7 @@ export function SelectField<TValue extends string>({
         id={selectId}
         className={classNames(styles.select, errorMessage && styles.selectInvalid)}
         value={value}
+        required={required}
         aria-invalid={errorMessage ? true : undefined}
         aria-errormessage={errorMessage ? `${selectId}-error` : undefined}
         onChange={(event) => handleChange(event.target.value)}

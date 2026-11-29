@@ -92,7 +92,9 @@ export function AppRoutes() {
             path="viagens/minhas-solicitacoes"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute permission="solicitacoes:ler-proprias">
+                <PermissionRoute
+                  anyPermission={['solicitacoes:ler-proprias', 'solicitacoes:ler-setor']}
+                >
                   <MyRequestsPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
@@ -276,7 +278,11 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_viagens">
                 <PermissionRoute
-                  anyPermission={['solicitacoes:ler-proprias', 'viagens:gerenciar']}
+                  anyPermission={[
+                    'solicitacoes:ler-proprias',
+                    'solicitacoes:ler-setor',
+                    'viagens:gerenciar',
+                  ]}
                 >
                   <RequestDetailsPage />
                 </PermissionRoute>
