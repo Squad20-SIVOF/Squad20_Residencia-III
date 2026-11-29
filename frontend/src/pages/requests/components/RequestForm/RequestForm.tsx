@@ -172,6 +172,9 @@ export function RequestForm({
           <span className={styles.statusDot} aria-hidden="true" />
           Status: Aguardando aprovação
         </p>
+        <p className={styles.notice}>
+          A solicitação será enviada para aprovação do gestor.
+        </p>
 
         <Button
           type="submit"

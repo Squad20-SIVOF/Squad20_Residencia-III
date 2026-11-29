@@ -64,7 +64,9 @@ test('mostra motorista, placa, tempo estimado e etapa atual', async () => {
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   renderAt('/viagens/abc')
 
-  expect(screen.getByRole('heading', { level: 1, name: 'SIVOF' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('heading', { level: 1, name: 'SIVOF' }),
+  ).toBeInTheDocument()
   expect(screen.getByText('Acompanhar rota')).toBeInTheDocument()
   const driverCard = await screen.findByRole('region', { name: 'Motorista' })
   expect(getRequestTracking).toHaveBeenCalledWith('abc')

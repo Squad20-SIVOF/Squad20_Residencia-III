@@ -1,13 +1,7 @@
-import { currentUser, logout, type SessionUser } from '@/service/authService'
+import { logout, type SessionUser } from '@/service/authService'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  NavLink,
-  Outlet,
-  useNavigate,
-  useLocation,
-  useOutletContext,
-} from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
@@ -17,6 +11,7 @@ import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import type { NotificationFeedResult } from '@/pages/notifications/notificationFeed'
+import { useSessionUser } from './useSessionUser'
 
 interface NavItem {
   to: string
@@ -138,15 +133,7 @@ export interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const session = useOutletContext<SessionUser | undefined>()
-  const [fetchedUser, setUser] = useState<SessionUser | null>(null)
-  const user = session ?? fetchedUser
-  useEffect(() => {
-    if (session) return
-    currentUser()
-      .then(setUser)
-      .catch(() => {})
-  }, [session])
+  const user = useSessionUser()
   const canReadAlerts = Boolean(user?.permissoes.includes('manutencoes:ler'))
   const canReadFuel = Boolean(user?.permissoes.includes('abastecimentos:ler'))
   const fuelEnabled = useFeatureFlag('gestor_abastecimentos')

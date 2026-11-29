@@ -172,7 +172,9 @@ afterEach(() => {
 
 test('mostra o carregamento e depois os números calculados a partir dos dados', async () => {
   renderHome()
-  expect(screen.getByRole('status', { name: 'Carregando dashboard' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('status', { name: 'Carregando dashboard' }),
+  ).toBeInTheDocument()
 
   expect(
     screen.queryByRole('heading', { level: 1, name: 'Dashboard Principal' }),
@@ -315,7 +317,7 @@ test('erro geral mostra a mensagem e "Tentar novamente" recarrega', async () => 
   vi.mocked(currentUser).mockRejectedValueOnce(new Error('offline'))
   renderHome()
   expect(
-    await screen.findByText('Não foi possível carregar o dashboard.'),
+    await screen.findByText('Não foi possível validar seu acesso.'),
   ).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))

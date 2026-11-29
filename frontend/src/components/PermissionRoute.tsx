@@ -1,13 +1,8 @@
 import type { ReactNode } from 'react'
-import { useOutletContext } from 'react-router-dom'
 import { PageHeader } from '@/components/PageHeader'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { StateMessage } from '@/components/StateMessage'
-import type { SessionUser } from '@/service/authService'
-
-interface PermissionContext {
-  user?: SessionUser | null
-}
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 
 /** Keeps direct URL access aligned with the same permissions enforced by the API. */
 export function PermissionRoute({
@@ -19,7 +14,7 @@ export function PermissionRoute({
   anyPermission?: string[]
   children: ReactNode
 }) {
-  const { user } = useOutletContext<PermissionContext>()
+  const user = useSessionUser()
   if (!user) return <LoadingState label="Carregando seu acesso" />
   const allowed =
     (!permission || user.permissoes.includes(permission)) &&

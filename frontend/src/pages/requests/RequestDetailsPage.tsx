@@ -1,6 +1,6 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
-import { Link, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { Badge } from '@/components/Badge'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -11,7 +11,7 @@ import { TextAreaField } from '@/components/TextAreaField'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { useCanAssignTrip } from './hooks/useCanAssignTrip'
 import {
   cancelRequest,
@@ -200,16 +200,16 @@ function RequestActions({
 
 export function RequestDetailsPage() {
   useDocumentTitle('Detalhes da solicitação')
-  const { user } = useOutletContext<AppLayoutContext>()
+  const user = useSessionUser()
   const { id = '' } = useParams()
-  const backPath = user.permissoes.includes('viagens:gerenciar')
+  const backPath = user?.permissoes.includes('viagens:gerenciar')
     ? '/viagens/solicitacoes'
     : '/viagens/minhas-solicitacoes'
   const load = useCallback(() => getRequestDetails(id), [id])
   const result = useAsync(load)
   const assignmentPermission = useCanAssignTrip()
   const canAssign = assignmentPermission.status === 'success' && assignmentPermission.data
-  if (result.status === 'loading' || assignmentPermission.status === 'loading')
+  if (!user || result.status === 'loading' || assignmentPermission.status === 'loading')
     return <LoadingState label="Carregando solicitação" />
 
   return (

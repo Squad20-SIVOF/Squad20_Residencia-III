@@ -28,6 +28,12 @@ beforeEach(() => {
   status = 'Pendente'
   fail = false
   editable = false
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.com',
+    permissoes: ['solicitacoes:ler-proprias'],
+  })
   vi.mocked(api).mockImplementation(async (_path, options) => {
     if (options?.method === 'PATCH') {
       if (fail) throw new Error('Viagem em andamento impede cancelamento')
