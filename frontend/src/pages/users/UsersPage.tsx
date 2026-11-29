@@ -3,7 +3,7 @@ import { ContactRound, ShieldCheck, UserRoundPlus } from 'lucide-react'
 import { api } from '@/service/api'
 import { currentUser, type SessionUser } from '@/service/authService'
 import { Button } from '@/components/Button'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { TextField } from '@/components/TextField'
 import { PageHeader } from '@/components/PageHeader'
 import { Card } from '@/components/Card'
@@ -182,7 +182,7 @@ export function UsersPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Carregando usuários" />
+  if (loading) return <PageSkeleton layout="users" label="Carregando usuários" />
   const canCreate = actor?.permissoes.includes('usuarios:gerenciar')
   const canDelegate = actor?.permissoes.includes('usuarios:delegar-permissoes')
   const canManageProfiles = actor?.permissoes.includes('usuarios:gerenciar-perfis')

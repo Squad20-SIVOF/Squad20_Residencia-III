@@ -6,6 +6,7 @@ import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { StateMessage } from '@/components/StateMessage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { maskPhone } from '@/utils/masks'
@@ -32,9 +33,8 @@ export function RequestTrackingPage() {
   const { request, tracking, now } = useRequestTracking(id)
 
   function renderContent() {
-    if (request.status === 'loading') {
-      return <StateMessage variant="loading" title="Carregando acompanhamento..." />
-    }
+    if (request.status === 'loading')
+      return <PageSkeleton layout="tracking" label="Carregando acompanhamento..." />
 
     if (request.status === 'error' || !tracking) {
       return (

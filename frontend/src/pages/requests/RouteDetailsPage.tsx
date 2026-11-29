@@ -1,5 +1,5 @@
 import { CarFront, UserRound } from 'lucide-react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { useParams } from 'react-router-dom'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Badge } from '@/components/Badge'
@@ -49,7 +49,7 @@ export function RouteDetailsPage() {
   useDocumentTitle(title)
 
   if (result.status === 'loading')
-    return <LoadingState label="Carregando detalhes da rota…" />
+    return <PageSkeleton layout="routeDetails" label="Carregando detalhes da rota…" />
 
   return (
     <div className={styles.page}>

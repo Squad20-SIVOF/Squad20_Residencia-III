@@ -1,5 +1,5 @@
 import { currentUser } from '@/service/authService'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { deleteVehicle } from './services/vehicleService'
 import { Alert } from '@/components/Alert'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -107,7 +107,12 @@ export function VehiclesPage() {
   if (selectedVehicleId !== null) {
     return (
       <Suspense
-        fallback={<StateMessage variant="loading" title="Carregando detalhes..." />}
+        fallback={
+          <PageSkeleton
+            layout="vehicleDetails"
+            label="Carregando detalhes do veículo..."
+          />
+        }
       >
         <VehicleDetailsPage
           vehicleId={selectedVehicleId}
@@ -119,7 +124,7 @@ export function VehiclesPage() {
     )
   }
 
-  if (isLoading) return <LoadingState label="Carregando veículos..." />
+  if (isLoading) return <PageSkeleton layout="vehicles" label="Carregando veículos..." />
 
   function renderListState() {
     if (vehiclesRequest.status === 'error') {

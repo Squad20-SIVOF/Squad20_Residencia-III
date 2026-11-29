@@ -1,5 +1,4 @@
 @use '../../../../styles/tokens' as *;
-@use '../../../../styles/mixins' as *;
 
 .field {
   display: flex;
@@ -15,22 +14,11 @@
   color: $color-text;
 }
 
-.picker {
-  display: flex;
-  align-items: center;
-  border: 1px solid $color-border;
-  border-radius: $radius-md;
-  padding-inline: $space-1;
-  background: $color-card;
-  min-height: $touch-target;
-}
-
 .chipsContainer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: $space-1;
-  flex: 1;
   min-width: 0;
 }
 
@@ -53,34 +41,9 @@
 }
 
 .addSelect {
-  display: flex;
-  flex: 1 1 12.5rem;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: $space-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: $space-2;
   min-width: 0;
-}
-
-.select {
-  flex: 1 1 7.5rem;
-}
-
-.addBtn {
-  background: none;
-  border: none;
-  color: $color-primary;
-  font-weight: 600;
-  font-size: $font-size-small;
-  min-height: $touch-target;
-  padding-inline: $space-2;
-  cursor: pointer;
-
-  &:disabled {
-    color: $color-text-muted;
-    cursor: not-allowed;
-  }
-
-  &:focus-visible {
-    @include focus-ring;
-  }
 }

@@ -6,6 +6,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { currentUser } from '@/service/authService'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { PageSkeleton, SectionSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { StateMessage } from '@/components/StateMessage'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -60,7 +61,11 @@ export default function RegistrarAbastecimento({
   const request = useAsync(loader)
 
   if (request.status === 'loading')
-    return <StateMessage variant="loading" title="Carregando abastecimento" />
+    return mode === 'driver' ? (
+      <StateMessage variant="loading" title="Carregando abastecimento" />
+    ) : (
+      <PageSkeleton layout="fuelForm" label="Carregando abastecimento" />
+    )
   if (request.status === 'error')
     return (
       <StateMessage
@@ -452,7 +457,11 @@ function FuelForm({
               </p>
 
               {history.status === 'loading' ? (
-                <StateMessage variant="loading" title="Calculando..." />
+                <SectionSkeleton layout="fuelSummary" label="Calculando o teto mensal" />
+              ) : history.status === 'error' ? (
+                <output className={styles.cardSubtitle}>
+                  Não foi possível carregar os abastecimentos do período.
+                </output>
               ) : cap ? (
                 <>
                   <div className={styles.progressInfo}>
@@ -537,6 +546,15 @@ function FuelForm({
             </div>
           )}
 
+          {selected && month && history.status === 'loading' && (
+            <div className={styles.card}>
+              <h3 className={styles.cardTitle}>Último abastecimento</h3>
+              <SectionSkeleton
+                layout="fuelRecord"
+                label="Carregando último abastecimento"
+              />
+            </div>
+          )}
           {lastFuel && (
             <div className={styles.card}>
               <h3 className={styles.cardTitle}>Último abastecimento</h3>

@@ -22,6 +22,7 @@ export function createAppConfig(app: 'gestor' | 'motorista', port: number) {
     envDir: projectRoot,
     plugins: [react()],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         '/src': fileURLToPath(new URL('./src', import.meta.url)),

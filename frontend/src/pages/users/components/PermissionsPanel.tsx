@@ -92,6 +92,7 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
           <div className={styles.accessCell} data-inherited={isInherited || undefined}>
             <CheckboxField
               variant="plain"
+              appearance="rounded"
               className={styles.matrixCheckbox}
               label={`${label} ${module.title.toLocaleLowerCase('pt-BR')}${isInherited ? ' (herdado do perfil)' : ''}`}
               checked={permissions.includes(permission) || isInherited}

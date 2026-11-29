@@ -5,7 +5,7 @@ import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { RecordDetailsDialog } from '@/components/RecordDetailsDialog/RecordDetailsDialog'
@@ -152,7 +152,8 @@ export default function SolicitacoesPendentesPage() {
   const [openedExample, setOpenedExample] = useState<RequestCardData | null>(null)
   const load = useCallback(() => listPendingRequests(page, TABLE_PAGE_SIZE), [page])
   const result = useAsync(load)
-  if (result.status === 'loading') return <LoadingState label="Carregando solicitações" />
+  if (result.status === 'loading')
+    return <PageSkeleton layout="pendingRequests" label="Carregando solicitações" />
 
   const data = result.status === 'success' ? result.data : null
   const showingExamples = Boolean(data && (data.total === 0 || showExamples))

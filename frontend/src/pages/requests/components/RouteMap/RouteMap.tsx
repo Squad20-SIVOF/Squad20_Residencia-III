@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { classNames } from '@/utils/classNames'
@@ -72,6 +72,7 @@ export function RouteMap({
 }: RouteMapProps) {
   const mapElement = useRef<HTMLElement>(null)
   const vehicleMarker = useRef<L.Marker | null>(null)
+  const [loadingTiles, setLoadingTiles] = useState(false)
   const isTracking = progress !== undefined
   const isMinimal = variant === 'minimal'
 
@@ -95,9 +96,16 @@ export function RouteMap({
         zoomOutTitle: 'Afastar',
       })
       .addTo(map)
-    L.tileLayer(OSM_TILE_URL, { maxZoom: MAX_ZOOM, attribution: OSM_ATTRIBUTION }).addTo(
-      map,
-    )
+    const tileEvents = {
+      loading: () => setLoadingTiles(true),
+      load: () => setLoadingTiles(false),
+    }
+    const tiles = L.tileLayer(OSM_TILE_URL, {
+      maxZoom: MAX_ZOOM,
+      attribution: OSM_ATTRIBUTION,
+    })
+      .on(tileEvents)
+      .addTo(map)
 
     const latLngs = points.map(toLatLng)
     const lineOptions = { interactive: false }
@@ -148,6 +156,7 @@ export function RouteMap({
       if (observer) observer.disconnect()
       else window.removeEventListener('resize', handleResize)
       vehicleMarker.current = null
+      tiles.off(tileEvents)
       map.remove()
     }
   }, [isMinimal, isTracking, points])
@@ -162,6 +171,7 @@ export function RouteMap({
   return (
     <div className={classNames(styles.map, isMinimal && styles.minimal, className)}>
       <section ref={mapElement} className={styles.canvas} aria-label={label} />
+      {loadingTiles && <output className={styles.loading}>Carregando mapa…</output>}
       {children}
     </div>
   )

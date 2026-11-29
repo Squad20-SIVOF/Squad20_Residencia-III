@@ -6,7 +6,7 @@ import { Alert } from '@/components/Alert'
 import { DataTable, TablePanel, type DataTableColumn } from '@/components/DataTable'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { Badge, type BadgeVariant } from '@/components/Badge'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
@@ -101,7 +101,7 @@ export function ManutencoesPage() {
   const selectedVehicle =
     selected && vehicles.find((vehicle) => vehicle.id === selected.vehicleId)
 
-  if (loading) return <LoadingState label="Carregando manutenções" />
+  if (loading) return <PageSkeleton layout="maintenance" label="Carregando manutenções" />
 
   const closeDetails = () => setSelected(null)
 
@@ -448,7 +448,8 @@ export function RegistrarManutencaoPage() {
   const { id } = useParams<{ id: string }>()
   useDocumentTitle(id ? 'Editar manutenção' : 'Registrar manutenção')
   const { maintenances, vehicles, loading, error, refresh, canManage } = useMaintenances()
-  if (loading) return <LoadingState label="Carregando manutenção" />
+  if (loading)
+    return <PageSkeleton layout="maintenanceForm" label="Carregando manutenção" />
   if (error)
     return (
       <div className={styles.page}>
