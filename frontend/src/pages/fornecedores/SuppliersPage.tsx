@@ -161,64 +161,68 @@ export function SuppliersPage() {
           onSave={save}
         />
       )}
-      <div className={styles.toolbar}>
-        <TextField
-          className={styles.filter}
-          label="Buscar fornecedor"
-          type="search"
-          value={search}
-          onChange={setSearch}
-        />
-        <SelectField
-          className={styles.filter}
-          label="Tipo de contrato"
-          value={contract}
-          options={[
-            { value: 'todos', label: 'Todos os contratos' },
-            ...(['Locação', 'Manutenção', 'Combustível', 'Outro'] as const).map(
-              (value) => ({
-                value,
-                label: value,
-              }),
-            ),
-          ]}
-          onChange={setContract}
-        />
-      </div>
-      {filtered.length === 0 ? (
-        <StateMessage
-          title={
-            data.rows.length
-              ? 'Nenhum fornecedor encontrado'
-              : 'Nenhum fornecedor cadastrado'
-          }
-          description={
-            data.rows.length
-              ? 'Ajuste a busca ou o filtro.'
-              : 'Cadastre fornecedores para associá-los aos veículos.'
-          }
-        />
-      ) : (
-        <DataTable
-          caption="Fornecedores cadastrados"
-          rows={filtered}
-          columns={columns}
-          getRowKey={(row) => row.id}
-          renderActions={
-            data.canManage
-              ? (row) => (
-                  <div className={styles.actions}>
-                    <Button variant="secondary" onClick={() => setEditing(row)}>
-                      Editar
-                    </Button>
-                    <Button variant="danger" onClick={() => setDeleting(row)}>
-                      Remover
-                    </Button>
-                  </div>
-                )
-              : undefined
-          }
-        />
+      {editing === undefined && (
+        <>
+          <div className={styles.toolbar}>
+            <TextField
+              className={styles.filter}
+              label="Buscar fornecedor"
+              type="search"
+              value={search}
+              onChange={setSearch}
+            />
+            <SelectField
+              className={styles.filter}
+              label="Tipo de contrato"
+              value={contract}
+              options={[
+                { value: 'todos', label: 'Todos os contratos' },
+                ...(['Locação', 'Manutenção', 'Combustível', 'Outro'] as const).map(
+                  (value) => ({
+                    value,
+                    label: value,
+                  }),
+                ),
+              ]}
+              onChange={setContract}
+            />
+          </div>
+          {filtered.length === 0 ? (
+            <StateMessage
+              title={
+                data.rows.length
+                  ? 'Nenhum fornecedor encontrado'
+                  : 'Nenhum fornecedor cadastrado'
+              }
+              description={
+                data.rows.length
+                  ? 'Ajuste a busca ou o filtro.'
+                  : 'Cadastre fornecedores para associá-los aos veículos.'
+              }
+            />
+          ) : (
+            <DataTable
+              caption="Fornecedores cadastrados"
+              rows={filtered}
+              columns={columns}
+              getRowKey={(row) => row.id}
+              renderActions={
+                data.canManage
+                  ? (row) => (
+                      <div className={styles.actions}>
+                        <Button variant="secondary" onClick={() => setEditing(row)}>
+                          Editar
+                        </Button>
+                        <Button variant="danger" onClick={() => setDeleting(row)}>
+                          Remover
+                        </Button>
+                      </div>
+                    )
+                  : undefined
+              }
+            />
+          )}
+        </>
       )}
       <ConfirmDialog
         isOpen={deleting !== null}
