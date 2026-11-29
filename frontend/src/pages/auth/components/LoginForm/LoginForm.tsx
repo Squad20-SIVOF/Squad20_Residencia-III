@@ -1,31 +1,21 @@
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
 import { useLoginForm } from '../../hooks/useLoginForm'
 import type { LoginFormValues } from '../../types'
+import { AuthCard } from '../AuthCard/AuthCard'
 import styles from './LoginForm.module.scss'
 
 export interface LoginFormProps {
   onSubmit: (values: LoginFormValues) => Promise<void>
-  onForgotPassword?: () => void
 }
 
-export function LoginForm({ onSubmit, onForgotPassword }: LoginFormProps) {
+export function LoginForm({ onSubmit }: LoginFormProps) {
   const { values, errors, status, isLoading, handleChange, handleSubmit } =
     useLoginForm(onSubmit)
 
-  const handleForgotPassword = () => {
-    onForgotPassword?.()
-  }
-
   return (
-    <section className={styles.card} aria-labelledby="login-title">
-      <header className={styles.header}>
-        <h1 className={styles.title} id="login-title">
-          Login
-        </h1>
-        <p className={styles.subtitle}>Acesse sua conta do SIVOF Manager</p>
-      </header>
-
+    <AuthCard title="Login" subtitle="Acesse sua conta do SIVOF Manager">
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
         <TextField
           id="registration"
@@ -66,16 +56,9 @@ export function LoginForm({ onSubmit, onForgotPassword }: LoginFormProps) {
         </Button>
       </form>
 
-      <a
-        className={styles.forgot}
-        href="#recuperar-senha"
-        onClick={(event) => {
-          event.preventDefault()
-          handleForgotPassword()
-        }}
-      >
+      <Link className={styles.forgot} to="/esqueci-minha-senha">
         Esqueceu sua senha?
-      </a>
-    </section>
+      </Link>
+    </AuthCard>
   )
 }

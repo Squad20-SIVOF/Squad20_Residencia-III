@@ -47,6 +47,20 @@ test('renderiza a página de login em /login', () => {
   expect(screen.getByRole('button', { name: /confirmar/i })).toBeInTheDocument()
 })
 
+test('abre as orientações de recuperação sem login e permite voltar', async () => {
+  const user = userEvent.setup()
+  renderAt('/login')
+
+  await user.click(screen.getByRole('link', { name: 'Esqueceu sua senha?' }))
+
+  expect(screen.getByRole('heading', { name: 'Esqueci minha senha' })).toBeVisible()
+  expect(screen.getByText(/e-mail cadastrado na sua conta/)).toBeVisible()
+
+  await user.click(screen.getByRole('link', { name: 'Voltar para o login' }))
+
+  expect(screen.getByRole('heading', { name: 'Login' })).toBeVisible()
+})
+
 test('atualiza o título da aba ao sair de Notificações para Usuários e permissões', async () => {
   render(
     <MemoryRouter initialEntries={['/notificacoes']}>

@@ -7,6 +7,7 @@ import { RequireAuth } from '@/components/RequireAuth/RequireAuth'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { DriverDetailsPage } from '@/pages/drivers/DriverDetailsPage'
 import { DriverFormPage } from '@/pages/drivers/DriverFormPage'
 import { DriversPage } from '@/pages/drivers/DriversPage'
@@ -65,6 +66,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/esqueci-minha-senha" element={<ForgotPasswordPage />} />
 
       <Route element={<RequireAuth />}>
         <Route
