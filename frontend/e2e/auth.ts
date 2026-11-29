@@ -13,6 +13,7 @@ export async function mockApi(page: Page) {
       'veiculos:ler',
       'veiculos:gerenciar',
       'motoristas:ler',
+      'viagens:gerenciar',
       'viagens:ler-proprias',
       'viagens:atualizar-proprias',
       'veiculos:vistoriar-proprios',

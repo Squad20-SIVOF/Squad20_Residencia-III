@@ -66,8 +66,7 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
     return { canRead: true, rows: message }
   }, [])
   const supplierRequest = useAsync(loadSuppliers)
-  const supplierData =
-    supplierRequest.status === 'success' ? supplierRequest.data : null
+  const supplierData = supplierRequest.status === 'success' ? supplierRequest.data : null
   const needsPhoto = vehicle?.hasPhoto === true && vehicle.photo === undefined
   const loadPhoto = useCallback(async () => {
     if (!vehicleId || !needsPhoto) return null

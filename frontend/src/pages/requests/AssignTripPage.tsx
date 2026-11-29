@@ -238,11 +238,13 @@ export function AssignTripPage() {
         >
           {example ? (
             <>
-              Atribuição de demonstração: {vehicleLabel} com {selectedDriver?.name}.
-              A seleção vale só nesta tela.
+              Atribuição de demonstração: {vehicleLabel} com {selectedDriver?.name}. A
+              seleção vale só nesta tela.
             </>
           ) : (
-            <>Viagem agendada: {vehicleLabel} com {selectedDriver?.name}.</>
+            <>
+              Viagem agendada: {vehicleLabel} com {selectedDriver?.name}.
+            </>
           )}
         </Alert>
       )}

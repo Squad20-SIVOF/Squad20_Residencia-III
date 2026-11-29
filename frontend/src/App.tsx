@@ -175,7 +175,9 @@ export function AppRoutes() {
             path="motoristas"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <PermissionRoute anyPermission={['motoristas:ler', 'motoristas:gerenciar']}>
+                <PermissionRoute
+                  anyPermission={['motoristas:ler', 'motoristas:gerenciar']}
+                >
                   <DriversPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
@@ -205,7 +207,9 @@ export function AppRoutes() {
             path="motoristas/:id"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <PermissionRoute anyPermission={['motoristas:ler', 'motoristas:gerenciar']}>
+                <PermissionRoute
+                  anyPermission={['motoristas:ler', 'motoristas:gerenciar']}
+                >
                   <DriverDetailsPage />
                 </PermissionRoute>
               </FeatureFlagRoute>

@@ -226,7 +226,11 @@ function RequesterDashboard() {
           label="Resumo das suas solicitações"
           columns={4}
           cards={[
-            { label: 'Enviadas', value: request.data.total, to: '/viagens/minhas-solicitacoes' },
+            {
+              label: 'Enviadas',
+              value: request.data.total,
+              to: '/viagens/minhas-solicitacoes',
+            },
             {
               label: 'Aguardando aprovação',
               value: request.data.pending,
@@ -293,8 +297,7 @@ function FleetDashboard() {
 export function HomePage() {
   useDocumentTitle('Início')
   const session = useAsync(currentUser)
-  if (session.status === 'loading')
-    return <LoadingState label="Validando seu acesso" />
+  if (session.status === 'loading') return <LoadingState label="Validando seu acesso" />
   if (session.status === 'error')
     return (
       <StateMessage

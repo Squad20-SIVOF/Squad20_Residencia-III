@@ -104,7 +104,9 @@ export function MyRequestsPage() {
             currentPage={result.data.pagina}
             totalPages={Math.max(1, Math.ceil(result.data.total / result.data.limite))}
             hasPrevious={result.data.pagina > 1}
-            hasNext={result.data.pagina < Math.ceil(result.data.total / result.data.limite)}
+            hasNext={
+              result.data.pagina < Math.ceil(result.data.total / result.data.limite)
+            }
             onPrevious={() => setPage((current) => Math.max(1, current - 1))}
             onNext={() => setPage((current) => current + 1)}
           />

@@ -114,13 +114,13 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
   const requiredAdmin = selected?.codigo === 'administrador'
   const isDirty = Boolean(
     selected &&
-      (description !== (selected.descricao ?? '') ||
-        PERMISSION_GROUPS.some(({ permissions: group }) =>
-          group.some(
-            ([permission]) =>
-              permissions.includes(permission) !== selected.permissoes.includes(permission),
-          ),
-        )),
+    (description !== (selected.descricao ?? '') ||
+      PERMISSION_GROUPS.some(({ permissions: group }) =>
+        group.some(
+          ([permission]) =>
+            permissions.includes(permission) !== selected.permissoes.includes(permission),
+        ),
+      )),
   )
 
   function toggle(permission: string, checked: boolean) {
@@ -198,7 +198,9 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
               <div className={styles.permissionHeading}>
                 <div>
                   <h3>Permissões do perfil</h3>
-                  <p>As alterações passam a valer para todos os usuários com este perfil.</p>
+                  <p>
+                    As alterações passam a valer para todos os usuários com este perfil.
+                  </p>
                 </div>
                 <Badge variant="neutral">{permissions.length} selecionadas</Badge>
               </div>
@@ -214,7 +216,8 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
                   <fieldset key={group.title} className={styles.group} disabled={saving}>
                     <legend>{group.title}</legend>
                     {group.permissions.map(([permission, label]) => {
-                      const required = requiredAdmin && ADMIN_REQUIRED.includes(permission)
+                      const required =
+                        requiredAdmin && ADMIN_REQUIRED.includes(permission)
                       return (
                         <CheckboxField
                           key={permission}
