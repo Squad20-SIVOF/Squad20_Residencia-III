@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useOutletContext } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
 import { RequestForm } from './components/RequestForm'
 import { RouteCard } from './components/RouteCard'
@@ -12,7 +13,6 @@ import { createRequest } from './services/requestService'
 import type { RequestInput } from './types'
 import styles from './RequestFormPage.module.scss'
 
-const PENDING_REQUESTS_PATH = '/viagens/solicitacoes'
 // Tempo para o aviso de envio ser lido (e anunciado) antes do redirecionamento.
 export const REDIRECT_DELAY_MS = 2000
 
@@ -20,8 +20,13 @@ export const REDIRECT_DELAY_MS = 2000
 export function RequestFormPage() {
   useDocumentTitle('Solicitar Veículo')
   const navigate = useNavigate()
+  const { user } = useOutletContext<AppLayoutContext>()
+  const canSelectVehicle = user.permissoes.includes('veiculos:ler')
+  const requestHistoryPath = user.permissoes.includes('solicitacoes:ler-proprias')
+    ? '/viagens/minhas-solicitacoes'
+    : '/viagens/solicitacoes'
   const [isSent, setIsSent] = useState(false)
-  const vehiclesRequest = useVehicles()
+  const vehiclesRequest = useVehicles(canSelectVehicle)
   // Só veículos disponíveis podem ser indicados como preferência.
   const vehicles =
     vehiclesRequest.status === 'success'
@@ -37,9 +42,9 @@ export function RequestFormPage() {
 
   useEffect(() => {
     if (!isSent) return
-    const timer = setTimeout(() => navigate(PENDING_REQUESTS_PATH), REDIRECT_DELAY_MS)
+    const timer = setTimeout(() => navigate(requestHistoryPath), REDIRECT_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [isSent, navigate])
+  }, [isSent, navigate, requestHistoryPath])
 
   if (vehiclesRequest.status === 'loading')
     return <LoadingState label="Carregando veículos..." />
@@ -50,17 +55,11 @@ export function RequestFormPage() {
         className={styles.header}
         title="Solicitar Veículo"
         breadcrumb={
-          <>
-            <p>A solicitação será enviada para aprovação do gestor.</p>
-            <nav className={styles.breadcrumbLinks} aria-label="Navegação de viagens">
-              <Link to="/viagens" className={styles.backLink}>
-                <span aria-hidden="true">←</span> Voltar para o Painel de Viagens
-              </Link>
-              <Link to="/viagens/solicitacoes" className={styles.backLink}>
-                Ver solicitações pendentes
-              </Link>
-            </nav>
-          </>
+          <Link to={requestHistoryPath}>
+            {user.permissoes.includes('solicitacoes:ler-proprias')
+              ? 'Voltar ao histórico das minhas solicitações'
+              : 'Voltar para as solicitações pendentes'}
+          </Link>
         }
         subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
       />
@@ -84,6 +83,7 @@ export function RequestFormPage() {
         className={styles.form}
         form={form}
         vehicles={vehicles}
+        canSelectVehicle={canSelectVehicle}
         vehiclesStatus={vehiclesRequest.status}
         onReloadVehicles={vehiclesRequest.reload}
         notice={

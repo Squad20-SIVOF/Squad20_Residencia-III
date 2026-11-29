@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Button } from '@/components/Button'
+import { ButtonLink } from '@/components/ButtonLink'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PageHeader } from '@/components/PageHeader'
-import { StateMessage } from '@/components/StateMessage'
 import { StatGrid } from '@/components/StatCard'
+import { StateMessage } from '@/components/StateMessage'
 import type { StatCardProps } from '@/components/StatCard'
+import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { currentUser } from '@/service/authService'
 import { formatLongDate } from '@/utils/format'
 import { AlertsCard } from './components/AlertsCard'
 import { AvailabilityCard } from './components/AvailabilityCard'
@@ -16,6 +19,7 @@ import type { OperationalDetail } from './components/OperationalDetailsCard'
 import { SectionErrorCard } from './components/SectionErrorCard'
 import { UtilizationCard } from './components/UtilizationCard'
 import { useDashboard } from './hooks/useDashboard'
+import { getRequesterDashboard } from './services/requesterDashboardService'
 import type { DashboardData } from './types'
 import {
   buildFleetAlerts,
@@ -192,8 +196,63 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
   )
 }
 
-export function HomePage() {
-  useDocumentTitle('Início')
+function RequesterDashboard() {
+  const request = useAsync(getRequesterDashboard)
+  if (request.status === 'loading')
+    return <LoadingState label="Carregando suas solicitações" />
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.top}>
+        <PageHeader
+          title="Minhas solicitações"
+          subtitle="Acompanhe os pedidos de viagem enviados pela sua conta."
+        />
+        <ButtonLink to="/viagens/solicitar">Nova solicitação</ButtonLink>
+      </div>
+      {request.status === 'error' ? (
+        <StateMessage
+          variant="error"
+          title="Não foi possível carregar suas métricas."
+          description="Verifique sua conexão e tente novamente."
+          action={
+            <Button variant="secondary" onClick={request.reload}>
+              Tentar novamente
+            </Button>
+          }
+        />
+      ) : (
+        <StatGrid
+          label="Resumo das suas solicitações"
+          columns={4}
+          cards={[
+            { label: 'Enviadas', value: request.data.total, to: '/viagens/minhas-solicitacoes' },
+            {
+              label: 'Aguardando aprovação',
+              value: request.data.pending,
+              variant: 'warning',
+              to: '/viagens/minhas-solicitacoes',
+            },
+            {
+              label: 'Agendadas',
+              value: request.data.scheduled,
+              variant: 'success',
+              to: '/viagens/minhas-solicitacoes',
+            },
+            {
+              label: 'Recusadas ou canceladas',
+              value: request.data.closed,
+              variant: 'neutral',
+              to: '/viagens/minhas-solicitacoes',
+            },
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
+function FleetDashboard() {
   const request = useDashboard()
   // A data de referência é fixada ao abrir a tela, para todos os blocos usarem o mesmo "hoje".
   const [today] = useState(() => new Date())
@@ -229,4 +288,30 @@ export function HomePage() {
       )}
     </div>
   )
+}
+
+export function HomePage() {
+  useDocumentTitle('Início')
+  const session = useAsync(currentUser)
+  if (session.status === 'loading')
+    return <LoadingState label="Validando seu acesso" />
+  if (session.status === 'error')
+    return (
+      <StateMessage
+        variant="error"
+        title="Não foi possível validar seu acesso."
+        description="Recarregue a página para tentar novamente."
+        action={
+          <Button variant="secondary" onClick={session.reload}>
+            Tentar novamente
+          </Button>
+        }
+      />
+    )
+
+  const permissions = session.data.permissoes
+  const isRequesterOnly =
+    permissions.includes('solicitacoes:ler-proprias') &&
+    !permissions.includes('viagens:gerenciar')
+  return isRequesterOnly ? <RequesterDashboard /> : <FleetDashboard />
 }

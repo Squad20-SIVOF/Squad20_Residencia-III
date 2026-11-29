@@ -10,15 +10,14 @@ import { Card } from '@/components/Card'
 import { Alert } from '@/components/Alert'
 import { SelectField } from '@/components/SelectField'
 import { PermissionsPanel } from './components/PermissionsPanel'
+import {
+  ProfilesPanel,
+  type EditableProfile,
+  type Profile,
+} from './components/ProfilesPanel'
 import { UsersDirectory } from './components/UsersDirectory'
 import type { User, Delegation } from './types'
 import styles from './UsersPage.module.scss'
-
-interface Profile {
-  id: string
-  nome: string
-  codigo: string | null
-}
 
 function AdminCard({
   title,
@@ -75,20 +74,16 @@ export function UsersPage() {
     const me = await currentUser()
     setActor(me)
     if (me.permissoes.includes('usuarios:gerenciar')) {
-      const [allUsers, allProfiles, allDrivers] = await Promise.all([
+      const [allUsers, allDrivers] = await Promise.all([
         api<User[]>('/usuarios'),
-        me.permissoes.includes('perfis:ler')
-          ? api<{ message: Profile[] }>('/perfis')
-          : Promise.resolve({ message: [] }),
         api<{ id: string; nome: string }[]>('/usuarios/motoristas-opcoes'),
       ])
       setUsers(allUsers)
       setDrivers(allDrivers)
-      setProfiles(
-        allProfiles.message.filter(
-          (p) => !['gestor_svo', 'atendente_svo'].includes(p.codigo ?? ''),
-        ),
-      )
+    }
+    if (me.permissoes.includes('perfis:ler')) {
+      const allProfiles = await api<{ message: Profile[] }>('/perfis')
+      setProfiles(allProfiles.message)
     }
     if (me.permissoes.includes('usuarios:delegar-permissoes'))
       setDelegation(await api<Delegation>('/usuarios/permissoes'))
@@ -180,12 +175,40 @@ export function UsersPage() {
     }
   }
 
+  async function saveProfile(profile: EditableProfile) {
+    if (saving) return
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await api(`/perfis/${profile.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          nome: profile.nome,
+          descricao: profile.descricao.trim() || null,
+          permissoes: profile.permissoes,
+        }),
+      })
+      await load()
+      setMessage('Perfil e permissões atualizados.')
+    } catch (cause) {
+      setError((cause as Error).message)
+      throw cause
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (loading) return <LoadingState label="Carregando usuários" />
   const canCreate = actor?.permissoes.includes('usuarios:gerenciar')
   const canDelegate = actor?.permissoes.includes('usuarios:delegar-permissoes')
   const canManageProfiles = actor?.permissoes.includes('usuarios:gerenciar-perfis')
+  const canReadProfiles = actor?.permissoes.includes('perfis:ler')
+  const canEditProfiles = actor?.permissoes.includes('perfis:gerenciar')
   const selectedTab = !canCreate ? 'permissions' : !canDelegate ? 'users' : activeTab
-  const profileOptions = profiles.map(({ id, nome }) => ({ value: id, label: nome }))
+  const profileOptions = profiles
+    .filter((profile) => !['gestor_svo', 'atendente_svo'].includes(profile.codigo ?? ''))
+    .map(({ id, nome }) => ({ value: id, label: nome }))
   const userOptions = users.map(({ id, nome, email }) => ({
     value: id,
     label: `${nome} — ${email}`,
@@ -466,6 +489,9 @@ export function UsersPage() {
             e consultar as próprias solicitações de viagem.
           </Alert>
         </div>
+      )}
+      {canReadProfiles && canEditProfiles && (
+        <ProfilesPanel profiles={profiles} saving={saving} onSave={saveProfile} />
       )}
     </section>
   )

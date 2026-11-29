@@ -26,6 +26,7 @@ export interface RequestFormProps {
   form: RequestFormState
   /** Veículos disponíveis para o campo "Veículo preferencial". */
   vehicles: Vehicle[]
+  canSelectVehicle?: boolean
   vehiclesStatus: 'error' | 'success'
   onReloadVehicles: () => void
   /** Aviso exibido acima dos campos (ex.: confirmação de envio). */
@@ -37,6 +38,7 @@ export function RequestForm({
   id,
   form,
   vehicles,
+  canSelectVehicle = true,
   vehiclesStatus,
   onReloadVehicles,
   notice,
@@ -122,25 +124,29 @@ export function RequestForm({
           />
         </div>
 
-        <SelectField
-          id={requestFieldId('vehicleId')}
-          label="Veículo preferencial"
-          value={values.vehicleId}
-          options={vehicleOptions}
-          onChange={(value) => setField('vehicleId', value)}
-          errorMessage={errors.vehicleId}
-        />
-        {vehiclesStatus === 'error' && (
-          <Alert
-            variant="warning"
-            action={
-              <Button variant="secondary" onClick={onReloadVehicles}>
-                Tentar novamente
-              </Button>
-            }
-          >
-            Não foi possível carregar os veículos. Você pode enviar sem preferência.
-          </Alert>
+        {canSelectVehicle && (
+          <>
+            <SelectField
+              id={requestFieldId('vehicleId')}
+              label="Veículo preferencial"
+              value={values.vehicleId}
+              options={vehicleOptions}
+              onChange={(value) => setField('vehicleId', value)}
+              errorMessage={errors.vehicleId}
+            />
+            {vehiclesStatus === 'error' && (
+              <Alert
+                variant="warning"
+                action={
+                  <Button variant="secondary" onClick={onReloadVehicles}>
+                    Tentar novamente
+                  </Button>
+                }
+              >
+                Não foi possível carregar os veículos. Você pode enviar sem preferência.
+              </Alert>
+            )}
+          </>
         )}
 
         <TextAreaField

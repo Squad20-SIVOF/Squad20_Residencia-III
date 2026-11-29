@@ -1,0 +1,87 @@
+@use '../../styles/tokens' as *;
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $space-4;
+  min-width: 0;
+}
+
+.header,
+.toolbar,
+.formActions,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $space-3;
+}
+
+.header,
+.formActions {
+  justify-content: space-between;
+}
+
+.heading h1 {
+  color: $color-heading;
+  font-weight: 500;
+}
+
+.heading p,
+.muted {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.form {
+  display: grid;
+  gap: $space-3;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: $space-3;
+
+  @media (min-width: 48rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.fullWidth {
+  @media (min-width: 48rem) {
+    grid-column: 1 / -1;
+  }
+}
+
+.formActions {
+  justify-content: flex-end;
+}
+
+.toolbar {
+  align-items: flex-end;
+}
+
+.filter {
+  width: min(100%, 16rem);
+}
+
+.actions {
+  gap: $space-2;
+}
+
+.status {
+  display: inline-flex;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid $color-border;
+  border-radius: $radius-pill;
+  color: $color-text;
+  font-size: $font-size-xsmall;
+  white-space: nowrap;
+}
+
+.value {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

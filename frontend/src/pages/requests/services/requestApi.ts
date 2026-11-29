@@ -49,6 +49,13 @@ export async function listPendingRequests(
   )
   return result.message
 }
+/** Solicitações da conta atual; o backend aplica o escopo de proprietário. */
+export async function listOwnRequests(page: number, limit = 20): Promise<RequestPage> {
+  const result = await api<{ message: RequestPage }>(
+    `/solicitacoes?pagina=${page}&limite=${limit}`,
+  )
+  return result.message
+}
 export async function getRequestDetails(id: string): Promise<RequestDetails> {
   return (await api<{ message: RequestDetails }>(requestPath(id))).message
 }

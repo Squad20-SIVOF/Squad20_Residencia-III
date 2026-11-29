@@ -17,6 +17,7 @@ import { NotFoundPage } from '@/pages/placeholder/NotFoundPage'
 import ProfilePage from '@/pages/perfil/ProfilePage.module'
 import { RequestFormPage } from '@/pages/requests/RequestFormPage'
 import { RequestTrackingPage } from '@/pages/requests/RequestTrackingPage'
+import { MyRequestsPage } from '@/pages/requests/MyRequestsPage'
 import { RequestDetailsPage } from '@/pages/requests/RequestDetailsPage'
 import { AssignTripPage } from '@/pages/requests/AssignTripPage'
 import { TripsPanelPage } from '@/pages/requests/TripsPanelPage'
@@ -30,6 +31,9 @@ import { isDevFeatureFlagsEnabled } from '@/apps/motorista/features/featureFlags
 import { lazy, Suspense } from 'react'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PermissionRoute } from '@/components/PermissionRoute'
+import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
+import { FinesPage } from '@/pages/multas/FinesPage'
 
 const RouteMonitoringPage = lazy(() =>
   import('@/pages/requests/RouteMonitoringPage').then((module) => ({
@@ -78,7 +82,19 @@ export function AppRoutes() {
             path="viagens/solicitacoes"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <SolicitacoesPendentesPage />
+                <PermissionRoute permission="viagens:gerenciar">
+                  <SolicitacoesPendentesPage />
+                </PermissionRoute>
+              </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="viagens/minhas-solicitacoes"
+            element={
+              <FeatureFlagRoute flag="gestor_viagens">
+                <PermissionRoute permission="solicitacoes:ler-proprias">
+                  <MyRequestsPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -86,7 +102,16 @@ export function AppRoutes() {
             index
             element={
               <FeatureFlagRoute flag="gestor_dashboard">
-                <HomePage />
+                <PermissionRoute
+                  anyPermission={[
+                    'solicitacoes:ler-proprias',
+                    'viagens:gerenciar',
+                    'veiculos:ler',
+                    'manutencoes:ler',
+                  ]}
+                >
+                  <HomePage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -94,15 +119,35 @@ export function AppRoutes() {
             path="veiculos"
             element={
               <FeatureFlagRoute flag="gestor_veiculos">
-                <VehiclesPage />
+                <PermissionRoute anyPermission={['veiculos:ler', 'veiculos:gerenciar']}>
+                  <VehiclesPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="fornecedores"
+            element={
+              <PermissionRoute permission="fornecedores:ler">
+                <SuppliersPage />
+              </PermissionRoute>
+            }
+          />
+          <Route
+            path="multas"
+            element={
+              <PermissionRoute permission="multas:ler">
+                <FinesPage />
+              </PermissionRoute>
             }
           />
           <Route
             path="manutencoes"
             element={
               <FeatureFlagRoute flag="gestor_manutencoes">
-                <ManutencoesPage />
+                <PermissionRoute permission="manutencoes:ler">
+                  <ManutencoesPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -110,7 +155,9 @@ export function AppRoutes() {
             path="manutencoes/nova"
             element={
               <FeatureFlagRoute flag="gestor_manutencoes">
-                <RegistrarManutencaoPage />
+                <PermissionRoute permission="manutencoes:gerenciar">
+                  <RegistrarManutencaoPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -118,7 +165,9 @@ export function AppRoutes() {
             path="manutencoes/editar/:id"
             element={
               <FeatureFlagRoute flag="gestor_manutencoes">
-                <RegistrarManutencaoPage />
+                <PermissionRoute permission="manutencoes:gerenciar">
+                  <RegistrarManutencaoPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -126,7 +175,9 @@ export function AppRoutes() {
             path="motoristas"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <DriversPage />
+                <PermissionRoute anyPermission={['motoristas:ler', 'motoristas:gerenciar']}>
+                  <DriversPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -134,7 +185,9 @@ export function AppRoutes() {
             path="motoristas/novo"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <DriverFormPage />
+                <PermissionRoute permission="motoristas:gerenciar">
+                  <DriverFormPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -142,7 +195,9 @@ export function AppRoutes() {
             path="motoristas/editar/:id"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <DriverFormPage />
+                <PermissionRoute permission="motoristas:gerenciar">
+                  <DriverFormPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -150,7 +205,9 @@ export function AppRoutes() {
             path="motoristas/:id"
             element={
               <FeatureFlagRoute flag="gestor_motoristas">
-                <DriverDetailsPage />
+                <PermissionRoute anyPermission={['motoristas:ler', 'motoristas:gerenciar']}>
+                  <DriverDetailsPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -158,7 +215,9 @@ export function AppRoutes() {
             path="viagens"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <TripsPanelPage />
+                <PermissionRoute permission="viagens:gerenciar">
+                  <TripsPanelPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -166,9 +225,11 @@ export function AppRoutes() {
             path="viagens/monitoramento"
             element={
               <FeatureFlagRoute flag="gestor_route_monitoring">
-                <Suspense fallback={<LoadingState label="Carregando monitoramento…" />}>
-                  <RouteMonitoringPage />
-                </Suspense>
+                <PermissionRoute permission="viagens:gerenciar">
+                  <Suspense fallback={<LoadingState label="Carregando monitoramento…" />}>
+                    <RouteMonitoringPage />
+                  </Suspense>
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -176,11 +237,13 @@ export function AppRoutes() {
             path="viagens/monitoramento/:tripId"
             element={
               <FeatureFlagRoute flag="gestor_route_details">
-                <Suspense
-                  fallback={<LoadingState label="Carregando detalhes da rota…" />}
-                >
-                  <RouteDetailsPage />
-                </Suspense>
+                <PermissionRoute permission="viagens:gerenciar">
+                  <Suspense
+                    fallback={<LoadingState label="Carregando detalhes da rota…" />}
+                  >
+                    <RouteDetailsPage />
+                  </Suspense>
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -188,7 +251,9 @@ export function AppRoutes() {
             path="viagens/solicitar"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <RequestFormPage />
+                <PermissionRoute permission="solicitacoes:criar">
+                  <RequestFormPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -196,7 +261,9 @@ export function AppRoutes() {
             path="viagens/atendimento-svo"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <AtendimentoSVOPage />
+                <PermissionRoute permission="svo:registrar">
+                  <AtendimentoSVOPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -204,7 +271,11 @@ export function AppRoutes() {
             path="viagens/solicitacoes/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <RequestDetailsPage />
+                <PermissionRoute
+                  anyPermission={['solicitacoes:ler-proprias', 'viagens:gerenciar']}
+                >
+                  <RequestDetailsPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -212,7 +283,9 @@ export function AppRoutes() {
             path="viagens/solicitacoes/:id/atribuir"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <AssignTripPage />
+                <PermissionRoute permission="viagens:gerenciar">
+                  <AssignTripPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -220,7 +293,9 @@ export function AppRoutes() {
             path="viagens/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <RequestTrackingPage />
+                <PermissionRoute permission="viagens:ler-proprias">
+                  <RequestTrackingPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -228,7 +303,9 @@ export function AppRoutes() {
             path="relatorios"
             element={
               <FeatureFlagRoute flag="gestor_relatorios">
-                <RelatoriosPage />
+                <PermissionRoute permission="viagens:gerenciar">
+                  <RelatoriosPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -237,7 +314,11 @@ export function AppRoutes() {
             path="notificacoes"
             element={
               <FeatureFlagRoute flag="gestor_notificacoes">
-                <NotificationsPage />
+                <PermissionRoute
+                  anyPermission={['manutencoes:ler', 'abastecimentos:ler']}
+                >
+                  <NotificationsPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -245,7 +326,15 @@ export function AppRoutes() {
             path="usuarios"
             element={
               <FeatureFlagRoute flag="gestor_usuarios">
-                <UsersPage />
+                <PermissionRoute
+                  anyPermission={[
+                    'usuarios:delegar-permissoes',
+                    'usuarios:gerenciar',
+                    'usuarios:gerenciar-perfis',
+                  ]}
+                >
+                  <UsersPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -253,7 +342,11 @@ export function AppRoutes() {
             path="abastecimentos"
             element={
               <FeatureFlagRoute flag="gestor_abastecimentos">
-                <AbastecimentosPage />
+                <PermissionRoute
+                  anyPermission={['abastecimentos:ler', 'abastecimentos:gerenciar']}
+                >
+                  <AbastecimentosPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -261,7 +354,9 @@ export function AppRoutes() {
             path="abastecimentos/registrar"
             element={
               <FeatureFlagRoute flag="gestor_abastecimentos">
-                <RegistrarAbastecimento />
+                <PermissionRoute permission="abastecimentos:gerenciar">
+                  <RegistrarAbastecimento />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -269,7 +364,9 @@ export function AppRoutes() {
             path="abastecimentos/editar/:id"
             element={
               <FeatureFlagRoute flag="gestor_abastecimentos">
-                <RegistrarAbastecimento />
+                <PermissionRoute permission="abastecimentos:gerenciar">
+                  <RegistrarAbastecimento />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />

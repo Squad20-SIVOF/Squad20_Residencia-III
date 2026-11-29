@@ -81,6 +81,10 @@ npm ci
 npm run migrate:up
 ```
 
+O comando usa `--envPath ../.env` do `node-pg-migrate`, relativo à pasta `backend`. `migrate:up` desativa a validação automática de ordem (`--check-order=false`) para tolerar o histórico já existente no Neon configurado: `1793300000000_add-svo-attendances.sql` foi registrado depois de migrations com prefixos posteriores e `1793800000000_add-vehicle-photo.sql` foi registrado antes da migration de fornecedores com o mesmo prefixo. Isso não reaplica migrations registradas; o runner continua selecionando apenas nomes ausentes de `pgmigrations`.
+
+`npm run migrate:check-order` executa `up --dry-run` com a validação estrita habilitada. O dry-run não aplica SQL, mas consulta o histórico no banco e pode listar SQL pendente; nesse Neon, as divergências históricas conhecidas podem fazer a verificação falhar. Não renomeie migrations já registradas para tentar corrigir a ordem: o nome completo é usado no histórico e um nome novo pode ser interpretado como migration pendente. Novas migrations devem usar prefixo timestamp único.
+
 Não copie a conexão Neon para comandos compartilhados, documentos ou Git. Não use `migrate:down` em base compartilhada como tentativa de correção: pode remover dados e vínculos. Investigue o erro e prefira migration corretiva.
 
 Migrations relevantes:

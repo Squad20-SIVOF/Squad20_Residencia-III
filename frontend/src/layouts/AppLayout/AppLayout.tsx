@@ -16,6 +16,7 @@ import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
+import type { NotificationFeedResult } from '@/pages/notifications/notificationFeed'
 
 interface NavItem {
   to: string
@@ -23,11 +24,33 @@ interface NavItem {
   icon: SidebarIconName
   permission?: string
   anyPermission?: string[]
+  excludePermission?: string
+}
+
+export type AppLayoutContext = NotificationFeedResult & {
+  user: SessionUser
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Início', icon: 'home' },
+  {
+    to: '/',
+    label: 'Início',
+    icon: 'home',
+    anyPermission: [
+      'solicitacoes:ler-proprias',
+      'viagens:gerenciar',
+      'veiculos:ler',
+      'manutencoes:ler',
+    ],
+  },
   { to: '/veiculos', label: 'Veículos', icon: 'vehicles', permission: 'veiculos:ler' },
+  {
+    to: '/fornecedores',
+    label: 'Fornecedores',
+    icon: 'vehicles',
+    permission: 'fornecedores:ler',
+  },
+  { to: '/multas', label: 'Multas', icon: 'alert', permission: 'multas:ler' },
   {
     to: '/motoristas',
     label: 'Motoristas',
@@ -40,15 +63,53 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'fuel',
     permission: 'abastecimentos:ler',
   },
-  { to: '/manutencoes', label: 'Manutenções', icon: 'maintenance' },
-  { to: '/viagens', label: 'Viagens', icon: 'trips' },
-  { to: '/relatorios', label: 'Relatórios', icon: 'reports' },
+  {
+    to: '/manutencoes',
+    label: 'Manutenções',
+    icon: 'maintenance',
+    permission: 'manutencoes:ler',
+  },
+  {
+    to: '/viagens',
+    label: 'Viagens',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitacoes',
+    label: 'Fila de solicitações',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/relatorios',
+    label: 'Relatórios',
+    icon: 'reports',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitar',
+    label: 'Solicitar veículo',
+    icon: 'trips',
+    permission: 'solicitacoes:criar',
+  },
+  {
+    to: '/viagens/minhas-solicitacoes',
+    label: 'Minhas solicitações',
+    icon: 'trips',
+    permission: 'solicitacoes:ler-proprias',
+    excludePermission: 'viagens:gerenciar',
+  },
   { to: '/perfil', label: 'Perfil', icon: 'profile' },
   {
     to: '/usuarios',
     label: 'Usuários e permissões',
     icon: 'users',
-    anyPermission: ['usuarios:delegar-permissoes', 'usuarios:gerenciar'],
+    anyPermission: [
+      'usuarios:delegar-permissoes',
+      'usuarios:gerenciar',
+      'usuarios:gerenciar-perfis',
+    ],
   },
 ]
 
@@ -196,6 +257,8 @@ export function AppLayout({ children }: AppLayoutProps) {
               {NAV_ITEMS.filter(
                 (item) =>
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
+                  (!item.excludePermission ||
+                    !user?.permissoes.includes(item.excludePermission)) &&
                   (!item.anyPermission ||
                     item.anyPermission.some((p) => user?.permissoes.includes(p))),
               ).map((item) => (
@@ -299,7 +362,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       <main className={styles.main}>
         <div key={pathname} className={styles.content}>
-          {children ?? <Outlet context={notificationFeed} />}
+          {children ?? <Outlet context={{ ...notificationFeed, user: user! }} />}
         </div>
       </main>
     </div>

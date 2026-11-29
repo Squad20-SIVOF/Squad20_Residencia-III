@@ -3,6 +3,7 @@ import { DomainError } from "../utils/serviceUtils";
 import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { transitionInTransaction } from "./tripModel";
+import profiles from "./profileModel";
 import type { Pool, PoolClient } from "pg";
 import type {
   RequestInput,
@@ -20,17 +21,9 @@ type RequestRow = {
 const isManager = async (
   userId: string,
   client: Pool | PoolClient = pool,
-): Promise<boolean> => {
-  const { rows } = await client.query(
-    `SELECT 1 FROM usuarios u
-     JOIN usuarios_perfis up ON up.usuario_id = u.id
-     JOIN perfis p ON p.id = up.perfil_id
-     WHERE u.id = $1 AND u.ativo = TRUE AND u.deletado_em IS NULL
-     AND p.codigo IN ('administrador', 'gestor_frota') LIMIT 1`,
-    [userId],
-  );
-  return rows.length > 0;
-};
+): Promise<boolean> =>
+  (await profiles.permissions(userId, client))?.includes("viagens:gerenciar") ??
+  false;
 const list = async (scope: RequestScope, filters: RequestQuery) => {
   const values: unknown[] = [];
   const clauses: string[] = [];

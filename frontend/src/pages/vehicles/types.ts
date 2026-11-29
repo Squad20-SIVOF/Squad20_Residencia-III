@@ -1,6 +1,7 @@
 /** Formato retornado pelo backend em GET /vehicle. */
 export interface VehicleResponse {
   id: string
+  fornecedor_id?: string | null
   identificacao?: string | null
   marca?: string | null
   foto?: string | null
@@ -35,6 +36,7 @@ export type Fleet =
 
 export interface Vehicle {
   id: string
+  supplierId?: string | null
   identification: string
   brand?: string
   photo?: string | null

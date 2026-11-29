@@ -80,7 +80,7 @@ export interface RequestTracking {
   pickup: { address: string; instructions: string }
 }
 
-// ---------- Formato da API (ainda não existe no backend) ----------
+// ---------- Formato persistido pela API ----------
 
 /** Corpo de POST /solicitacoes. */
 export interface RequestBody {
