@@ -245,6 +245,7 @@ export function DriverForm({ initial, onSubmit, onCancel }: DriverFormProps) {
                 <div className={styles.wildcard}>
                   <CheckboxField
                     variant="plain"
+                    appearance="rounded"
                     label="Motorista coringa — pode atuar em todas as frotas (inclusive SVO)"
                     description="Ao marcar, o vínculo específico de frota deixa de ser obrigatório."
                     checked={values.isWildcard}

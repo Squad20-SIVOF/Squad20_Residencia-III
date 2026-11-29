@@ -1,4 +1,3 @@
-import { RelatoriosPage } from '@/pages/relatorios/RelatoriosPage'
 import AbastecimentosPage from '@/pages/abastecimentos/AbastecimentosPage'
 import RegistrarAbastecimento from '@/pages/abastecimentos/registrar/RegistrarAbastecimento'
 import { AtendimentoSVOPage } from '@/pages/atendimento-svo/AtendimentoSVOPage'
@@ -30,6 +29,13 @@ import { isDevFeatureFlagsEnabled } from '@/apps/motorista/features/featureFlags
 import { lazy, Suspense } from 'react'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
+
+const RelatoriosPage = lazy(() =>
+  import('@/pages/relatorios/RelatoriosPage').then((module) => ({
+    default: module.RelatoriosPage,
+  })),
+)
 
 const RouteMonitoringPage = lazy(() =>
   import('@/pages/requests/RouteMonitoringPage').then((module) => ({
@@ -166,7 +172,11 @@ export function AppRoutes() {
             path="viagens/monitoramento"
             element={
               <FeatureFlagRoute flag="gestor_route_monitoring">
-                <Suspense fallback={<LoadingState label="Carregando monitoramento…" />}>
+                <Suspense
+                  fallback={
+                    <PageSkeleton layout="monitoring" label="Carregando monitoramento…" />
+                  }
+                >
                   <RouteMonitoringPage />
                 </Suspense>
               </FeatureFlagRoute>
@@ -177,7 +187,12 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_route_details">
                 <Suspense
-                  fallback={<LoadingState label="Carregando detalhes da rota…" />}
+                  fallback={
+                    <PageSkeleton
+                      layout="routeDetails"
+                      label="Carregando detalhes da rota…"
+                    />
+                  }
                 >
                   <RouteDetailsPage />
                 </Suspense>
@@ -228,11 +243,26 @@ export function AppRoutes() {
             path="relatorios"
             element={
               <FeatureFlagRoute flag="gestor_relatorios">
-                <RelatoriosPage />
+                <Suspense
+                  fallback={
+                    <PageSkeleton layout="reports" label="Carregando relatórios…" />
+                  }
+                >
+                  <RelatoriosPage />
+                </Suspense>
               </FeatureFlagRoute>
             }
           />
-          <Route path="perfil" element={<ProfilePage />} />
+          <Route
+            path="perfil"
+            element={
+              <ProfilePage
+                loadingFallback={
+                  <PageSkeleton layout="profile" label="Carregando perfil" />
+                }
+              />
+            }
+          />
           <Route
             path="notificacoes"
             element={

@@ -63,6 +63,7 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
     return message.foto ?? null
   }, [needsPhoto, vehicleId])
   const photoRequest = useAsync(loadPhoto)
+  const loadingPhoto = needsPhoto && photoRequest.status === 'loading'
   const photo =
     photoChange === undefined
       ? (vehicle?.photo ?? (photoRequest.status === 'success' ? photoRequest.data : null))
@@ -303,15 +304,14 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
           fuelType={values.tipo_combustivel}
           capacity={values.capacidade_maxima}
           photo={photo}
+          photoLoading={loadingPhoto || readingPhoto}
           photoError={
             photoError ||
             (photoChange === undefined && photoRequest.status === 'error'
               ? 'Não foi possível carregar a foto atual.'
               : '')
           }
-          photoDisabled={
-            saving || readingPhoto || (needsPhoto && photoRequest.status === 'loading')
-          }
+          photoDisabled={saving || readingPhoto || loadingPhoto}
           onPhotoSelected={selectPhoto}
           onPhotoRemoved={() => {
             setPhotoChange(null)

@@ -21,6 +21,8 @@ export interface DataTableProps<TRow> {
   rows: TRow[]
   columns: DataTableColumn<TRow>[]
   getRowKey: (row: TRow) => string
+  /** Informa a linha sob o ponteiro ou null ao sair dela. */
+  onRowHover?: (row: TRow | null) => void
   /** Conteúdo da coluna "Ações" (botões/links). */
   renderActions?: (row: TRow) => ReactNode
   className?: string
@@ -31,6 +33,7 @@ export function DataTable<TRow>({
   rows,
   columns,
   getRowKey,
+  onRowHover,
   renderActions,
   className,
 }: DataTableProps<TRow>) {
@@ -93,7 +96,11 @@ export function DataTable<TRow>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={getRowKey(row)}>
+              <tr
+                key={getRowKey(row)}
+                onMouseEnter={onRowHover && (() => onRowHover(row))}
+                onMouseLeave={onRowHover && (() => onRowHover(null))}
+              >
                 {columns.map((column) => {
                   const Cell = column.isRowHeader ? 'th' : 'td'
                   return (

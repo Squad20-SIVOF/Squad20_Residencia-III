@@ -228,7 +228,13 @@ function profileData(user: SessionUser) {
     matricula: user.matricula ?? '',
   }
 }
-export default function ProfilePage({ children }: { children?: React.ReactNode }) {
+export default function ProfilePage({
+  children,
+  loadingFallback = <LoadingState label="Carregando perfil" />,
+}: {
+  children?: React.ReactNode
+  loadingFallback?: React.ReactNode
+}) {
   useDocumentTitle('Perfil de Usuário')
   const [user, setUser] = useState<SessionUser | null>(null)
   const [error, setError] = useState('')
@@ -288,7 +294,7 @@ export default function ProfilePage({ children }: { children?: React.ReactNode }
     }
   }
 
-  if (!user && !error) return <LoadingState label="Carregando perfil" />
+  if (!user && !error) return loadingFallback
   return (
     <div className={styles.page}>
       <div>

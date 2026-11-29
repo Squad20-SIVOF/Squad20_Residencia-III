@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { ButtonLink } from '@/components/ButtonLink'
 import { PageHeader } from '@/components/PageHeader'
@@ -21,7 +21,7 @@ export function DriverFormPage() {
   useDocumentTitle(title)
 
   if (driverRequest.status === 'loading')
-    return <LoadingState label="Carregando motorista..." />
+    return <PageSkeleton layout="driverForm" label="Carregando motorista..." />
 
   async function handleSubmit(input: DriverInput) {
     if (id) await updateDriver(id, input)

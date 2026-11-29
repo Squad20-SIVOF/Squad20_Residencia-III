@@ -4,7 +4,7 @@ import { useOutletContext } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -194,7 +194,8 @@ export function NotificationsPage() {
   useDocumentTitle('Notificações')
   const result = useOutletContext<NotificationFeedResult>()
 
-  if (result.status === 'loading') return <LoadingState label="Carregando notificações" />
+  if (result.status === 'loading')
+    return <PageSkeleton layout="notifications" label="Carregando notificações" />
   if (result.status === 'error') {
     return (
       <StateMessage

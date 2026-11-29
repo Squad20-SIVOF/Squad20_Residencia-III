@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -32,7 +32,7 @@ export function DriversPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   if (driversRequest.status === 'loading')
-    return <LoadingState label="Carregando motoristas..." />
+    return <PageSkeleton layout="drivers" label="Carregando motoristas..." />
 
   const summary = summarizeDrivers(drivers)
   const alertCount = summary.expiring + summary.expired

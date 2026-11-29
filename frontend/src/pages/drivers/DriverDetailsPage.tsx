@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom'
 import { Shuffle } from 'lucide-react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton, SectionSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Avatar } from '@/components/Avatar'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge, type BadgeVariant } from '@/components/Badge'
@@ -62,9 +62,14 @@ function LinkedVehicles({ plates }: { plates: string[] }) {
               </>
             ) : (
               <span className={styles.vehicleFallback}>
-                {vehicles.status === 'loading'
-                  ? 'Carregando dados…'
-                  : 'Dados do veículo indisponíveis'}
+                {vehicles.status === 'loading' ? (
+                  <SectionSkeleton
+                    layout="vehicleRow"
+                    label={`Carregando dados do veículo ${plateKey(plate)}`}
+                  />
+                ) : (
+                  'Dados do veículo indisponíveis'
+                )}
               </span>
             )}
           </li>
@@ -210,7 +215,7 @@ export function DriverDetailsPage() {
   useDocumentTitle(driver ? `${driver.name} — Motorista` : 'Detalhes do Motorista')
 
   if (driverRequest.status === 'loading')
-    return <LoadingState label="Carregando motorista..." />
+    return <PageSkeleton layout="driverDetails" label="Carregando motorista..." />
 
   return (
     <div className={styles.page}>

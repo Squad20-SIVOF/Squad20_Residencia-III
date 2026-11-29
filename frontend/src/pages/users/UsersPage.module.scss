@@ -218,54 +218,6 @@
   > span {
     @include visually-hidden;
   }
-  input {
-    display: grid;
-    place-items: center;
-    width: 1.375rem;
-    height: 1.375rem;
-    margin: 0;
-    appearance: none;
-    border: 1px solid $color-text-muted;
-    border-radius: 0.375rem;
-    background-color: $color-card;
-    cursor: pointer;
-
-    &:enabled:hover {
-      border-color: $color-primary;
-      box-shadow: 0 0 0 3px $color-primary-soft;
-    }
-
-    &:checked {
-      border-color: $color-primary-fill;
-      background-color: $color-primary-fill;
-
-      &::after {
-        content: '';
-        width: 0.375rem;
-        height: 0.625rem;
-        border: solid $color-on-primary;
-        border-width: 0 2px 2px 0;
-        transform: translateY(-1px) rotate(45deg);
-      }
-    }
-  }
-  input:focus-visible {
-    @include focus-ring;
-  }
-  input:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-  }
-}
-
-@media (forced-colors: active) {
-  .matrixCheckbox input {
-    appearance: auto;
-  }
-
-  .matrixCheckbox input:checked::after {
-    display: none;
-  }
 }
 .permissionFooter {
   align-items: center;

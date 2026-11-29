@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Info } from 'lucide-react'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Badge } from '@/components/Badge'
@@ -31,7 +31,8 @@ export function RouteMonitoringPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  if (result.status === 'loading') return <LoadingState label="Carregando viagens…" />
+  if (result.status === 'loading')
+    return <PageSkeleton layout="monitoring" label="Carregando viagens…" />
 
   const trips = result.status === 'success' ? result.data : []
   const term = normalizeText(query.replace(/^#/, ''))

@@ -118,7 +118,7 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
   await user.click(screen.getByRole('link', { name: 'Relatórios' }))
 
   expect(
-    screen.getByRole('heading', { name: 'Exportação de Relatórios' }),
+    await screen.findByRole('heading', { name: 'Exportação de Relatórios' }),
   ).toBeInTheDocument()
   expect(screen.getByText(/Gere arquivos gerenciais por período/i)).toBeInTheDocument()
   expect(screen.queryByText(/módulo em construção/i)).not.toBeInTheDocument()
