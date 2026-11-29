@@ -1,0 +1,61 @@
+@use '../../styles/tokens' as *;
+
+.status {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: $space-4;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  max-width: 100%;
+  padding: $space-3;
+  color: $color-heading;
+  background-color: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-subtle;
+  font-size: $font-size-small;
+  font-weight: 600;
+}
+
+.logo {
+  flex-shrink: 0;
+}
+
+.content {
+  display: grid;
+  gap: $space-2;
+  min-width: 0;
+}
+
+.progress {
+  height: 3px;
+  overflow: hidden;
+  border-radius: $radius-pill;
+  background-color: $color-primary-soft;
+
+  &::after {
+    content: '';
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: inherit;
+    background-color: $color-primary;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      animation: slide 1.4s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes slide {
+  to {
+    transform: translateX(150%);
+  }
+}

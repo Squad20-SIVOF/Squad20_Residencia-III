@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Link } from 'react-router-dom'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Button } from '@/components/Button'
@@ -54,7 +54,7 @@ export function TripsPanelPage() {
   const trips = useAsync(listTrackedTrips)
 
   if (pendingRequests.status === 'loading' || trips.status === 'loading')
-    return <LoadingState label="Carregando painel de viagens" />
+    return <PageSkeleton layout="trips" label="Carregando painel de viagens" />
 
   const renderTrips = () => {
     if (trips.status === 'error') {

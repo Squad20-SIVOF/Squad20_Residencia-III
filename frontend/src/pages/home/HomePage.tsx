@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Button } from '@/components/Button'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import { StatGrid } from '@/components/StatCard'
@@ -198,7 +198,8 @@ export function HomePage() {
   // A data de referência é fixada ao abrir a tela, para todos os blocos usarem o mesmo "hoje".
   const [today] = useState(() => new Date())
 
-  if (request.status === 'loading') return <LoadingState label="Carregando dashboard" />
+  if (request.status === 'loading')
+    return <PageSkeleton layout="dashboard" label="Carregando dashboard" />
 
   const vehicles = request.status === 'success' ? request.data.vehicles : null
 

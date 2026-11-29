@@ -38,6 +38,20 @@
   }
 }
 
+.loading {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: $space-2;
+  inset-block-end: $space-2;
+  padding: $space-1 $space-2;
+  color: $color-text;
+  background-color: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-pill;
+  font-size: $font-size-xsmall;
+  pointer-events: none;
+}
+
 // Na solicitação, o mapa do celular é só um fundo atrás do card do formulário, que
 // cobriria os botões: sem eles, nada invisível fica no caminho do Tab.
 .minimal :global(.leaflet-control-zoom) {

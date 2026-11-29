@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { TextField } from '@/components/TextField'
 import { SelectField } from '@/components/SelectField'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -49,7 +49,7 @@ export default function AbastecimentosPage() {
 
   const request = useAsync(loader)
   if (request.status === 'loading')
-    return <LoadingState label="Carregando abastecimentos" />
+    return <PageSkeleton layout="fuel" label="Carregando abastecimentos" />
 
   const all = request.status === 'success' ? request.data.rows : []
   const canManage = request.status === 'success' && request.data.canManage

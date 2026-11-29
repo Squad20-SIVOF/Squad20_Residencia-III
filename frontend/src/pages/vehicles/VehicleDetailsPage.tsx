@@ -1,5 +1,5 @@
 import { BackLink } from '@/components/BackLink/BackLink'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import type { Vehicle } from './types'
 import { useEffect, useRef, useState } from 'react'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -63,7 +63,10 @@ export function VehicleDetailsPage({
     if (details) onEdit?.(details.vehicle)
   }
 
-  if (isLoading) return <LoadingState label="Carregando detalhes do veículo..." />
+  if (isLoading)
+    return (
+      <PageSkeleton layout="vehicleDetails" label="Carregando detalhes do veículo..." />
+    )
 
   const canReadFuel = details?.availability?.fuel !== false
   const fuelings = details?.fuelings ?? []

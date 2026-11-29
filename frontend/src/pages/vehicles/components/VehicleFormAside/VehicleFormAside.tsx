@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Card } from '@/components/Card'
+import { SectionSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { vehicleFullModel } from '../../utils/vehicleRules'
 import { MercosulPlate } from '../MercosulPlate'
 import styles from './VehicleFormAside.module.scss'
@@ -18,6 +19,7 @@ export interface VehicleFormAsideProps {
   fuelType: string
   capacity: string
   photo: string | null
+  photoLoading: boolean
   photoError: string
   photoDisabled: boolean
   onPhotoSelected: (file: File) => void
@@ -36,6 +38,7 @@ export function VehicleFormAside({
   fuelType,
   capacity,
   photo,
+  photoLoading,
   photoError,
   photoDisabled,
   onPhotoSelected,
@@ -66,7 +69,11 @@ export function VehicleFormAside({
         </div>
         {isEditing && (
           <>
-            {photo && <img src={photo} alt="Foto do veículo" className={styles.photo} />}
+            {photoLoading ? (
+              <SectionSkeleton layout="photo" label="Carregando foto do veículo" />
+            ) : (
+              photo && <img src={photo} alt="Foto do veículo" className={styles.photo} />
+            )}
             <input
               ref={photoInput}
               type="file"
