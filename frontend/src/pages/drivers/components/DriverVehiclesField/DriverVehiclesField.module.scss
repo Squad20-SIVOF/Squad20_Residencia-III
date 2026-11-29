@@ -63,10 +63,6 @@
 
 .select {
   flex: 1 1 7.5rem;
-
-  select:not(:focus-visible) {
-    border-color: transparent;
-  }
 }
 
 .addBtn {

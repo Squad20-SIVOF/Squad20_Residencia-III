@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Card } from '@/components/Card'
 import { Alert } from '@/components/Alert'
 import { SelectField } from '@/components/SelectField'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { PermissionsPanel } from './components/PermissionsPanel'
 import { UsersDirectory } from './components/UsersDirectory'
 import type { User, Delegation } from './types'
@@ -48,6 +49,7 @@ function AdminCard({
 }
 
 export function UsersPage() {
+  useDocumentTitle('Usuários e permissões')
   const [actor, setActor] = useState<SessionUser | null>(null)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [users, setUsers] = useState<User[]>([])
@@ -188,7 +190,8 @@ export function UsersPage() {
   const profileOptions = profiles.map(({ id, nome }) => ({ value: id, label: nome }))
   const userOptions = users.map(({ id, nome, email }) => ({
     value: id,
-    label: `${nome} — ${email}`,
+    label: nome,
+    description: email,
   }))
   const driverOptions = [
     { value: '', label: 'Sem vínculo' },
@@ -365,6 +368,7 @@ export function UsersPage() {
                   id="membership-user"
                   label="Usuário"
                   value={membership.usuario_id}
+                  showInitials
                   options={[{ value: '', label: 'Selecione um usuário' }, ...userOptions]}
                   onChange={(usuario_id) => setMembership({ ...membership, usuario_id })}
                 />
@@ -432,6 +436,7 @@ export function UsersPage() {
                   id="driver-link-user"
                   label="Conta de usuário"
                   value={driverLink.usuario_id}
+                  showInitials
                   options={[{ value: '', label: 'Selecione um usuário' }, ...userOptions]}
                   onChange={(usuario_id) =>
                     setDriverLink({

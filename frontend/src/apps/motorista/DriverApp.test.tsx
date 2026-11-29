@@ -2,7 +2,7 @@ import * as authService from '@/service/authService'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DriverRoutes } from './DriverApp'
 import { api } from '@/service/api'
 vi.mock('@/service/api', () => ({ api: vi.fn<typeof api>() }))
@@ -18,6 +18,7 @@ const trip = {
   km_final: null,
 }
 beforeEach(() => {
+  document.documentElement.dataset.app = 'motorista'
   vi.mocked(api).mockImplementation(async (path) => {
     if (path === '/motorista/veiculo-sessao')
       return { message: { id: 'vehicle', modelo: 'Teste', placa: 'TEST001' } } as never
@@ -33,6 +34,10 @@ beforeEach(() => {
       return { message: { dados: [trip], total: 1, pagina: 1, limite: 20 } } as never
     return {} as never
   })
+})
+
+afterEach(() => {
+  delete document.documentElement.dataset.app
 })
 
 function renderAt(path: string) {
@@ -79,6 +84,9 @@ test('valida o formulário de abastecimento', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Salvar abastecimento' }))
 
+  const vehicle = screen.getByRole('combobox', { name: 'Veículo *' })
+  expect(vehicle).toBeInstanceOf(HTMLSelectElement)
+  expect(vehicle).toBeInvalid()
   expect(screen.getByLabelText('Volume abastecido (L) *')).toBeInvalid()
 })
 

@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption'
 import { MemoryRouter } from 'react-router-dom'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -74,13 +75,13 @@ test('mostra os cards da frota, a tabela paginada e filtra só ao clicar em Filt
   await user.click(screen.getByRole('button', { name: 'Próxima' }))
   expect(screen.getByText('Mostrando 2 de 7 veículos')).toBeInTheDocument()
 
-  await user.selectOptions(screen.getByLabelText('Status'), 'inativo')
+  await chooseOption(user, screen.getByLabelText('Status'), /Status: Inativo/i)
   expect(within(table).getByText('7 registros')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Filtrar' }))
   expect(within(table).getByText('1 registro')).toBeInTheDocument()
   expect(within(table).getByText('Volkswagen Saveiro')).toBeInTheDocument()
 
-  await user.selectOptions(screen.getByLabelText('Status'), 'todos')
+  await chooseOption(user, screen.getByLabelText('Status'), 'Status: Todos')
   await user.type(screen.getByLabelText('Modelo / Placa'), 'placa inexistente{Enter}')
   expect(screen.getByText('Nenhum veículo encontrado.')).toBeInTheDocument()
 

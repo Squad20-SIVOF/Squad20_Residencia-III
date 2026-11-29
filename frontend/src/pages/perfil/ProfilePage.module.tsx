@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { readPhoto } from '@/utils/photo'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
@@ -228,6 +229,7 @@ function profileData(user: SessionUser) {
   }
 }
 export default function ProfilePage({ children }: { children?: React.ReactNode }) {
+  useDocumentTitle('Perfil de Usuário')
   const [user, setUser] = useState<SessionUser | null>(null)
   const [error, setError] = useState('')
   const [photo, setPhoto] = useState<string | null>(null)

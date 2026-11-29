@@ -181,7 +181,11 @@
   line-height: 1.25rem;
 }
 
-.form :is(.grid2, .grid3, .status) :is(input, select) {
+.form :is(.grid2, .grid3, .status) {
+  --select-background: #{$color-card};
+}
+
+.form :is(.grid2, .grid3, .status) input {
   min-height: $touch-target;
   min-width: 0;
   background-color: $color-card;

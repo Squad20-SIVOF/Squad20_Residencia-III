@@ -66,6 +66,7 @@
 }
 
 .formGroup {
+  --select-background: #{$color-card};
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -77,8 +78,16 @@
     color: light-dark(#334155, dark.$text);
   }
 
-  input,
-  select {
+  > :has(> select) {
+    display: contents;
+  }
+
+  > div > select {
+    appearance: auto;
+  }
+
+  > input,
+  > div > select {
     width: 100%;
     min-height: 42px;
     padding: 0.5rem 0.75rem;
