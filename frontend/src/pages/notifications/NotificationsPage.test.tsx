@@ -93,7 +93,9 @@ test('ordena alertas por prioridade e abre o abastecimento mantendo o estado de 
   const feed = within(
     await screen.findByRole('region', { name: 'Lista de notificações' }),
   )
-  expect(screen.getByText('3')).toHaveTextContent('3 notificações')
+  const sidebar = within(screen.getByRole('complementary'))
+  const notificationLink = sidebar.getByText('Notificações').closest('a')
+  expect(notificationLink).toHaveTextContent('3 notificações não lidas')
   expect(feed.getByRole('button', { name: 'Todas (3)' })).toBeVisible()
   expect(getAlertSummary).toHaveBeenCalledTimes(1)
   expect(feed.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
@@ -115,6 +117,7 @@ test('ordena alertas por prioridade e abre o abastecimento mantendo o estado de 
   const details = within(
     await screen.findByRole('dialog', { name: 'Detalhes do abastecimento' }),
   )
+  expect(notificationLink).toHaveTextContent('2 notificações não lidas')
   expect(details.getByText('Posto Sul')).toBeVisible()
   await user.click(details.getByRole('button', { name: 'Fechar' }))
   expect(
@@ -127,7 +130,9 @@ test('ordena alertas por prioridade e abre o abastecimento mantendo o estado de 
   expect(
     screen.queryByRole('heading', { name: 'Abastecimento registrado' }),
   ).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: /Marcar como lida: CNH vencida/ }))
+  expect(notificationLink).toHaveTextContent('1 notificação não lida')
   await user.click(screen.getByRole('button', { name: 'Marcar todas como lidas' }))
   expect(screen.getByText('Nenhuma notificação não lida.')).toBeVisible()
-  expect(screen.getByText('3')).toHaveTextContent('3 notificações')
+  expect(notificationLink).toHaveTextContent(/^Notificações$/)
 })

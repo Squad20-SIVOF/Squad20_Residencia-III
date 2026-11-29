@@ -111,3 +111,9 @@ export async function loadNotifications(
 export type NotificationData = Awaited<ReturnType<typeof loadNotifications>>
 
 export type NotificationFeedResult = AsyncResult<NotificationData | null>
+
+export interface NotificationOutletContext {
+  result: NotificationFeedResult
+  readIds: ReadonlySet<string>
+  markAsRead: (ids: string[]) => void
+}
