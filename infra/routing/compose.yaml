@@ -1,0 +1,32 @@
+services:
+  nominatim:
+    image: mediagis/nominatim:5.3
+    container_name: sivof-nominatim
+    restart: unless-stopped
+    environment:
+      PBF_PATH: /data/nordeste-latest.osm.pbf
+      REPLICATION_URL: https://download.geofabrik.de/south-america/brazil/nordeste-updates/
+      REPLICATION_UPDATE_INTERVAL: 86400
+      UPDATE_MODE: continuous
+      THREADS: ${NOMINATIM_THREADS:-4}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data:ro
+      - nominatim-data:/var/lib/postgresql/16/main
+      - nominatim-flatnode:/nominatim/flatnode
+    shm_size: 1gb
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    container_name: sivof-osrm
+    restart: unless-stopped
+    command: osrm-routed --algorithm mld /data/nordeste-latest.osrm
+    ports:
+      - "127.0.0.1:5000:5000"
+    volumes:
+      - ./data:/data:ro
+
+volumes:
+  nominatim-data:
+  nominatim-flatnode:
