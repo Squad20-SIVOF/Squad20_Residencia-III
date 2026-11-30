@@ -136,8 +136,7 @@ router.put("/:id/setor", authorize("usuarios:gerenciar"), async (req, res) => {
       );
       if (sectorProfiles.length) {
         res.status(409).json({
-          message:
-            "Remova o perfil responsavel antes de desvincular o setor",
+          message: "Remova o perfil responsavel antes de desvincular o setor",
         });
         return;
       }

@@ -17,6 +17,7 @@ export async function mockApi(page: Page) {
       'viagens:ler-proprias',
       'viagens:atualizar-proprias',
       'veiculos:vistoriar-proprios',
+      'manutencoes:ler',
       'abastecimentos:criar-proprio',
     ],
   }

@@ -241,7 +241,12 @@ export function AppRoutes() {
               <FeatureFlagRoute flag="gestor_route_monitoring">
                 <PermissionRoute permission="viagens:gerenciar">
                   <Suspense
-                    fallback={<PageSkeleton layout="monitoring" label="Carregando monitoramento…" />}
+                    fallback={
+                      <PageSkeleton
+                        layout="monitoring"
+                        label="Carregando monitoramento…"
+                      />
+                    }
                   >
                     <RouteMonitoringPage />
                   </Suspense>
@@ -330,7 +335,9 @@ export function AppRoutes() {
               <FeatureFlagRoute flag="gestor_relatorios">
                 <PermissionRoute permission="viagens:gerenciar">
                   <Suspense
-                    fallback={<PageSkeleton layout="reports" label="Carregando relatórios…" />}
+                    fallback={
+                      <PageSkeleton layout="reports" label="Carregando relatórios…" />
+                    }
                   >
                     <RelatoriosPage />
                   </Suspense>
