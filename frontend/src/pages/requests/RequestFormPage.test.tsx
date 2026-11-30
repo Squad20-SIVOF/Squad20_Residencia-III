@@ -57,6 +57,7 @@ test('mostra o link de voltar ao Painel de Viagens acima do título', async () =
   const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
+  await screen.findByRole('heading', { level: 1, name: 'Solicitar Veículo' })
   const backLink = await screen.findByRole('link', {
     name: /voltar para o painel de viagens/i,
   })
@@ -105,8 +106,11 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
 
 const SENT_MESSAGE = 'Solicitação enviada! Aguardando aprovação do gestor.'
 
-async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText('Origem'), 'Praça Fausto Cardoso, Aracaju')
+async function fillAndSubmit(
+  user: ReturnType<typeof userEvent.setup>,
+  beforeSubmit?: () => void,
+) {
+  await user.type(await screen.findByLabelText('Origem'), 'Praça Fausto Cardoso, Aracaju')
   await user.type(
     await screen.findByLabelText('Destino'),
     'Hospital de Urgência de Sergipe',
@@ -122,6 +126,7 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
     'Transporte de equipe para coleta.',
   )
   await user.click(screen.getByRole('checkbox', { name: 'Marcar como importante' }))
+  beforeSubmit?.()
   await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))
 }
 
@@ -142,11 +147,12 @@ afterEach(() => {
 })
 
 test('mostra o aviso de envio e redireciona para as solicitações pendentes', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
-  await fillAndSubmit(user)
+  await fillAndSubmit(user, () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
 
   await findSentNotice()
   expect(

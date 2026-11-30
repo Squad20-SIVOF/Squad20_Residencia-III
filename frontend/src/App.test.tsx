@@ -1,5 +1,5 @@
 import { chooseOption } from '@/test/chooseOption'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -62,6 +62,10 @@ test('abre as orientações de recuperação sem login e permite voltar', async 
 })
 
 test('atualiza o título da aba ao sair de Notificações para Usuários e permissões', async () => {
+  localStorage.setItem(
+    'frotamanager.dev.feature-flags',
+    JSON.stringify({ gestor_notificacoes: true }),
+  )
   render(
     <MemoryRouter initialEntries={['/notificacoes']}>
       <Link to="/usuarios">Abrir usuários</Link>
@@ -69,9 +73,11 @@ test('atualiza o título da aba ao sair de Notificações para Usuários e permi
     </MemoryRouter>,
   )
 
-  expect(document.title).toBe('Notificações — SIVOF Manager')
+  await waitFor(() => expect(document.title).toBe('Notificações — SIVOF Manager'))
   await userEvent.click(screen.getByRole('link', { name: 'Abrir usuários' }))
-  expect(document.title).toBe('Usuários e permissões — SIVOF Manager')
+  await waitFor(() =>
+    expect(document.title).toBe('Usuários e permissões — SIVOF Manager'),
+  )
 })
 
 test('renderiza o início dentro do menu lateral', async () => {
@@ -187,6 +193,9 @@ test('marca Viagens no menu ao abrir o monitoramento', async () => {
   )
   renderAt('/viagens/monitoramento')
 
+  await waitFor(() =>
+    expect(document.title).toBe('Monitoramento de viagens — SIVOF Manager'),
+  )
   await user.click(screen.getByRole('button', { name: /abrir menu/i }))
   expect(screen.getByRole('link', { name: 'Viagens' })).toHaveAttribute(
     'aria-current',

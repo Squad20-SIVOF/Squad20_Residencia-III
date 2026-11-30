@@ -260,7 +260,11 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={item.to === '/' || item.to === '/viagens'}
+                    end={
+                      item.to === '/' ||
+                      (item.to === '/viagens' &&
+                        !pathname.startsWith('/viagens/monitoramento'))
+                    }
                     aria-label={
                       isCollapsed
                         ? item.to === '/viagens/minhas-solicitacoes' &&
