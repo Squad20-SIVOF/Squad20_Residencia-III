@@ -129,6 +129,7 @@ test('detalhes de veículo mostram histórico e vistoria, e Voltar abre a lista'
   await page.route(`**/vehicles/${vehicle.id}/trips`, (route) =>
     route.fulfill({ json: { message: [] } }),
   )
+  await page.route('**/maintance', (route) => route.fulfill({ json: { message: [] } }))
   await signIn(page)
   await page.goto('/veiculos')
   await page.getByRole('button', { name: /Ver detalhes do veículo/ }).click()
