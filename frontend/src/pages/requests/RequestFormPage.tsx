@@ -11,11 +11,14 @@ import { RequestForm } from './components/RequestForm'
 import { RouteCard } from './components/RouteCard'
 import { REQUEST_FORM_ID, requestFieldId, useRequestForm } from './hooks/useRequestForm'
 import { createRequest } from './services/requestService'
+import { planRoute, type RoutePlan } from './services/routeService'
+import type { GeoPoint } from './utils/routeGeometry'
 import type { RequestInput } from './types'
 import styles from './RequestFormPage.module.scss'
 
 // Tempo para o aviso de envio ser lido (e anunciado) antes do redirecionamento.
 export const REDIRECT_DELAY_MS = 2000
+const EMPTY_ROUTE_POINTS: GeoPoint[] = []
 
 /** Solicitação de veículo (`/viagens/solicitar`). */
 export function RequestFormPage() {
@@ -37,6 +40,9 @@ export function RequestFormPage() {
       ? 'Voltar ao histórico das minhas solicitações'
       : 'Voltar para as solicitações pendentes'
   const [isSent, setIsSent] = useState(false)
+  const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null)
+  const [isPlanningRoute, setIsPlanningRoute] = useState(false)
+  const [routeError, setRouteError] = useState('')
   const vehiclesRequest = useVehicles(canSelectVehicle)
   // Só veículos disponíveis podem ser indicados como preferência.
   const vehicles =
@@ -44,12 +50,35 @@ export function RequestFormPage() {
       ? vehiclesRequest.data.filter((vehicle) => vehicle.status === 'ativo')
       : []
 
-  async function handleSubmit(input: RequestInput) {
-    await createRequest(input)
+  const form = useRequestForm(vehicles, async (input: RequestInput) => {
+    if (!routePlan || new Date(routePlan.expiresAt).getTime() <= Date.now()) {
+      setRoutePlan(null)
+      throw new Error('Calcule a rota novamente antes de enviar a solicitação.')
+    }
+    await createRequest(input, routePlan.id)
     setIsSent(true)
+  })
+
+  async function calculateRoute() {
+    setIsPlanningRoute(true)
+    setRouteError('')
+    setRoutePlan(null)
+    try {
+      setRoutePlan(await planRoute(form.values.origin, form.values.destination))
+    } catch (cause) {
+      setRouteError(
+        cause instanceof Error ? cause.message : 'Não foi possível calcular a rota.',
+      )
+    } finally {
+      setIsPlanningRoute(false)
+    }
   }
 
-  const form = useRequestForm(vehicles, handleSubmit)
+  function changeAddress(field: 'origin' | 'destination', value: string) {
+    setRoutePlan(null)
+    setRouteError('')
+    form.setField(field, value)
+  }
 
   useEffect(() => {
     if (!isSent) return
@@ -76,11 +105,24 @@ export function RequestFormPage() {
         destinationId={requestFieldId('destination')}
         origin={form.values.origin}
         destination={form.values.destination}
-        onOriginChange={(value) => form.setField('origin', value)}
-        onDestinationChange={(value) => form.setField('destination', value)}
+        onOriginChange={(value) => changeAddress('origin', value)}
+        onDestinationChange={(value) => changeAddress('destination', value)}
         originError={form.errors.origin}
         destinationError={form.errors.destination}
-        isDisabled={form.isSubmitting}
+        isDisabled={form.isSubmitting || isPlanningRoute}
+        isCalculating={isPlanningRoute}
+        canCalculate={
+          form.values.origin.trim().length >= 3 &&
+          form.values.destination.trim().length >= 3
+        }
+        routePoints={routePlan?.points ?? EMPTY_ROUTE_POINTS}
+        routeSummary={
+          routePlan
+            ? `${(routePlan.distanceMeters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km · ${Math.ceil(routePlan.durationSeconds / 60)} min · ${routePlan.origin.address} → ${routePlan.destination.address}`
+            : undefined
+        }
+        routeError={routeError}
+        onCalculate={calculateRoute}
       />
 
       <RequestForm
@@ -91,6 +133,7 @@ export function RequestFormPage() {
         canSelectVehicle={canSelectVehicle}
         vehiclesStatus={vehiclesRequest.status}
         onReloadVehicles={vehiclesRequest.reload}
+        canSubmit={Boolean(routePlan)}
         notice={
           isSent && (
             <Alert variant="success">

@@ -1,6 +1,7 @@
 import type { AuthenticatedRequest } from "../auth/session";
 import service from "../service/trips/tripStatusService";
 import { createHandler, idFrom } from "../utils/controllerUtils";
+import routePlanner from "../service/trips/routePlannerService";
 
 const handle = createHandler("Não foi possível alterar o status da viagem", {
   noStore: true,
@@ -9,5 +10,8 @@ const handle = createHandler("Não foi possível alterar o status da viagem", {
 export default {
   transition: handle((req: AuthenticatedRequest) =>
     service.transition(idFrom(req), req.body, req.user?.id),
+  ),
+  planRoute: handle((req: AuthenticatedRequest) =>
+    routePlanner.plan(req.body, req.user?.id),
   ),
 };

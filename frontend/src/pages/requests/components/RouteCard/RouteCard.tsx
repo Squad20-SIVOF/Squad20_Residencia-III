@@ -1,5 +1,8 @@
 import { useId } from 'react'
+import { Route } from 'lucide-react'
+import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
+import type { GeoPoint } from '../../utils/routeGeometry'
 import { classNames } from '@/utils/classNames'
 import { RouteMap } from '../RouteMap'
 import styles from './RouteCard.module.scss'
@@ -16,6 +19,12 @@ export interface RouteCardProps {
   /** id do <form>: os campos ficam fora dele no layout, mas são enviados com ele. */
   formId: string
   isDisabled?: boolean
+  isCalculating?: boolean
+  canCalculate?: boolean
+  routePoints?: GeoPoint[]
+  routeSummary?: string | undefined
+  routeError?: string | undefined
+  onCalculate?: () => void
   className?: string
 }
 
@@ -31,6 +40,12 @@ export function RouteCard({
   destinationId,
   formId,
   isDisabled = false,
+  isCalculating = false,
+  canCalculate = false,
+  routePoints = [],
+  routeSummary,
+  routeError,
+  onCalculate,
   className,
 }: RouteCardProps) {
   const titleId = useId()
@@ -41,6 +56,7 @@ export function RouteCard({
         className={styles.map}
         variant="minimal"
         label="Mapa da rota entre a origem e o destino"
+        points={routePoints}
       />
 
       <div className={styles.card}>
@@ -79,9 +95,29 @@ export function RouteCard({
             errorMessage={destinationError}
           />
         </div>
+        <Button
+          variant="secondary"
+          className={styles.routeButton}
+          disabled={!canCalculate || isDisabled}
+          isLoading={isCalculating}
+          iconStart={<Route size={16} />}
+          onClick={onCalculate}
+        >
+          {isCalculating ? 'Calculando rota...' : 'Calcular rota real'}
+        </Button>
+        {routeSummary && <p className={styles.routeSummary}>{routeSummary}</p>}
+        {routeError && (
+          <p className={styles.routeError} role="alert">
+            {routeError}
+          </p>
+        )}
       </div>
 
-      <p className={styles.badge}>Visualização do Mapa SVO</p>
+      <p className={styles.badge}>
+        {routeSummary
+          ? 'Trajeto calculado pela malha viária'
+          : 'Informe origem e destino para traçar a rota'}
+      </p>
     </section>
   )
 }

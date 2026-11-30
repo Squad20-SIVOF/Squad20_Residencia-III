@@ -84,6 +84,7 @@ export interface RequestTracking {
 
 /** Corpo de POST /solicitacoes. */
 export interface RequestBody {
+  rota_id: string
   origem: string
   destino: string
   setor: string
@@ -96,7 +97,7 @@ export interface RequestBody {
 }
 
 /** Resposta de POST /solicitacoes. */
-export interface RequestResponse extends RequestBody {
+export interface RequestResponse extends Omit<RequestBody, 'rota_id'> {
   id: string
   codigo: number
   status: string

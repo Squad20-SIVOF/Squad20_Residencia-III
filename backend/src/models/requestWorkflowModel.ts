@@ -4,6 +4,7 @@ import requests from "./requestModel";
 import { authorizeTripActor } from "./tripAuthorization";
 import { transaction } from "../utils/transaction";
 import { DomainError } from "../utils/serviceUtils";
+import { appendEvent } from "./outboxModel";
 import type {
   RequestCreate,
   RequestApproval,
@@ -39,6 +40,28 @@ const create = (input: RequestCreate, userId: string) =>
       )
     )
       throw new DomainError(403, "Sem permissão para criar solicitações");
+    const route = input.rota_id
+      ? (
+          await client.query<{
+            id: string;
+            distancia_m: number;
+            duracao_s: number;
+            provedor: string;
+          }>(
+            `SELECT id, distancia_m, duracao_s, provedor
+             FROM solicitacao_rotas
+             WHERE id = $1 AND solicitante_id = $2 AND solicitacao_id IS NULL
+               AND expira_em > NOW() AND origem = $3 AND destino = $4
+             FOR UPDATE`,
+            [input.rota_id, userId, input.origem, input.destino],
+          )
+        ).rows[0]
+      : undefined;
+    if (input.rota_id && !route)
+      throw new DomainError(
+        409,
+        "A rota expirou ou os endereços mudaram. Gere-a novamente.",
+      );
     if (input.veiculo_preferencial_id) {
       const vehicle = await client.query(
         "SELECT id FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
@@ -65,6 +88,21 @@ const create = (input: RequestCreate, userId: string) =>
       ],
     );
     await history(client, rows[0].id, null, "Pendente", userId);
+    if (route) {
+      await client.query(
+        `UPDATE solicitacao_rotas
+         SET solicitacao_id = $2, consumida_em = NOW()
+         WHERE id = $1`,
+        [route.id, rows[0].id],
+      );
+      await appendEvent(client, "Rota", route.id, "RotaSolicitacaoPlanejada", {
+        rota_id: route.id,
+        solicitacao_id: rows[0].id,
+        distancia_m: route.distancia_m,
+        duracao_s: route.duracao_s,
+        provedor: route.provedor,
+      });
+    }
     return rows[0];
   });
 

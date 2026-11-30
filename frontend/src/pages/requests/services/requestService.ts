@@ -46,8 +46,9 @@ function mockId(code: number): string {
 
 // ---------- Conversão entre o formato da API e o do app ----------
 
-function toRequestBody(input: RequestInput): RequestBody {
+function toRequestBody(input: RequestInput, routeId: string): RequestBody {
   return {
+    rota_id: routeId,
     origem: input.origin,
     destino: input.destination,
     setor: input.sector,
@@ -115,7 +116,13 @@ function toRequestTracking(row: RequestTrackingResponse): RequestTracking {
 
 // ---------- Simulação do trajeto ----------
 
-function registerMockRequest(body: RequestBody, now: number, id?: string): MockRequest {
+type MockRequestBody = Omit<RequestResponse, 'id' | 'codigo' | 'status' | 'criado_em'>
+
+function registerMockRequest(
+  body: MockRequestBody,
+  now: number,
+  id?: string,
+): MockRequest {
   const code = nextCode++
   const mock: MockRequest = {
     startedAt: now,
@@ -185,10 +192,13 @@ function buildMockTracking(mock: MockRequest, now: number): RequestTrackingRespo
 // ---------- Funções públicas ----------
 
 /** POST /solicitacoes */
-export async function createRequest(input: RequestInput): Promise<VehicleRequest> {
+export async function createRequest(
+  input: RequestInput,
+  routeId: string,
+): Promise<VehicleRequest> {
   const result = await api<{ message: RequestResponse }>('/solicitacoes', {
     method: 'POST',
-    body: JSON.stringify(toRequestBody(input)),
+    body: JSON.stringify(toRequestBody(input, routeId)),
   })
   return toVehicleRequest(result.message)
 }

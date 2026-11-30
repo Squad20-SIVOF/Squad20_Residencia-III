@@ -46,6 +46,24 @@
   color: $color-text;
 }
 
+.routeButton {
+  margin-top: $space-2;
+}
+
+.routeSummary,
+.routeError {
+  margin: 0;
+  font-size: $font-size-small;
+}
+
+.routeSummary {
+  color: $color-text-muted;
+}
+
+.routeError {
+  color: $color-danger;
+}
+
 // Marcadores e linha da linha do tempo à esquerda dos campos.
 .stops {
   display: grid;

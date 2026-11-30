@@ -41,6 +41,7 @@ export type RequestInput = z.infer<typeof requestUpdateSchema>;
 
 export const requestCreateSchema = z
   .object({
+    rota_id: requestIdSchema,
     origem: z.string().trim().min(1).max(300),
     destino: z.string().trim().min(1).max(300),
     setor: z.string().trim().min(1).max(100),
@@ -68,5 +69,10 @@ export const requestApprovalSchema = z
     data_retorno_prevista: z.iso.datetime({ offset: true }).optional(),
   })
   .strict();
-export type RequestCreate = z.infer<typeof requestCreateSchema>;
+export type RequestCreate = Omit<
+  z.infer<typeof requestCreateSchema>,
+  "rota_id"
+> & {
+  rota_id?: string;
+};
 export type RequestApproval = z.infer<typeof requestApprovalSchema>;

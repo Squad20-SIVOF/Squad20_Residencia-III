@@ -91,6 +91,14 @@ const get = async (id: string, scope: RequestScope) => {
   const { rows } = await pool.query(
     `SELECT s.*, u.nome AS solicitante_nome, u.setor_id,
        COALESCE(se.nome, s.setor) AS setor_nome,
+       (SELECT jsonb_build_object(
+         'origem_resolvida', r.origem_resolvida,
+         'destino_resolvido', r.destino_resolvido,
+         'geometria', r.geometria,
+         'distancia_m', r.distancia_m,
+         'duracao_s', r.duracao_s,
+         'provedor', r.provedor
+       ) FROM solicitacao_rotas r WHERE r.solicitacao_id = s.id) AS rota,
        COALESCE((SELECT jsonb_agg(h ORDER BY h.data_hora, h.id)
          FROM historico_status_solicitacao h WHERE h.solicitacao_id = s.id), '[]'::jsonb) AS historico
      FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id

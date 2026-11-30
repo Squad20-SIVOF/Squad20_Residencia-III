@@ -9,6 +9,7 @@ import { CheckboxField } from '@/components/CheckboxField'
 import { TextField } from '@/components/TextField'
 import { TextAreaField } from '@/components/TextAreaField'
 import { StateMessage } from '@/components/StateMessage'
+import { RouteMap } from './components/RouteMap'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
@@ -246,6 +247,25 @@ export function RequestDetailsPage() {
               </ButtonLink>
             )}
           </header>
+          {result.data.rota && (
+            <section className={styles.mapSection}>
+              <RouteMap
+                className={styles.map}
+                label="Rota real calculada entre a origem e o destino"
+                points={result.data.rota.geometria.coordinates.map(([lng, lat]) => ({
+                  lat,
+                  lng,
+                }))}
+              />
+              <p>
+                {(result.data.rota.distancia_m / 1000).toLocaleString('pt-BR', {
+                  maximumFractionDigits: 1,
+                })}{' '}
+                km · {Math.ceil(result.data.rota.duracao_s / 60)} min estimados ·{' '}
+                {result.data.rota.provedor}
+              </p>
+            </section>
+          )}
           <div className={styles.grid}>
             <Card title="Solicitação" className={styles.card}>
               <dl>

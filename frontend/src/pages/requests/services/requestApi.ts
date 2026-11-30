@@ -19,6 +19,14 @@ export interface RequestRecord {
   motivo_recusa?: string | null
 }
 export interface RequestDetails extends RequestRecord {
+  rota?: {
+    origem_resolvida: string
+    destino_resolvido: string
+    geometria: { type: 'LineString'; coordinates: [number, number][] }
+    distancia_m: number
+    duracao_s: number
+    provedor: string
+  } | null
   pode_editar: boolean
   pode_cancelar: boolean
   historico: {

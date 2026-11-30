@@ -109,14 +109,17 @@ export function RouteMap({
 
     const latLngs = points.map(toLatLng)
     const lineOptions = { interactive: false }
-    const route = isMinimal
-      ? L.polyline(latLngs, { ...lineOptions, className: styles.routeOutline })
-      : L.polyline(latLngs, {
-          ...lineOptions,
-          className: isTracking ? styles.routeTracking : styles.route,
-        })
-    route.addTo(map)
-    if (isMinimal) {
+    const route =
+      latLngs.length >= 2
+        ? isMinimal
+          ? L.polyline(latLngs, { ...lineOptions, className: styles.routeOutline })
+          : L.polyline(latLngs, {
+              ...lineOptions,
+              className: isTracking ? styles.routeTracking : styles.route,
+            })
+        : null
+    route?.addTo(map)
+    if (isMinimal && route) {
       // Contorno: traço azul largo com o miolo na cor do fundo por cima.
       L.polyline(latLngs, { ...lineOptions, className: styles.routeOutlineInner }).addTo(
         map,
@@ -125,10 +128,10 @@ export function RouteMap({
 
     const origin = points[0] ?? ARACAJU_CENTER
     const destination = points[points.length - 1] ?? origin
-    if (isMinimal) {
+    if (isMinimal && route) {
       addMarker(map, origin, `<span class="${styles.endOutline}"></span>`)
       addMarker(map, destination, `<span class="${styles.endOutline}"></span>`)
-    } else {
+    } else if (!isMinimal && route) {
       addMarker(map, origin, `<span class="${styles.originMarker}"></span>`)
       addMarker(
         map,
@@ -138,11 +141,16 @@ export function RouteMap({
           : `<span class="${styles.destinationMarker}"></span>`,
       )
     }
-    vehicleMarker.current = isTracking
-      ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
-      : null
+    vehicleMarker.current =
+      isTracking && route
+        ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
+        : null
 
-    map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
+    if (route) {
+      map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
+    } else {
+      map.setView(toLatLng(ARACAJU_CENTER), INITIAL_ZOOM)
+    }
 
     // O mapa precisa remedir os blocos quando o container muda de tamanho (giro do
     // celular, menu lateral abrindo, janela redimensionada).

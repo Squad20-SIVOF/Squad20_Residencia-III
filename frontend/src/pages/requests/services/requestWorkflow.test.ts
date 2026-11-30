@@ -35,7 +35,7 @@ test('envia criação autenticada pela API e converte horários locais', async (
     criado_em: '2026-11-24T12:00:00Z',
   }
   vi.mocked(api).mockResolvedValue({ message: row })
-  expect(await createRequest(input)).toMatchObject({
+  expect(await createRequest(input, 'route-id')).toMatchObject({
     id: 'real-id',
     code: '42',
     status: 'aguardando_aprovacao',
@@ -43,6 +43,7 @@ test('envia criação autenticada pela API e converte horários locais', async (
   expect(api).toHaveBeenCalledWith('/solicitacoes', {
     method: 'POST',
     body: JSON.stringify({
+      rota_id: 'route-id',
       origem: row.origem,
       destino: row.destino,
       setor: row.setor,

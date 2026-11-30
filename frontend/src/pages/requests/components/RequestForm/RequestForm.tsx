@@ -29,6 +29,7 @@ export interface RequestFormProps {
   canSelectVehicle?: boolean
   vehiclesStatus: 'error' | 'success'
   onReloadVehicles: () => void
+  canSubmit?: boolean
   /** Aviso exibido acima dos campos (ex.: confirmação de envio). */
   notice?: ReactNode
   className?: string
@@ -41,6 +42,7 @@ export function RequestForm({
   canSelectVehicle = true,
   vehiclesStatus,
   onReloadVehicles,
+  canSubmit = true,
   notice,
   className,
 }: RequestFormProps) {
@@ -180,6 +182,7 @@ export function RequestForm({
           type="submit"
           isFullWidth
           isLoading={form.isSubmitting}
+          disabled={!canSubmit}
           iconStart={<RequestIcon name="send" />}
         >
           Enviar Solicitação
