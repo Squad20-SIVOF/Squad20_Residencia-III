@@ -3,6 +3,7 @@ import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StatGrid } from '@/components/StatCard'
 import { StateMessage } from '@/components/StateMessage'
@@ -269,7 +270,8 @@ function FleetDashboard() {
   // A data de referência é fixada ao abrir a tela, para todos os blocos usarem o mesmo "hoje".
   const [today] = useState(() => new Date())
 
-  if (request.status === 'loading') return <LoadingState label="Carregando dashboard" />
+  if (request.status === 'loading')
+    return <PageSkeleton layout="dashboard" label="Carregando dashboard" />
 
   const vehicles = request.status === 'success' ? request.data.vehicles : null
 

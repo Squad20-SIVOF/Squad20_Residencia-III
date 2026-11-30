@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { TextField } from '@/components/TextField'
 import { SelectField } from '@/components/SelectField'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -11,6 +11,7 @@ import { useCallback, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { currentUser } from '@/service/authService'
 import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { StateMessage } from '@/components/StateMessage'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -20,6 +21,7 @@ import { fuelService, monthRange, money, type FuelRecord } from './services/fuel
 import styles from './AbastecimentosPage.module.scss'
 
 export default function AbastecimentosPage() {
+  useDocumentTitle('Abastecimentos')
   const [params, setParams] = useSearchParams()
   const linkedId = params.get('registro')
   const [month, setMonth] = useState(() => {
@@ -47,7 +49,7 @@ export default function AbastecimentosPage() {
 
   const request = useAsync(loader)
   if (request.status === 'loading')
-    return <LoadingState label="Carregando abastecimentos" />
+    return <PageSkeleton layout="fuel" label="Carregando abastecimentos" />
 
   const all = request.status === 'success' ? request.data.rows : []
   const canManage = request.status === 'success' && request.data.canManage
@@ -123,11 +125,7 @@ export default function AbastecimentosPage() {
       isPrimary: true,
       minWidth: 10,
       render: (row) => (
-        <div
-          onMouseEnter={() => setHoveredVehicleId(row.veiculo_id)}
-          onMouseLeave={() => setHoveredVehicleId(null)}
-          className={styles.hoverArea}
-        >
+        <div>
           <strong>{row.identificacao || row.modelo || 'Veículo removido'}</strong>
           <span className={styles.secondary}>{row.placa ?? '—'}</span>
         </div>
@@ -231,7 +229,6 @@ export default function AbastecimentosPage() {
             ]}
           />
 
-          {/* CARD DO TETO - SEMPRE VISÍVEL, COM TRANSIÇÃO SUAVE */}
           <div className={styles.tetoCard}>
             <div className={styles.tetoHeader}>
               <div>
@@ -244,7 +241,7 @@ export default function AbastecimentosPage() {
                 <p className={styles.tetoSubtitle}>
                   {hoveredVehicleInfo
                     ? `${hoveredVehicleInfo.placa} · ${new Date(month + '-01').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}`
-                    : 'Passe o mouse sobre um veículo na tabela para ver os detalhes.'}
+                    : 'Passe o mouse sobre uma linha da tabela para ver o teto do veículo.'}
                 </p>
               </div>
 
@@ -392,6 +389,7 @@ export default function AbastecimentosPage() {
                 rows={pageRows}
                 columns={columns}
                 getRowKey={(row) => row.id}
+                onRowHover={(row) => setHoveredVehicleId(row?.veiculo_id ?? null)}
                 renderActions={(row) => (
                   <>
                     <Button

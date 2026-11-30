@@ -1,6 +1,5 @@
 @use '../../styles/tokens' as *;
 @use '../../styles/mixins' as *;
-@use '../../styles/breakpoints' as *;
 
 .page {
   display: flex;
@@ -15,10 +14,14 @@
 }
 
 .tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $space-2;
-  border-bottom: 1px solid $color-border;
+  display: inline-flex;
+  align-self: flex-start;
+  gap: $space-1;
+  max-width: 100%;
+  padding: $space-1;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background: $color-surface;
 
   button {
     min-height: $touch-target;
@@ -28,13 +31,15 @@
     font-size: $font-size-small;
     font-weight: 600;
     background: transparent;
-    border: 0;
-    border-bottom: 3px solid transparent;
+    border: 1px solid transparent;
+    border-radius: $radius-md;
     cursor: pointer;
 
     &[aria-selected='true'] {
       color: $color-primary;
-      border-bottom-color: $color-primary;
+      border-color: $color-border;
+      background: $color-card;
+      box-shadow: $shadow-subtle;
     }
 
     &:hover {
@@ -47,6 +52,7 @@
 }
 
 .permissionCard {
+  gap: $space-4;
   background: $color-card;
 }
 .sectionHeader,
@@ -67,8 +73,18 @@
   }
 }
 .sectionHeader {
-  padding-bottom: $space-3;
-  border-bottom: 1px solid $color-border-subtle;
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.permissionIcon {
+  display: grid;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  color: $color-primary;
+  background: $color-primary-soft;
+  border-radius: $radius-lg;
 }
 .permissionForm {
   display: flex;
@@ -85,57 +101,50 @@
   display: grid;
   gap: $space-3;
   align-items: center;
-}
-.selectField {
-  display: flex;
-  flex-direction: column;
-  gap: $space-2;
-  min-width: 0;
-}
-.selectField label {
-  color: $color-text-label;
-  font-size: $font-size-small;
-  font-weight: 600;
-}
-.selectField select {
-  width: 100%;
-  min-width: 0;
-  min-height: $input-height;
-  padding: $space-2 $space-3;
-  color: $color-text;
-  background: $color-card;
+  padding: $space-3;
+  background: $color-surface;
   border: 1px solid $color-border;
-  border-radius: $radius-md;
-  font: inherit;
-  font-size: $font-size-small;
-  &:focus-visible {
-    @include focus-ring;
-  }
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
+  border-radius: $radius-lg;
 }
 .userSummary {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: $space-2;
+  align-items: flex-start;
+  gap: $space-3;
   min-width: 0;
+  padding: $space-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-card;
 }
-.userSummary > div {
+.userIdentity {
   display: flex;
   flex-direction: column;
+  gap: $space-1;
   min-width: 0;
 }
 .userSummary strong {
   font-size: $font-size-small;
   color: $color-heading;
 }
-.userSummary div span {
+.userIdentity > span {
   color: $color-text-muted;
   font-size: $font-size-small;
   overflow-wrap: anywhere;
+}
+.permissionToolbar,
+.permissionStatus {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $space-2 $space-3;
+}
+.permissionToolbar {
+  justify-content: space-between;
+
+  p {
+    flex: 1 1 18rem;
+    margin: 0;
+  }
 }
 .avatar {
   display: grid;
@@ -155,8 +164,6 @@
 }
 .bulkActions button {
   min-height: 2.5rem;
-  padding: $space-2;
-  font-size: $font-size-xsmall;
 }
 .matrix {
   :is(th, td):not(:first-child) {
@@ -179,22 +186,37 @@
   }
 }
 
+.accessCell {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  min-height: $touch-target;
+  align-content: center;
+
+  &[data-inherited] .matrixCheckbox {
+    @include visually-hidden;
+    min-width: 0;
+    min-height: 0;
+  }
+}
+
+.inherited {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  padding: $space-1 $space-2;
+  border-radius: $radius-pill;
+  color: $color-primary;
+  background: $color-primary-soft;
+  font-size: $font-size-xsmall;
+  white-space: nowrap;
+}
+
 .matrixCheckbox {
   justify-content: center;
   min-width: $touch-target;
   > span {
     @include visually-hidden;
-  }
-  input {
-    margin: 0;
-    cursor: pointer;
-  }
-  input:focus-visible {
-    @include focus-ring;
-  }
-  input:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
   }
 }
 .permissionFooter {
@@ -407,14 +429,17 @@
   gap: $space-1;
 }
 
-@include up(lg) {
-  .selection {
+@container (min-width: 42rem) {
+  .selection:has(.userSummary) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: $space-4;
   }
 }
 
-@media (max-width: 575px) {
+@container (max-width: 32rem) {
+  .matrix :is(th, td) {
+    padding-inline: $space-1;
+  }
   .matrix tbody th span {
     max-width: 10rem;
   }
@@ -424,5 +449,25 @@
   }
   .permissionFooter > button {
     width: 100%;
+  }
+}
+
+@container (max-width: 23rem) {
+  .matrix > table {
+    table-layout: fixed;
+  }
+
+  .matrix thead th {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .matrixCheckbox {
+    min-width: 0;
+  }
+
+  .inherited {
+    flex-direction: column;
+    white-space: normal;
   }
 }

@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
@@ -37,13 +38,14 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
     screen.getByText('A solicitação será enviada para aprovação do gestor.'),
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Origem')).toHaveValue('Central SVO')
-  expect(screen.getByLabelText('Setor solicitante')).toHaveValue('Administrativo')
+  expect(screen.getByLabelText('Setor solicitante')).toHaveTextContent('Administrativo')
   expect(screen.getByText('Status: Aguardando aprovação')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeInTheDocument()
   expect(
     screen.queryByRole('link', { name: 'Ver solicitações pendentes' }),
   ).not.toBeInTheDocument()
   // Só veículos disponíveis entram como preferência.
+  await userEvent.click(screen.getByLabelText('Veículo preferencial'))
   expect(
     await screen.findByRole('option', { name: /Fiat Fiorino · ABC-1D23/ }),
   ).toBeInTheDocument()
@@ -90,9 +92,10 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
   const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
-  await user.selectOptions(
+  await chooseOption(
+    user,
     await screen.findByLabelText('Veículo preferencial'),
-    await screen.findByRole('option', { name: /Fiat Fiorino/ }),
+    /Fiat Fiorino/,
   )
   await user.type(screen.getByLabelText('Nº de passageiros'), '5')
   await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))

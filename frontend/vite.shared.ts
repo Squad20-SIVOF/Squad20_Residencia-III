@@ -20,6 +20,8 @@ export function createAppConfig(app: 'gestor' | 'motorista', port: number) {
   return defineConfig({
     root: fileURLToPath(new URL(`./apps/${app}`, import.meta.url)),
     envDir: projectRoot,
+    // Os dois servidores podem otimizar dependências ao mesmo tempo.
+    cacheDir: fileURLToPath(new URL(`./node_modules/.vite/${app}`, import.meta.url)),
     plugins: [react()],
     resolve: {
       // The apps are rooted under `apps/` while dependencies live at the

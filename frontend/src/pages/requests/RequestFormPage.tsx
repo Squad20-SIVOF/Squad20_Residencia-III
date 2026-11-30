@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
@@ -58,7 +58,7 @@ export function RequestFormPage() {
   }, [isSent, navigate, requestHistoryPath])
 
   if (!user || vehiclesRequest.status === 'loading')
-    return <LoadingState label="Carregando veículos..." />
+    return <PageSkeleton layout="requestForm" label="Carregando veículos..." />
 
   return (
     <div className={styles.page}>

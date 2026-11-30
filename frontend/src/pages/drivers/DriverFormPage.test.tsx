@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -35,7 +36,7 @@ test('cadastra um motorista e volta para a lista com a confirmação', async () 
   await user.type(await screen.findByLabelText('Nome completo *'), 'Paulo Henrique')
   await user.type(screen.getByLabelText('CPF *'), '52998224725')
   await user.type(screen.getByLabelText('Nº da CNH *'), '11122233344')
-  await user.selectOptions(screen.getByLabelText('Categoria *'), 'D')
+  await chooseOption(user, screen.getByLabelText('Categoria *'), 'D')
   await user.type(screen.getByLabelText('Validade *'), '31122030')
   await user.click(screen.getByRole('button', { name: /salvar/i }))
 
@@ -50,7 +51,7 @@ test('impede duas CNHs iguais', async () => {
   await user.type(await screen.findByLabelText('Nome completo *'), 'Paulo Henrique')
   await user.type(screen.getByLabelText('CPF *'), '52998224725')
   await user.type(screen.getByLabelText('Nº da CNH *'), '01234567890') // já usada no seed
-  await user.selectOptions(screen.getByLabelText('Categoria *'), 'D')
+  await chooseOption(user, screen.getByLabelText('Categoria *'), 'D')
   await user.type(screen.getByLabelText('Validade *'), '31122030')
   await user.click(screen.getByRole('button', { name: /salvar/i }))
 

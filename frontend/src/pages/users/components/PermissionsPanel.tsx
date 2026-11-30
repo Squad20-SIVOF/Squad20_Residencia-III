@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { LockKeyhole, ShieldCheck } from 'lucide-react'
+import { SelectField } from '@/components/SelectField'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Card } from '@/components/Card'
@@ -70,7 +72,6 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
       key: 'module',
       header: 'Módulo',
       isRowHeader: true,
-      minWidth: 10,
       render: (module) => (
         <>
           <strong>{module.title}</strong>
@@ -88,17 +89,22 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
 
         const isInherited = inherited.includes(permission)
         return (
-          <>
+          <div className={styles.accessCell} data-inherited={isInherited || undefined}>
             <CheckboxField
               variant="plain"
+              appearance="rounded"
               className={styles.matrixCheckbox}
               label={`${label} ${module.title.toLocaleLowerCase('pt-BR')}${isInherited ? ' (herdado do perfil)' : ''}`}
               checked={permissions.includes(permission) || isInherited}
               disabled={disabled || isInherited}
               onChange={(checked) => toggle(permission, checked)}
             />
-            {isInherited && <span className={styles.muted}>Do perfil</span>}
-          </>
+            {isInherited && (
+              <span className={styles.inherited}>
+                <LockKeyhole size={12} aria-hidden="true" /> Do perfil
+              </span>
+            )}
+          </div>
         )
       },
     })),
@@ -113,14 +119,15 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
   return (
     <Card className={styles.permissionCard}>
       <div className={styles.sectionHeader}>
+        <span className={styles.permissionIcon} aria-hidden="true">
+          <ShieldCheck size={22} />
+        </span>
         <div>
           <h2>Permissões do usuário</h2>
           <p className={styles.muted}>
-            Selecione um usuário para visualizar seus acessos e conceder permissões
-            adicionais.
+            Consulte os acessos de cada usuário e ajuste as permissões por módulo.
           </p>
         </div>
-        <Badge variant="info">Permissões operacionais</Badge>
       </div>
       {!delegation.usuarios.length ? (
         <p className={styles.empty}>
@@ -129,30 +136,28 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
       ) : (
         <form onSubmit={submit} className={styles.permissionForm}>
           <div className={styles.selection}>
-            <div className={styles.selectField}>
-              <label htmlFor="assistant-user">Usuário</label>
-              <select
-                id="assistant-user"
-                required
-                value={selected}
-                disabled={saving}
-                onChange={(event) => {
-                  const id = event.target.value
-                  setSelected(id)
-                  setPage(1)
-                  setPermissions(
-                    delegation.usuarios.find((item) => item.id === id)?.permissoes ?? [],
-                  )
-                }}
-              >
-                <option value="">Selecione um usuário</option>
-                {delegation.usuarios.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.nome} — {item.email}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <SelectField
+              label="Usuário"
+              placeholder="Selecione um usuário"
+              showInitials
+              options={[
+                ...delegation.usuarios.map((item) => ({
+                  value: item.id,
+                  label: item.nome,
+                  description: item.email,
+                })),
+                ...(user ? [{ value: '', label: 'Nenhum usuário' }] : []),
+              ]}
+              value={selected}
+              disabled={saving}
+              onChange={(id) => {
+                setSelected(id)
+                setPage(1)
+                setPermissions(
+                  delegation.usuarios.find((item) => item.id === id)?.permissoes ?? [],
+                )
+              }}
+            />
             {user ? (
               <div className={styles.userSummary}>
                 <span className={styles.avatar} aria-hidden="true">
@@ -161,21 +166,26 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
                     .split(/\s+/)
                     .slice(0, 2)
                     .map((word) => word[0])
-                    .join('')}
+                    .join('')
+                    .toLocaleUpperCase('pt-BR')}
                 </span>
-                <div>
+                <div className={styles.userIdentity}>
                   <strong>{user.nome}</strong>
                   <span>{user.email}</span>
+                  <div className={styles.badges}>
+                    {user.perfis?.length ? (
+                      user.perfis.map((profile) => (
+                        <Badge key={profile.id} variant="neutral">
+                          {profile.nome}
+                        </Badge>
+                      ))
+                    ) : (
+                      <Badge variant="neutral">Sem perfil</Badge>
+                    )}
+                  </div>
                 </div>
-                <Badge variant="neutral">
-                  {user.perfis?.map((profile) => profile.nome).join(', ') || 'Sem perfil'}
-                </Badge>
               </div>
-            ) : (
-              <p className={styles.muted}>
-                Selecione uma pessoa para visualizar os acessos.
-              </p>
-            )}
+            ) : null}
           </div>
           {user && (
             <>
@@ -185,51 +195,55 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
                 recordCount={modules.length}
                 recordLabel={['módulo', 'módulos']}
                 footer={
-                  <Pagination
-                    itemLabel="módulos"
-                    shownCount={pageModules.length}
-                    totalCount={modules.length}
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    hasPrevious={currentPage > 1}
-                    hasNext={currentPage < totalPages}
-                    onPrevious={() => setPage(currentPage - 1)}
-                    onNext={() => setPage(currentPage + 1)}
-                  />
+                  totalPages > 1 && (
+                    <Pagination
+                      itemLabel="módulos"
+                      shownCount={pageModules.length}
+                      totalCount={modules.length}
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      hasPrevious={currentPage > 1}
+                      hasNext={currentPage < totalPages}
+                      onPrevious={() => setPage(currentPage - 1)}
+                      onNext={() => setPage(currentPage + 1)}
+                    />
+                  )
                 }
               >
-                <p className={styles.muted}>
-                  Gerenciar permite criar, editar e excluir registros. Acessos herdados do
-                  perfil não podem ser removidos aqui.
-                </p>
-                <div className={styles.bulkActions}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={disabled || !editable.length}
-                    onClick={() =>
-                      setPermissions([...new Set([...permissions, ...editable])])
-                    }
-                  >
-                    Selecionar todas
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={
-                      disabled ||
-                      !editable.some((permission) => permissions.includes(permission))
-                    }
-                    onClick={() =>
-                      setPermissions(
-                        permissions.filter(
-                          (permission) => !editable.includes(permission),
-                        ),
-                      )
-                    }
-                  >
-                    Limpar seleção
-                  </Button>
+                <div className={styles.permissionToolbar}>
+                  <p className={styles.muted}>
+                    Gerenciar permite criar, editar e excluir registros. O cadeado indica
+                    acessos definidos pelo perfil.
+                  </p>
+                  <div className={styles.bulkActions}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={disabled || !editable.length}
+                      onClick={() =>
+                        setPermissions([...new Set([...permissions, ...editable])])
+                      }
+                    >
+                      Selecionar todas
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={
+                        disabled ||
+                        !editable.some((permission) => permissions.includes(permission))
+                      }
+                      onClick={() =>
+                        setPermissions(
+                          permissions.filter(
+                            (permission) => !editable.includes(permission),
+                          ),
+                        )
+                      }
+                    >
+                      Limpar seleção
+                    </Button>
+                  </div>
                 </div>
                 <DataTable
                   caption="Permissões operacionais por módulo"
@@ -250,6 +264,7 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
                       checked={
                         permissions.includes(permission) || inherited.includes(permission)
                       }
+                      disabled={inherited.includes(permission)}
                       onChange={(checked) => toggle(permission, checked)}
                     />
                   ))}
@@ -261,18 +276,15 @@ export function PermissionsPanel({ delegation, saving, onSave }: Props) {
                 </p>
               )}
               <footer className={styles.permissionFooter}>
-                <p className={styles.muted}>
-                  {user ? (
-                    <>
-                      <strong>
-                        {active} de {available.length}
-                      </strong>{' '}
-                      acessos selecionados{dirty ? ' · Alterações não salvas' : ''}
-                    </>
-                  ) : (
-                    'Os acessos serão aplicados ao usuário selecionado.'
-                  )}
-                </p>
+                <div className={styles.permissionStatus} aria-live="polite">
+                  <p className={styles.muted}>
+                    <strong>
+                      {active} de {available.length}
+                    </strong>{' '}
+                    acessos ativos
+                  </p>
+                  {dirty && <Badge variant="warning">Alterações não salvas</Badge>}
+                </div>
                 <Button type="submit" disabled={disabled || !dirty} isLoading={saving}>
                   Salvar permissões
                 </Button>

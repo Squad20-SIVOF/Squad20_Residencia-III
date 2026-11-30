@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { Plus } from 'lucide-react'
 import { Badge } from '@/components/Badge'
+import { Button } from '@/components/Button'
 import { SelectField } from '@/components/SelectField'
 import type { SelectOption } from '@/components/SelectField'
 import styles from './DriverVehiclesField.module.scss'
@@ -34,7 +36,25 @@ export function DriverVehiclesField({
     <div className={styles.field}>
       <p className={styles.label}>Veículo(s) vinculado(s)</p>
 
-      <div className={styles.picker}>
+      <div className={styles.addSelect}>
+        <SelectField
+          label="Escolher veículo"
+          isLabelHidden
+          value={selected}
+          options={selectOptions}
+          onChange={setSelected}
+        />
+        <Button
+          variant="secondary"
+          iconStart={<Plus size={16} />}
+          onClick={handleAdd}
+          disabled={!selected}
+        >
+          Adicionar
+        </Button>
+      </div>
+
+      {value.length > 0 && (
         <div className={styles.chipsContainer}>
           {value.map((plate) => (
             <Badge key={plate} variant="info" className={styles.chip}>
@@ -49,28 +69,8 @@ export function DriverVehiclesField({
               </button>
             </Badge>
           ))}
-
-          <div className={styles.addSelect}>
-            <SelectField
-              label="Escolher veículo"
-              isLabelHidden
-              value={selected}
-              options={selectOptions}
-              onChange={setSelected}
-              className={styles.select}
-            />
-            <button
-              type="button"
-              className={styles.addBtn}
-              onClick={handleAdd}
-              disabled={!selected}
-              aria-label="Adicionar"
-            >
-              + adicionar
-            </button>
-          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

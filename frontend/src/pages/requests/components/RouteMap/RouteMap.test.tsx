@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import L from 'leaflet'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { DEMO_ROUTE, getPointAlongRoute } from '../../utils/routeGeometry'
@@ -95,6 +95,22 @@ test('mostra marcadores de origem e destino', () => {
   render(<RouteMap label="Mapa da rota" />)
 
   expect(markerPositions()).toEqual([ORIGIN, DESTINATION])
+})
+
+test('mostra o carregamento do mapa até o Leaflet terminar de buscar os blocos', () => {
+  render(<RouteMap label="Mapa da rota" />)
+  const tileLayer = vi.mocked(L.tileLayer).mock.results[0]?.value
+  const events = vi.mocked(tileLayer!.on).mock.calls[0]?.[0] as {
+    loading: () => void
+    load: () => void
+  }
+
+  act(events.loading)
+  expect(screen.getByRole('status')).toHaveTextContent('Carregando mapa…')
+  expect(screen.getByRole('region', { name: 'Mapa da rota' })).toBeInTheDocument()
+
+  act(events.load)
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
 })
 
 test('com progresso, coloca o veículo no ponto correspondente do trajeto', () => {

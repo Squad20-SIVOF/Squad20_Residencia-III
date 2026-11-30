@@ -1,16 +1,19 @@
-import { logout, type SessionUser } from '@/service/authService'
+import { logout } from '@/service/authService'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
-import { loadNotifications } from '@/pages/notifications/notificationFeed'
+import {
+  loadNotifications,
+  type NotificationOutletContext,
+} from '@/pages/notifications/notificationFeed'
+import { useReadNotifications } from '@/pages/notifications/useReadNotifications'
 import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
 import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
-import type { NotificationFeedResult } from '@/pages/notifications/notificationFeed'
 import { useSessionUser } from './useSessionUser'
 
 interface NavItem {
@@ -22,9 +25,7 @@ interface NavItem {
   excludePermission?: string
 }
 
-export type AppLayoutContext = NotificationFeedResult & {
-  user: SessionUser
-}
+export type AppLayoutContext = NotificationOutletContext
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -152,10 +153,16 @@ export function AppLayout({ children }: AppLayoutProps) {
   )
   const notificationFeed = useAsync(loadFeed)
   const { reload: reloadNotifications } = notificationFeed
+  const notificationData =
+    notificationFeed.status === 'success' ? notificationFeed.data : null
+  const { readIds, markAsRead } = useReadNotifications(notificationData?.storageKey)
   const notificationCount =
-    notificationFeed.status === 'success'
-      ? (notificationFeed.data?.notifications.length ?? 0)
-      : 0
+    notificationData?.notifications.filter(({ id }) => !readIds.has(id)).length ?? 0
+  const notificationContext: NotificationOutletContext = {
+    result: notificationFeed,
+    readIds,
+    markAsRead,
+  }
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(readIsCollapsed)
   const { theme, toggleTheme } = useTheme()
@@ -313,7 +320,9 @@ export function AppLayout({ children }: AppLayoutProps) {
                 className={({ isActive }) =>
                   classNames(
                     styles.footerItem,
-                    styles.footerItemStrong,
+                    notificationCount > 0
+                      ? styles.footerItemStrong
+                      : styles.notificationsRead,
                     styles.hasTooltip,
                     isActive && styles.navItemActive,
                   )
@@ -325,7 +334,9 @@ export function AppLayout({ children }: AppLayoutProps) {
                     <span className={styles.badge}>
                       {notificationCount}
                       <span className={styles.visuallyHidden}>
-                        {notificationCount === 1 ? ' notificação' : ' notificações'}
+                        {notificationCount === 1
+                          ? ' notificação não lida'
+                          : ' notificações não lidas'}
                       </span>
                     </span>
                   ) : null}
@@ -334,11 +345,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               </NavLink>
             ) : (
               <p
-                className={classNames(
-                  styles.footerItem,
-                  styles.footerItemStrong,
-                  styles.hasTooltip,
-                )}
+                className={classNames(styles.footerItem, styles.hasTooltip)}
                 data-tooltip="Notificações"
               >
                 <SidebarIcon name="alert" className={styles.icon} />
@@ -367,7 +374,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       <main className={styles.main}>
         <div key={pathname} className={styles.content}>
-          {children ?? <Outlet context={{ ...notificationFeed, user: user! }} />}
+          {children ?? <Outlet context={notificationContext} />}
         </div>
       </main>
     </div>

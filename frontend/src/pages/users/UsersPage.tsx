@@ -3,12 +3,13 @@ import { ContactRound, ShieldCheck, UserRoundPlus } from 'lucide-react'
 import { api } from '@/service/api'
 import { currentUser, type SessionUser } from '@/service/authService'
 import { Button } from '@/components/Button'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { TextField } from '@/components/TextField'
 import { PageHeader } from '@/components/PageHeader'
 import { Card } from '@/components/Card'
 import { Alert } from '@/components/Alert'
 import { SelectField } from '@/components/SelectField'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { PermissionsPanel } from './components/PermissionsPanel'
 import {
   ProfilesPanel,
@@ -47,6 +48,7 @@ function AdminCard({
 }
 
 export function UsersPage() {
+  useDocumentTitle('Usuários e permissões')
   const [actor, setActor] = useState<SessionUser | null>(null)
   const [profiles, setProfiles] = useState<Profile[]>([])
   const [users, setUsers] = useState<User[]>([])
@@ -235,7 +237,7 @@ export function UsersPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Carregando usuários" />
+  if (loading) return <PageSkeleton layout="users" label="Carregando usuários" />
   const canCreate = actor?.permissoes.includes('usuarios:gerenciar')
   const canDelegate = actor?.permissoes.includes('usuarios:delegar-permissoes')
   const canManageProfiles = actor?.permissoes.includes('usuarios:gerenciar-perfis')
@@ -252,7 +254,8 @@ export function UsersPage() {
   )
   const userOptions = users.map(({ id, nome, email }) => ({
     value: id,
-    label: `${nome} — ${email}`,
+    label: nome,
+    description: email,
   }))
   const driverOptions = [
     { value: '', label: 'Sem vínculo' },
@@ -446,6 +449,7 @@ export function UsersPage() {
                   id="membership-user"
                   label="Usuário"
                   value={membership.usuario_id}
+                  showInitials
                   options={[{ value: '', label: 'Selecione um usuário' }, ...userOptions]}
                   onChange={(usuario_id) => setMembership({ ...membership, usuario_id })}
                 />
@@ -555,6 +559,7 @@ export function UsersPage() {
                   id="driver-link-user"
                   label="Conta de usuário"
                   value={driverLink.usuario_id}
+                  showInitials
                   options={[{ value: '', label: 'Selecione um usuário' }, ...userOptions]}
                   onChange={(usuario_id) =>
                     setDriverLink({

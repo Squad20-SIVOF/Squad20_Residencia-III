@@ -1,3 +1,4 @@
+import { chooseOption } from '@/test/chooseOption'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
@@ -213,10 +214,10 @@ test('ordena com as importantes primeiro e permite trocar a ordenação', async 
   renderPanel()
 
   const sort = await screen.findByRole('combobox', { name: 'Ordenar solicitações' })
-  expect(sort).toHaveDisplayValue('Importantes primeiro')
+  expect(sort).toHaveTextContent('Importantes primeiro')
   expect(await requestCodes()).toEqual(['#22222222', '#11111111'])
 
-  await user.selectOptions(sort, 'Data mais próxima')
+  await chooseOption(user, sort, 'Data mais próxima')
   expect(await requestCodes()).toEqual(['#11111111', '#22222222'])
 })
 

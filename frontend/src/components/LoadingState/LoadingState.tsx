@@ -1,18 +1,8 @@
 import styles from './LoadingState.module.scss'
 
-export function LoadingState({
-  label = 'Carregando conteúdo',
-  fullPage = false,
-}: {
-  label?: string
-  fullPage?: boolean
-}) {
+export function LoadingState({ label = 'Carregando conteúdo' }: { label?: string }) {
   return (
-    <output
-      className={fullPage ? styles.fullPage : styles.region}
-      aria-label={label}
-      aria-busy="true"
-    >
+    <output className={styles.region} aria-label={label} aria-busy="true">
       <span className={styles.placeholder} aria-hidden="true">
         <span className={styles.heading} />
         <span className={styles.subtitle} />

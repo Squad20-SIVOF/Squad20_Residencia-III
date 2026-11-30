@@ -6,7 +6,7 @@ import { Alert } from '@/components/Alert'
 import { DataTable, TablePanel, type DataTableColumn } from '@/components/DataTable'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { Badge, type BadgeVariant } from '@/components/Badge'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
@@ -18,6 +18,7 @@ import { CircleCheck, TriangleAlert, Upload } from 'lucide-react'
 import type { Vehicle } from './types/vehicle'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMaintenances } from './hooks/useMaintenances'
 import { maintenanceService } from './services/maintenanceService'
 import {
@@ -65,6 +66,7 @@ const vehicleStatusVariant: Record<Vehicle['status'], BadgeVariant> = {
 }
 
 export function ManutencoesPage() {
+  useDocumentTitle('Manutenções')
   const {
     maintenances,
     vehicles,
@@ -99,7 +101,7 @@ export function ManutencoesPage() {
   const selectedVehicle =
     selected && vehicles.find((vehicle) => vehicle.id === selected.vehicleId)
 
-  if (loading) return <LoadingState label="Carregando manutenções" />
+  if (loading) return <PageSkeleton layout="maintenance" label="Carregando manutenções" />
 
   const closeDetails = () => setSelected(null)
 
@@ -444,8 +446,10 @@ const emptyForm: MaintenanceInput = {
 
 export function RegistrarManutencaoPage() {
   const { id } = useParams<{ id: string }>()
+  useDocumentTitle(id ? 'Editar manutenção' : 'Registrar manutenção')
   const { maintenances, vehicles, loading, error, refresh, canManage } = useMaintenances()
-  if (loading) return <LoadingState label="Carregando manutenção" />
+  if (loading)
+    return <PageSkeleton layout="maintenanceForm" label="Carregando manutenção" />
   if (error)
     return (
       <div className={styles.page}>
@@ -590,40 +594,32 @@ function MaintenanceForm({
                   </div>
                   <div className={styles.fieldsGrid}>
                     <div>
-                      <label htmlFor="form-vehicle" className={styles.label}>
-                        Veículo *
-                      </label>
-                      <select
-                        required
+                      <SelectField
                         id="form-vehicle"
-                        className={styles.input}
+                        label="Veículo *"
+                        required
                         value={form.vehicleId}
-                        onChange={(e) => change('vehicleId', e.target.value)}
-                      >
-                        <option value="">Selecione</option>
-                        {vehicles.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {vehicleLabel(v)}
-                          </option>
-                        ))}
-                      </select>
+                        options={[
+                          { value: '', label: 'Selecione' },
+                          ...vehicles.map((option) => ({
+                            value: option.id,
+                            label: vehicleLabel(option),
+                          })),
+                        ]}
+                        onChange={(value) => change('vehicleId', value)}
+                      />
                     </div>
                     <div>
-                      <label htmlFor="form-type" className={styles.label}>
-                        Tipo de manutenção *
-                      </label>
-                      <select
+                      <SelectField
                         id="form-type"
-                        className={styles.input}
+                        label="Tipo de manutenção *"
                         value={form.tipo}
-                        onChange={(e) =>
-                          change('tipo', e.target.value as MaintenanceInput['tipo'])
-                        }
-                      >
-                        {MAINTENANCE_TYPES.map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
+                        options={MAINTENANCE_TYPES.map((value) => ({
+                          value,
+                          label: value,
+                        }))}
+                        onChange={(value) => change('tipo', value)}
+                      />
                     </div>
                     <div className={styles.fieldFull}>
                       <label htmlFor="form-description" className={styles.label}>
@@ -723,41 +719,28 @@ function MaintenanceForm({
                   <h2 className={styles.sectionTitle}>Status e próxima revisão</h2>
                   <div className={styles.fieldsGrid}>
                     <div>
-                      <label htmlFor="form-status" className={styles.label}>
-                        Status *
-                      </label>
-                      <select
+                      <SelectField
                         id="form-status"
-                        className={styles.input}
+                        label="Status *"
                         value={form.status}
-                        onChange={(e) =>
-                          change('status', e.target.value as MaintenanceInput['status'])
-                        }
-                      >
-                        {MAINTENANCE_STATUSES.map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
+                        options={MAINTENANCE_STATUSES.map((value) => ({
+                          value,
+                          label: value,
+                        }))}
+                        onChange={(value) => change('status', value)}
+                      />
                     </div>
                     <div>
-                      <label htmlFor="form-revision-type" className={styles.label}>
-                        Próxima revisão por
-                      </label>
-                      <select
+                      <SelectField
                         id="form-revision-type"
-                        className={styles.input}
+                        label="Próxima revisão por"
                         value={form.tipoProximaRevisao}
-                        onChange={(e) =>
-                          change(
-                            'tipoProximaRevisao',
-                            e.target.value as MaintenanceInput['tipoProximaRevisao'],
-                          )
-                        }
-                      >
-                        {NEXT_REVISION_TYPES.map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
-                      </select>
+                        options={NEXT_REVISION_TYPES.map((value) => ({
+                          value,
+                          label: value,
+                        }))}
+                        onChange={(value) => change('tipoProximaRevisao', value)}
+                      />
                     </div>
                     {needsKm && (
                       <div>

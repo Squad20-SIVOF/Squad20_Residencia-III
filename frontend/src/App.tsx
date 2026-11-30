@@ -1,4 +1,3 @@
-import { RelatoriosPage } from '@/pages/relatorios/RelatoriosPage'
 import AbastecimentosPage from '@/pages/abastecimentos/AbastecimentosPage'
 import RegistrarAbastecimento from '@/pages/abastecimentos/registrar/RegistrarAbastecimento'
 import { AtendimentoSVOPage } from '@/pages/atendimento-svo/AtendimentoSVOPage'
@@ -8,6 +7,7 @@ import { RequireAuth } from '@/components/RequireAuth/RequireAuth'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { DriverDetailsPage } from '@/pages/drivers/DriverDetailsPage'
 import { DriverFormPage } from '@/pages/drivers/DriverFormPage'
 import { DriversPage } from '@/pages/drivers/DriversPage'
@@ -34,6 +34,13 @@ import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PermissionRoute } from '@/components/PermissionRoute'
 import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
 import { FinesPage } from '@/pages/multas/FinesPage'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
+
+const RelatoriosPage = lazy(() =>
+  import('@/pages/relatorios/RelatoriosPage').then((module) => ({
+    default: module.RelatoriosPage,
+  })),
+)
 
 const RouteMonitoringPage = lazy(() =>
   import('@/pages/requests/RouteMonitoringPage').then((module) => ({
@@ -63,6 +70,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/esqueci-minha-senha" element={<ForgotPasswordPage />} />
 
       <Route element={<RequireAuth />}>
         <Route
@@ -232,7 +240,9 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_route_monitoring">
                 <PermissionRoute permission="viagens:gerenciar">
-                  <Suspense fallback={<LoadingState label="Carregando monitoramento…" />}>
+                  <Suspense
+                    fallback={<PageSkeleton layout="monitoring" label="Carregando monitoramento…" />}
+                  >
                     <RouteMonitoringPage />
                   </Suspense>
                 </PermissionRoute>
@@ -245,7 +255,12 @@ export function AppRoutes() {
               <FeatureFlagRoute flag="gestor_route_details">
                 <PermissionRoute permission="viagens:gerenciar">
                   <Suspense
-                    fallback={<LoadingState label="Carregando detalhes da rota…" />}
+                    fallback={
+                      <PageSkeleton
+                        layout="routeDetails"
+                        label="Carregando detalhes da rota…"
+                      />
+                    }
                   >
                     <RouteDetailsPage />
                   </Suspense>
@@ -314,12 +329,25 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_relatorios">
                 <PermissionRoute permission="viagens:gerenciar">
-                  <RelatoriosPage />
+                  <Suspense
+                    fallback={<PageSkeleton layout="reports" label="Carregando relatórios…" />}
+                  >
+                    <RelatoriosPage />
+                  </Suspense>
                 </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
-          <Route path="perfil" element={<ProfilePage />} />
+          <Route
+            path="perfil"
+            element={
+              <ProfilePage
+                loadingFallback={
+                  <PageSkeleton layout="profile" label="Carregando perfil" />
+                }
+              />
+            }
+          />
           <Route
             path="notificacoes"
             element={

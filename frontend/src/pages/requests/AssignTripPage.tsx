@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
@@ -142,7 +142,7 @@ export function AssignTripPage() {
     vehicles.status === 'loading' ||
     drivers.status === 'loading'
   )
-    return <LoadingState label="Carregando atribuição da viagem" />
+    return <PageSkeleton layout="assignment" label="Carregando atribuição da viagem" />
 
   return (
     <div className={styles.page}>

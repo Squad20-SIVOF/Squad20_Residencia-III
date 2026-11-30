@@ -4,53 +4,34 @@ import { useOutletContext } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { formatShortDateTime, formatTime } from '@/utils/format'
 import {
   severity,
-  type Notification,
   type NotificationData,
-  type NotificationFeedResult,
+  type NotificationOutletContext,
 } from './notificationFeed'
 import styles from './NotificationsPage.module.scss'
 
-function readNotifications(storageKey: string): string[] {
-  try {
-    const stored: unknown = JSON.parse(sessionStorage.getItem(storageKey) ?? '[]')
-    return Array.isArray(stored)
-      ? stored.filter((value): value is string => typeof value === 'string')
-      : []
-  } catch {
-    return []
-  }
-}
-
 function NotificationsContent({
   data,
+  readIds,
+  markAsRead,
   onRetry,
 }: {
   data: NotificationData
+  readIds: NotificationOutletContext['readIds']
+  markAsRead: NotificationOutletContext['markAsRead']
   onRetry: () => void
 }) {
-  const { notifications, storageKey, updatedAt, hasPartialError } = data
-  const [read, setRead] = useState(() => readNotifications(storageKey))
+  const { notifications, updatedAt, hasPartialError } = data
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  const unread = notifications.filter((item) => !read.includes(item.id))
+  const unread = notifications.filter((item) => !readIds.has(item.id))
   const pendingAlerts = unread.filter((item) => item.tone !== 'success').length
   const visible = filter === 'all' ? notifications : unread
-
-  function markAsRead(items: Notification[]) {
-    const next = [...new Set([...read, ...items.map((item) => item.id)])]
-    setRead(next)
-    try {
-      sessionStorage.setItem(storageKey, JSON.stringify(next))
-    } catch {
-      // A leitura continua disponível durante a visita.
-    }
-  }
 
   return (
     <div className={styles.page}>
@@ -61,7 +42,7 @@ function NotificationsContent({
         />
         <Button
           variant="secondary"
-          onClick={() => markAsRead(unread)}
+          onClick={() => markAsRead(unread.map(({ id }) => id))}
           disabled={!unread.length}
         >
           Marcar todas como lidas
@@ -126,7 +107,7 @@ function NotificationsContent({
             />
           ) : (
             visible.map((item) => {
-              const isRead = read.includes(item.id)
+              const isRead = readIds.has(item.id)
               const Icon = item.icon
 
               return (
@@ -148,7 +129,7 @@ function NotificationsContent({
                         type="button"
                         className={styles.unread}
                         aria-label={`Marcar como lida: ${item.title} — ${item.context}`}
-                        onClick={() => markAsRead([item])}
+                        onClick={() => markAsRead([item.id])}
                       >
                         Não lida
                       </button>
@@ -164,7 +145,7 @@ function NotificationsContent({
                       className={styles.action}
                       variant="secondary"
                       to={item.to}
-                      onClick={() => markAsRead([item])}
+                      onClick={() => markAsRead([item.id])}
                     >
                       {item.action}
                     </ButtonLink>
@@ -192,9 +173,10 @@ function NotificationsContent({
 
 export function NotificationsPage() {
   useDocumentTitle('Notificações')
-  const result = useOutletContext<NotificationFeedResult>()
+  const { result, readIds, markAsRead } = useOutletContext<NotificationOutletContext>()
 
-  if (result.status === 'loading') return <LoadingState label="Carregando notificações" />
+  if (result.status === 'loading')
+    return <PageSkeleton layout="notifications" label="Carregando notificações" />
   if (result.status === 'error') {
     return (
       <StateMessage
@@ -220,6 +202,8 @@ export function NotificationsPage() {
     <NotificationsContent
       key={result.data.storageKey}
       data={result.data}
+      readIds={readIds}
+      markAsRead={markAsRead}
       onRetry={result.reload}
     />
   )

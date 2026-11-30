@@ -1,9 +1,12 @@
+import { SelectField } from '@/components/SelectField'
 import { PageHeader } from '@/components/PageHeader'
 import { ButtonLink } from '@/components/ButtonLink'
 import { useCallback, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { currentUser } from '@/service/authService'
 import { useAsync } from '@/hooks/useAsync'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { PageSkeleton, SectionSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { StateMessage } from '@/components/StateMessage'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
@@ -38,6 +41,8 @@ export default function RegistrarAbastecimento({
   mode?: 'manager' | 'driver'
 }) {
   const { id } = useParams()
+  const title = id ? 'Editar abastecimento' : 'Registrar abastecimento'
+  useDocumentTitle(title)
   const loader = useCallback(async () => {
     const [options, record, user] = await Promise.all([
       mode === 'driver' ? fuelService.ownOptions() : fuelService.options(),
@@ -56,7 +61,11 @@ export default function RegistrarAbastecimento({
   const request = useAsync(loader)
 
   if (request.status === 'loading')
-    return <StateMessage variant="loading" title="Carregando abastecimento" />
+    return mode === 'driver' ? (
+      <StateMessage variant="loading" title="Carregando abastecimento" />
+    ) : (
+      <PageSkeleton layout="fuelForm" label="Carregando abastecimento" />
+    )
   if (request.status === 'error')
     return (
       <StateMessage
@@ -71,7 +80,9 @@ export default function RegistrarAbastecimento({
       <StateMessage title="Seu usuário não possui acesso ao cadastro de abastecimentos." />
     )
 
-  return <FuelForm key={id ?? 'new'} id={id} mode={mode} {...request.data} />
+  return (
+    <FuelForm key={id ?? 'new'} id={id} mode={mode} title={title} {...request.data} />
+  )
 }
 
 function FuelForm({
@@ -79,9 +90,11 @@ function FuelForm({
   options,
   record,
   mode,
+  title,
 }: {
   id: string | undefined
   mode: 'manager' | 'driver'
+  title: string
   options: Awaited<ReturnType<typeof fuelService.options>>
   record: FuelRecord | null
 }) {
@@ -186,7 +199,7 @@ function FuelForm({
   return (
     <div className={styles.page}>
       <PageHeader
-        title={id ? 'Editar abastecimento' : 'Registrar abastecimento'}
+        title={title}
         subtitle="Registre a despesa e mantenha o histórico do veículo atualizado."
       />
 
@@ -200,48 +213,50 @@ function FuelForm({
             <p className={styles.cardSubtitle}>Campos com * são obrigatórios.</p>
 
             <div className={styles.formGroup}>
-              <label htmlFor="veiculo">Veículo *</label>
-              <select
+              <SelectField
                 id="veiculo"
+                label="Veículo *"
                 required
                 value={form.veiculo_id}
-                onChange={(e) => {
-                  const vehicle = options.veiculos.find((v) => v.id === e.target.value)
+                options={[
+                  { value: '', label: 'Selecione o veículo' },
+                  ...options.veiculos.map((vehicle) => ({
+                    value: vehicle.id,
+                    label: vehicle.identificacao
+                      ? vehicle.identificacao + ' · ' + vehicle.modelo
+                      : vehicle.modelo,
+                    description: vehicle.placa,
+                  })),
+                ]}
+                onChange={(value) => {
+                  const vehicle = options.veiculos.find((item) => item.id === value)
                   setForm((current) => ({
                     ...current,
-                    veiculo_id: e.target.value,
+                    veiculo_id: value,
                     combustivel: vehicle?.tipo_combustivel ?? '',
-                    km_momento_abastecimento: '', // <-- CORRIGIDO: Campo limpo ao trocar de veículo
+                    km_momento_abastecimento: '',
                   }))
                 }}
-              >
-                <option value="">Selecione o veículo</option>
-                {options.veiculos.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.identificacao ? `${v.identificacao} · ` : ''}
-                    {v.modelo} · {v.placa}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className={styles.row}>
               <div className={styles.formGroup}>
-                <label htmlFor="motorista">Motorista *</label>
-                <select
+                <SelectField
                   id="motorista"
+                  label="Motorista *"
                   required
                   disabled={mode === 'driver'}
                   value={form.motorista_id}
-                  onChange={(e) => setField('motorista_id', e.target.value)}
-                >
-                  <option value="">Selecione o motorista</option>
-                  {options.motoristas.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.nome}
-                    </option>
-                  ))}
-                </select>
+                  options={[
+                    { value: '', label: 'Selecione o motorista' },
+                    ...options.motoristas.map((driver) => ({
+                      value: driver.id,
+                      label: driver.nome,
+                    })),
+                  ]}
+                  onChange={(value) => setField('motorista_id', value)}
+                />
               </div>
               <div className={styles.formGroup}>
                 <label htmlFor="data">Data e horário *</label>
@@ -261,20 +276,19 @@ function FuelForm({
 
             <div className={styles.row}>
               <div className={styles.formGroup}>
-                <label htmlFor="combustivel">Combustível *</label>
-                <select
+                <SelectField
                   id="combustivel"
+                  label="Combustível *"
                   required
                   value={form.combustivel}
-                  onChange={(e) => setField('combustivel', e.target.value)}
-                >
-                  <option value="">Selecione</option>
-                  <option value="Gasolina">Gasolina</option>
-                  <option value="Etanol">Etanol</option>
-                  <option value="Diesel S10">Diesel S10</option>
-                  <option value="Diesel S500">Diesel S500</option>
-                  <option value="GNV">GNV</option>
-                </select>
+                  options={[
+                    { value: '', label: 'Selecione' },
+                    ...['Gasolina', 'Etanol', 'Diesel S10', 'Diesel S500', 'GNV'].map(
+                      (value) => ({ value, label: value }),
+                    ),
+                  ]}
+                  onChange={(value) => setField('combustivel', value)}
+                />
               </div>
               <div className={styles.formGroup}>
                 <label htmlFor="km">Hodômetro *</label>
@@ -443,7 +457,11 @@ function FuelForm({
               </p>
 
               {history.status === 'loading' ? (
-                <StateMessage variant="loading" title="Calculando..." />
+                <SectionSkeleton layout="fuelSummary" label="Calculando o teto mensal" />
+              ) : history.status === 'error' ? (
+                <output className={styles.cardSubtitle}>
+                  Não foi possível carregar os abastecimentos do período.
+                </output>
               ) : cap ? (
                 <>
                   <div className={styles.progressInfo}>
@@ -528,6 +546,15 @@ function FuelForm({
             </div>
           )}
 
+          {selected && month && history.status === 'loading' && (
+            <div className={styles.card}>
+              <h3 className={styles.cardTitle}>Último abastecimento</h3>
+              <SectionSkeleton
+                layout="fuelRecord"
+                label="Carregando último abastecimento"
+              />
+            </div>
+          )}
           {lastFuel && (
             <div className={styles.card}>
               <h3 className={styles.cardTitle}>Último abastecimento</h3>
