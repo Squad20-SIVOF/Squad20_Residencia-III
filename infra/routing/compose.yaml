@@ -4,10 +4,8 @@ services:
     container_name: sivof-nominatim
     restart: unless-stopped
     environment:
-      PBF_PATH: /data/nordeste-latest.osm.pbf
-      REPLICATION_URL: https://download.geofabrik.de/south-america/brazil/nordeste-updates/
-      REPLICATION_UPDATE_INTERVAL: 86400
-      UPDATE_MODE: continuous
+      PBF_PATH: /data/sergipe.osm.pbf
+      UPDATE_MODE: none
       THREADS: ${NOMINATIM_THREADS:-4}
     ports:
       - "127.0.0.1:8080:8080"
@@ -21,7 +19,7 @@ services:
     image: ghcr.io/project-osrm/osrm-backend:latest
     container_name: sivof-osrm
     restart: unless-stopped
-    command: osrm-routed --algorithm mld /data/nordeste-latest.osrm
+    command: osrm-routed --algorithm mld /data/sergipe.osrm
     ports:
       - "127.0.0.1:5000:5000"
     volumes:
