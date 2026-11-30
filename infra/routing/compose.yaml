@@ -3,23 +3,36 @@ services:
     image: mediagis/nominatim:5.3
     container_name: sivof-nominatim
     restart: unless-stopped
+    mem_limit: 3g
+    memswap_limit: 4g
+    cpus: 2
     environment:
       PBF_PATH: /data/sergipe.osm.pbf
       UPDATE_MODE: none
-      THREADS: ${NOMINATIM_THREADS:-4}
+      THREADS: ${NOMINATIM_THREADS:-1}
+      GUNICORN_WORKERS: 1
+      WARMUP_ON_STARTUP: "false"
+      POSTGRES_SHARED_BUFFERS: 256MB
+      POSTGRES_MAINTENANCE_WORK_MEM: 256MB
+      POSTGRES_AUTOVACUUM_WORK_MEM: 128MB
+      POSTGRES_WORK_MEM: 16MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 1GB
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./data:/data:ro
       - nominatim-data:/var/lib/postgresql/16/main
       - nominatim-flatnode:/nominatim/flatnode
-    shm_size: 1gb
+    shm_size: 256mb
 
   osrm:
     image: ghcr.io/project-osrm/osrm-backend:latest
     container_name: sivof-osrm
     restart: unless-stopped
-    command: osrm-routed --algorithm mld /data/sergipe.osrm
+    mem_limit: 512m
+    memswap_limit: 768m
+    cpus: 1
+    command: osrm-routed --algorithm mld --threads 1 /data/sergipe.osrm
     ports:
       - "127.0.0.1:5000:5000"
     volumes:

@@ -18,13 +18,37 @@ docker compose -f infra/routing/compose.yaml logs -f nominatim
 
 Os arquivos OSM, o limite estadual e dados derivados ficam em `infra/routing/data/`, ignorados pelo Git. O PostgreSQL interno do Nominatim e o arquivo flatnode ficam em volumes Docker persistentes. As portas ficam expostas somente em `127.0.0.1`. O Nominatim local nao aplica atualizacoes OSM automaticamente; para atualizar, refaca o recorte e reimporte os dados. Rotas que tentem sair de Sergipe podem nao ser calculadas, pois a malha local termina no limite estadual.
 
-## Validar
+## Recursos locais
+
+O Compose limita o Nominatim a 3 GB de RAM e 2 CPUs, com um thread de importacao e um worker HTTP. O OSRM usa no maximo 512 MB de RAM, uma CPU e um thread. Os limites de RAM sao tetos, nao reservas; se forem insuficientes, o container pode ser encerrado por falta de memoria. A primeira importacao demora mais com estes limites e a API so fica disponivel ao terminar.
+
+Para evitar que o WSL2 ocupe a memoria restante do Windows, mescle estas opcoes em `%USERPROFILE%\.wslconfig` (fora do repositorio):
+
+```ini
+[wsl2]
+memory=4GB
+processors=2
+swap=2GB
+
+[experimental]
+autoMemoryReclaim=gradual
+```
+
+Estas opcoes afetam todos os ambientes WSL2. Feche o Docker Desktop, execute `wsl --shutdown` e reabra o Docker para aplicar. Se o WSL estiver travado e nao encerrar, reinicie o Windows. Depois, aplique os limites dos containers sem apagar os volumes:
+
+```powershell
+docker compose -f infra/routing/compose.yaml up -d --force-recreate
+```
+
+O software e os dados OpenStreetMap nao exigem assinatura de API. A maquina local fornece armazenamento, processamento e energia. O uso dos dados requer a atribuicao OpenStreetMap.
+
+## Consultar os servicos
 
 Depois que a importacao do Nominatim terminar:
 
 ```powershell
-Invoke-RestMethod "http://127.0.0.1:8080/search?q=Aracaju%2C%20Sergipe&format=jsonv2&limit=1"
-Invoke-RestMethod "http://127.0.0.1:5000/route/v1/driving/-37.0628,-10.9091;-37.0545,-10.9111?overview=false"
+Invoke-RestMethod -TimeoutSec 15 "http://127.0.0.1:8080/search?q=Aracaju%2C%20Sergipe&format=jsonv2&limit=1"
+Invoke-RestMethod -TimeoutSec 15 "http://127.0.0.1:5000/route/v1/driving/-37.0628,-10.9091;-37.0545,-10.9111?overview=false"
 ```
 
 Para o backend local iniciado por `npm run dev`, mantenha no `.env`:
