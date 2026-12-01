@@ -3,7 +3,9 @@ import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
+import { Button } from '@/components/Button'
 import { BackLink } from '@/components/BackLink/BackLink'
+import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
@@ -14,7 +16,7 @@ import {
   requestFieldId,
   useRequestForm,
 } from '../../hooks/useRequestForm'
-import { createRequest } from '../../services/requestService'
+import { createRequest, getRequestOptions } from '../../services/requestService'
 import { planRoute, type RoutePlan } from '../../services/routeService'
 import type { GeoPoint } from '../../utils/routeGeometry'
 import type { RequestInput } from '../../types'
@@ -48,6 +50,7 @@ export function RequestFormPage() {
   const [isPlanningRoute, setIsPlanningRoute] = useState(false)
   const [routeError, setRouteError] = useState('')
   const vehiclesRequest = useVehicles(canSelectVehicle)
+  const optionsRequest = useAsync(getRequestOptions)
   // Só veículos disponíveis podem ser indicados como preferência.
   const vehicles =
     vehiclesRequest.status === 'success'
@@ -90,8 +93,11 @@ export function RequestFormPage() {
     return () => clearTimeout(timer)
   }, [isSent, navigate, requestHistoryPath])
 
-  if (!user || vehiclesRequest.status === 'loading')
-    return <PageSkeleton layout="requestForm" label="Carregando veículos..." />
+  if (!user || vehiclesRequest.status === 'loading' || optionsRequest.status === 'loading')
+    return (
+      <PageSkeleton layout="requestForm" label="Carregando dados da solicitação..." />
+    )
+  const sectors = optionsRequest.status === 'success' ? optionsRequest.data.setores : []
 
   return (
     <div className={styles.page}>
@@ -136,17 +142,30 @@ export function RequestFormPage() {
         id={REQUEST_FORM_ID}
         className={styles.form}
         form={form}
+        sectors={sectors}
         vehicles={vehicles}
         canSelectVehicle={canSelectVehicle}
         vehiclesStatus={vehiclesRequest.status}
         onReloadVehicles={vehiclesRequest.reload}
-        canSubmit={Boolean(routePlan)}
+        canSubmit={Boolean(routePlan) && optionsRequest.status === 'success'}
         notice={
-          isSent && (
+          isSent ? (
             <Alert variant="success">
               Solicitação enviada! Aguardando aprovação do gestor.
             </Alert>
-          )
+          ) : optionsRequest.status === 'error' ? (
+            <Alert
+              variant="warning"
+              action={
+                <Button variant="secondary" onClick={optionsRequest.reload}>
+                  Tentar novamente
+                </Button>
+              }
+            >
+              Não foi possível carregar setores e categorias do banco. O envio ficará
+              indisponível até a conexão ser restabelecida.
+            </Alert>
+          ) : undefined
         }
       />
     </div>

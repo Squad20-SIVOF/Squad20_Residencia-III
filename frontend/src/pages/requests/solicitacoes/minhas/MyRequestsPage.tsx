@@ -59,7 +59,7 @@ function RequestItem({
         </div>
         <div>
           <dt>Setor</dt>
-          <dd>{request.setor_nome || request.setor || 'Não informado'}</dd>
+          <dd>{request.setor_nome || 'Não informado'}</dd>
         </div>
       </dl>
       <ButtonLink

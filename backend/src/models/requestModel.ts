@@ -66,7 +66,7 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
     }
   }
   if (filters.status) add("s.status = ?", filters.status);
-  if (filters.setor) add("u.setor_id = ?", filters.setor);
+  if (filters.setor) add("s.setor_id = ?", filters.setor);
   if (filters.solicitante) add("s.solicitante_id = ?", filters.solicitante);
   if (filters.tipo) add("LOWER(s.categoria) = LOWER(?)", filters.tipo);
   // O período considera dias completos em UTC, sobre data_necessidade.
@@ -84,10 +84,11 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
   values.push(filters.limite, (filters.pagina - 1) * filters.limite);
   const { rows } = await pool.query(
     `WITH filtered AS (
-       SELECT s.*, u.nome AS solicitante_nome, u.setor_id,
-         COALESCE(se.nome, s.setor) AS setor_nome
+       SELECT s.*, u.nome AS solicitante_nome,
+         COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome) AS setor_nome
        FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
-       LEFT JOIN setores se ON se.id = u.setor_id ${where}
+       LEFT JOIN setores request_sector ON request_sector.id = s.setor_id
+       LEFT JOIN setores user_sector ON user_sector.id = u.setor_id ${where}
      ), page AS (
        SELECT * FROM filtered ORDER BY criado_em DESC, id DESC
        LIMIT $${values.length - 1} OFFSET $${values.length}
@@ -100,8 +101,8 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
 };
 const get = async (id: string, scope: RequestScope) => {
   const { rows } = await pool.query(
-    `SELECT s.*, u.nome AS solicitante_nome, u.setor_id,
-       COALESCE(se.nome, s.setor) AS setor_nome,
+    `SELECT s.*, u.nome AS solicitante_nome,
+       COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome) AS setor_nome,
        (SELECT jsonb_build_object(
          'origem_resolvida', r.origem_resolvida,
          'destino_resolvido', r.destino_resolvido,
@@ -113,7 +114,8 @@ const get = async (id: string, scope: RequestScope) => {
        COALESCE((SELECT jsonb_agg(h ORDER BY h.data_hora, h.id)
          FROM historico_status_solicitacao h WHERE h.solicitacao_id = s.id), '[]'::jsonb) AS historico
      FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
-     LEFT JOIN setores se ON se.id = u.setor_id
+     LEFT JOIN setores request_sector ON request_sector.id = s.setor_id
+     LEFT JOIN setores user_sector ON user_sector.id = u.setor_id
      WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3
        OR ($4::uuid IS NOT NULL AND u.setor_id = $4))`,
     [id, scope.manager, scope.userId, scope.sectorId ?? null],

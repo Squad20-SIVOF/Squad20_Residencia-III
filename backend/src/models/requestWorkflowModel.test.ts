@@ -20,7 +20,7 @@ const departure = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const input = {
   origem: "Fundação",
   destino: "Hospital",
-  setor: "Administrativo",
+  setor_id: "44444444-4444-4444-8444-444444444444",
   data_necessidade: departure.toISOString(),
   data_retorno_prevista: new Date(
     departure.getTime() + 4 * 60 * 60 * 1000,

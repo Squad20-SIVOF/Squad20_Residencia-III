@@ -1,9 +1,9 @@
-import { REQUEST_SECTORS } from '../types'
 import { api } from '@/service/api'
 import { getRequestDetails } from './requestApi'
 import type {
   RequestBody,
   RequestInput,
+  RequestOptions,
   RequestResponse,
   RequestSector,
   RequestStatus,
@@ -18,7 +18,7 @@ function toRequestBody(input: RequestInput, routeId: string): RequestBody {
     rota_id: routeId,
     origem: input.origin,
     destino: input.destination,
-    setor: input.sector,
+    setor_id: input.sectorId,
     data_necessidade: new Date(input.departureAt).toISOString(),
     data_retorno_prevista: input.returnAt ? new Date(input.returnAt).toISOString() : null,
     numero_passageiros: input.passengers,
@@ -35,10 +35,6 @@ const STATUS_FROM_API: Record<string, RequestStatus> = {
   Cancelada: 'cancelada',
 }
 
-function toSector(value: string): RequestSector {
-  return REQUEST_SECTORS.find((sector) => sector === value) ?? 'Administrativo'
-}
-
 function toVehicleRequest(row: RequestResponse): VehicleRequest {
   return {
     id: row.id,
@@ -47,7 +43,7 @@ function toVehicleRequest(row: RequestResponse): VehicleRequest {
     createdAt: row.criado_em,
     origin: row.origem,
     destination: row.destino,
-    sector: toSector(row.setor),
+    sector: row.setor_nome,
     departureAt: row.data_necessidade,
     returnAt: row.data_retorno_prevista,
     passengers: row.numero_passageiros,
@@ -69,6 +65,11 @@ export async function createRequest(
     body: JSON.stringify(toRequestBody(input, routeId)),
   })
   return toVehicleRequest(result.message)
+}
+
+/** GET /solicitacoes/opcoes: categorias e setores cadastrados no banco. */
+export async function getRequestOptions(): Promise<RequestOptions> {
+  return (await api<{ message: RequestOptions }>('/solicitacoes/opcoes')).message
 }
 
 /** Busca o status e o trajeto planejado da solicitação no backend. */
