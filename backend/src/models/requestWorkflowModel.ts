@@ -62,13 +62,29 @@ const create = (input: RequestCreate, userId: string) =>
         409,
         "A rota expirou ou os endereços mudaram. Gere-a novamente.",
       );
+    if (new Date(input.data_necessidade).getTime() < Date.now())
+      throw new DomainError(
+        400,
+        "A data e o horário de saída não podem estar no passado",
+      );
+    if (
+      input.data_retorno_prevista &&
+      new Date(input.data_retorno_prevista).getTime() <=
+        new Date(input.data_necessidade).getTime()
+    )
+      throw new DomainError(400, "O retorno deve ser posterior à saída");
     if (input.veiculo_preferencial_id) {
-      const vehicle = await client.query(
-        "SELECT id FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
+      const vehicle = await client.query<{ capacidade_maxima: number }>(
+        "SELECT capacidade_maxima FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
         [input.veiculo_preferencial_id],
       );
       if (!vehicle.rows.length)
         throw new DomainError(400, "Veículo preferencial indisponível");
+      if (input.numero_passageiros > vehicle.rows[0]!.capacidade_maxima)
+        throw new DomainError(
+          400,
+          `O veículo escolhido comporta até ${vehicle.rows[0]!.capacidade_maxima} passageiros`,
+        );
     }
     const { rows } = await client.query(
       `INSERT INTO solicitacoes
