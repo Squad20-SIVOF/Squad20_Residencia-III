@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
 import { BackLink } from '@/components/BackLink/BackLink'
@@ -97,6 +97,9 @@ export function RequestFormPage() {
         breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
         subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
       />
+      <Link to={requestHistoryPath}>
+        {canManageTrips ? 'Ver solicitações pendentes' : 'Acompanhar minhas solicitações'}
+      </Link>
 
       <RouteCard
         className={styles.route}
