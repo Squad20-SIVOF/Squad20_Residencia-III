@@ -641,31 +641,21 @@ function MaintenanceForm({
                       </p>
                     </div>
                     <div className={styles.dateTimeFields}>
-                      <div>
-                        <label htmlFor="form-date" className={styles.label}>
-                          Data do serviço *
-                        </label>
-                        <input
-                          id="form-date"
-                          className={styles.input}
-                          type="date"
-                          required
-                          value={form.dataServico}
-                          onChange={(e) => change('dataServico', e.target.value)}
-                        />
-                      </div>
-                      <div>
-                        <label htmlFor="form-time" className={styles.label}>
-                          Horário
-                        </label>
-                        <input
-                          id="form-time"
-                          className={styles.input}
-                          type="time"
-                          value={form.horaServico ?? ''}
-                          onChange={(e) => change('horaServico', e.target.value)}
-                        />
-                      </div>
+                      <TextField
+                        id="form-date"
+                        label="Data do serviço *"
+                        type="date"
+                        required
+                        value={form.dataServico}
+                        onChange={(value) => change('dataServico', value)}
+                      />
+                      <TextField
+                        id="form-time"
+                        label="Horário"
+                        type="time"
+                        value={form.horaServico ?? ''}
+                        onChange={(value) => change('horaServico', value)}
+                      />
                     </div>
                     <div>
                       <label htmlFor="form-km" className={styles.label}>
@@ -761,33 +751,23 @@ function MaintenanceForm({
                       </div>
                     )}
                     {needsDate && (
-                      <div>
-                        <label htmlFor="form-next-date" className={styles.label}>
-                          Próxima revisão (data) *
-                        </label>
-                        <input
-                          id="form-next-date"
-                          className={styles.input}
-                          type="date"
-                          min={form.dataServico || undefined}
-                          required
-                          value={form.proximaRevisaoData ?? ''}
-                          onChange={(e) => change('proximaRevisaoData', e.target.value)}
-                        />
-                      </div>
-                    )}
-                    <div>
-                      <label htmlFor="form-reminder-date" className={styles.label}>
-                        Data de lembrete (opcional)
-                      </label>
-                      <input
-                        id="form-reminder-date"
-                        className={styles.input}
+                      <TextField
+                        id="form-next-date"
+                        label="Próxima revisão (data) *"
                         type="date"
-                        value={dataLembrete}
-                        onChange={(e) => setDataLembrete(e.target.value)}
+                        min={form.dataServico || undefined}
+                        required
+                        value={form.proximaRevisaoData ?? ''}
+                        onChange={(value) => change('proximaRevisaoData', value)}
                       />
-                    </div>
+                    )}
+                    <TextField
+                      id="form-reminder-date"
+                      label="Data de lembrete (opcional)"
+                      type="date"
+                      value={dataLembrete}
+                      onChange={setDataLembrete}
+                    />
                   </div>
                 </div>
                 <div className={styles.availabilityOption}>

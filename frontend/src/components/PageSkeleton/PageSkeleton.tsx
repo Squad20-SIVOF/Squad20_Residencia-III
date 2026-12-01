@@ -213,6 +213,7 @@ const layouts = {
     <>
       <Cards count={3} />
       <Table />
+      <Table />
       <Cards count={4} />
     </>
   ),

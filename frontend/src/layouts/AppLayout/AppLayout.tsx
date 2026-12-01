@@ -19,7 +19,7 @@ import { useReadNotifications } from '@/pages/notifications/useReadNotifications
 import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
-import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
+import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 
 interface NavItem {
   to: string

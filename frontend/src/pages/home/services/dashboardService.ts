@@ -1,5 +1,5 @@
 import { maintenanceService } from '@/pages/manutencoes/services/maintenanceService'
-import { listTrackedTrips } from '@/pages/requests/services/trackedTripService'
+import { listTrackedTrips } from '@/pages/requests/monitoramento/services/trackedTripService'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import { getAlertSummary } from '@/service/alertService'
 import { currentUser } from '@/service/authService'

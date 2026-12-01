@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
+import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Button } from '@/components/Button'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'

@@ -1,5 +1,5 @@
 import { chooseOption } from '@/test/chooseOption'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -99,10 +99,126 @@ test('abre o formulário de Atendimento SVO pelo Painel de Viagens', async () =>
 
   await user.click(await screen.findByRole('link', { name: 'Iniciar atendimento' }))
   expect(screen.getByRole('heading', { name: 'Atendimento SVO', level: 1 })).toBeVisible()
-  expect(screen.getByRole('textbox', { name: 'Endereço de origem' })).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Dados do solicitante', level: 2 }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('textbox', { name: /Nome completo do solicitante/ }),
+  ).toBeRequired()
 
   await user.click(screen.getByRole('link', { name: /Voltar para o Painel de Viagens/ }))
   expect(await screen.findByRole('heading', { name: 'Painel de Viagens' })).toBeVisible()
+})
+
+test('preenche e conclui o exemplo SVO sem enviar um atendimento', async () => {
+  const user = userEvent.setup()
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
+
+  try {
+    renderAt('/viagens/atendimento-svo')
+    const requester = screen.getByLabelText(/Nome completo do solicitante/)
+    const fillDemo = screen.getByRole('button', { name: 'Preencher com dados fictícios' })
+    await user.type(requester, 'Dados reais')
+    expect(fillDemo).toBeDisabled()
+    await user.clear(requester)
+    await user.click(fillDemo)
+    expect(requester).toHaveValue('Marina Exemplo')
+    await user.click(screen.getByRole('button', { name: 'Limpar dados fictícios' }))
+    expect(requester).toHaveValue('')
+    await user.click(
+      screen.getByRole('button', { name: 'Preencher com dados fictícios' }),
+    )
+
+    for (let step = 0; step < 3; step++) {
+      await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    }
+
+    expect(screen.getByText('Rua Fictícia')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Concluir demonstração' }))
+    expect(
+      screen.getByText('Demonstração concluída. Nenhum atendimento foi registrado.'),
+    ).toBeVisible()
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) =>
+          String(url).includes('/svo/atendimentos') && init?.method === 'POST',
+      ),
+    ).toBe(false)
+  } finally {
+    fetchMock.mockRestore()
+  }
+})
+
+test('registra o formulário SVO e carrega as respostas nos detalhes', async () => {
+  const user = userEvent.setup()
+  const fill = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const id = '11111111-1111-4111-8111-111111111111'
+  const attendance = { id, status: 'Registrada', criado_em: '2026-06-10T12:00:00Z' }
+  let submitted: Record<string, unknown> = {}
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/svo/atendimentos') && init?.method === 'POST') {
+        submitted = JSON.parse(String(init.body))
+        return Response.json({ message: attendance }, { status: 201 })
+      }
+      if (String(url).endsWith(`/svo/atendimentos/${id}`))
+        return Response.json({
+          message: {
+            ...attendance,
+            ...submitted,
+            documentos_disponiveis: ['Guia de encaminhamento ao SVO'],
+          },
+        })
+      return Response.json({}, { status: 404 })
+    })
+
+  try {
+    renderAt('/viagens/atendimento-svo')
+    fill(/Nome completo do solicitante/, 'Marina Teste')
+    fill(/Telefone para contato/, '(79) 00000-0000')
+    fill(/Parentesco ou vínculo/, 'Filha')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    fill(/Data aproximada do óbito/, '2026-06-10')
+    fill(/^Horário aproximado do óbito/, '08:30')
+    fill(/Circunstâncias do óbito/, 'Resposta de teste')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await chooseOption(user, screen.getByLabelText(/Estado/), 'SE')
+    fill(/Município/, 'Aracaju')
+    fill(/Logradouro/, 'Rua de Teste')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await user.upload(
+      screen.getByLabelText('Guia de encaminhamento ao SVO'),
+      new File(['%PDF-1.7\n'], 'guia.pdf', { type: 'application/pdf' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Registrar atendimento' }))
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Detalhes do Atendimento SVO #11111111',
+      }),
+    ).toBeVisible()
+    for (const value of [
+      'Marina Teste',
+      'Filha',
+      '10/06/2026',
+      '08:30',
+      'Resposta de teste',
+      'Rua de Teste',
+      'guia.pdf',
+    ]) {
+      expect(screen.getByText(value)).toBeVisible()
+    }
+    expect(submitted).toMatchObject({
+      solicitante_telefone: '79000000000',
+      endereco_ocorrencia: 'Rua de Teste, Aracaju, SE',
+      arquivos: [{ tipo: 'Guia de encaminhamento ao SVO', conteudo: btoa('%PDF-1.7\n') }],
+    })
+    expect(screen.getByRole('button', { name: 'Visualizar guia.pdf' })).toBeEnabled()
+  } finally {
+    fetchMock.mockRestore()
+  }
 })
 
 test('navega pelo menu lateral e marca o item ativo', async () => {

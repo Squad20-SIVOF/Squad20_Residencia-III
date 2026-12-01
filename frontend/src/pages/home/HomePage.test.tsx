@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { maintenanceService } from '@/pages/manutencoes/services/maintenanceService'
 import type { Maintenance } from '@/pages/manutencoes/types/maintenance'
-import { listTrackedTrips } from '@/pages/requests/services/trackedTripService'
+import { listTrackedTrips } from '@/pages/requests/monitoramento/services/trackedTripService'
 import type { TrackedTrip } from '@/pages/requests/types'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import type { Vehicle } from '@/pages/vehicles/types'
@@ -23,7 +23,7 @@ vi.mock('@/pages/vehicles/services/vehicleService', () => ({
 vi.mock('@/pages/manutencoes/services/maintenanceService', () => ({
   maintenanceService: { list: vi.fn<typeof maintenanceService.list>() },
 }))
-vi.mock('@/pages/requests/services/trackedTripService', () => ({
+vi.mock('@/pages/requests/monitoramento/services/trackedTripService', () => ({
   listTrackedTrips: vi.fn<typeof listTrackedTrips>(),
 }))
 

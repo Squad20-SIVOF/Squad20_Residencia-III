@@ -80,6 +80,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('date')}
             label="Data da solicitação"
+            calendarFormat="br"
             inputMode="numeric"
             placeholder="DD/MM/AAAA"
             aria-required="true"
@@ -91,6 +92,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('departureTime')}
             label="Horário de saída"
+            timePicker
             inputMode="numeric"
             placeholder="00:00"
             aria-required="true"
@@ -102,6 +104,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('returnTime')}
             label="Horário retorno previsto"
+            timePicker
             inputMode="numeric"
             placeholder="00:00"
             value={values.returnTime}
@@ -156,6 +159,7 @@ export function RequestForm({
 
         <CheckboxField
           variant="plain"
+          appearance="rounded"
           label="Marcar como importante"
           iconStart={<RequestIcon name="flag" className={styles.flag} />}
           checked={values.isImportant}

@@ -1,4 +1,5 @@
 import { api } from '@/service/api'
+import type { GeoPoint } from '../utils/routeGeometry'
 
 export interface RequestRecord {
   id: string
@@ -11,8 +12,11 @@ export interface RequestRecord {
   criado_em: string
   status: string
   motivo_cancelamento?: string | null
+  origem?: string | null
 }
 export interface RequestDetails extends RequestRecord {
+  destino?: string | null
+  trajeto?: GeoPoint[] | null
   pode_editar: boolean
   pode_cancelar: boolean
   historico: {
@@ -39,9 +43,12 @@ export async function listPendingRequests(
   page: number,
   limit = 20,
 ): Promise<RequestPage> {
-  const result = await api<{ message: RequestPage }>(
-    `/solicitacoes?status=Pendente&pagina=${page}&limite=${limit}`,
-  )
+  const filters = new URLSearchParams({
+    status: 'Pendente',
+    pagina: String(page),
+    limite: String(limit),
+  })
+  const result = await api<{ message: RequestPage }>(`/solicitacoes?${filters}`)
   return result.message
 }
 export async function getRequestDetails(id: string): Promise<RequestDetails> {

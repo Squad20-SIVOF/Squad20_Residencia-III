@@ -56,7 +56,7 @@
   width: 100%;
   min-width: 0;
   min-height: var(--select-height, #{$touch-target});
-  padding: $space-2 $space-3;
+  padding: $space-1 $space-3;
   padding-inline-start: var(--select-padding-start, #{$space-3});
   color: $color-text;
   background: var(--select-background, #{$color-surface});
@@ -84,14 +84,7 @@
   }
 }
 .arrow {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: $radius-sm;
-  color: $color-primary;
-  background: $color-primary-soft;
+  @include field-icon;
 }
 .trigger[aria-expanded='true'] .arrow svg {
   transform: rotate(180deg);

@@ -165,12 +165,11 @@ test('detalhes de veículo mostram histórico e vistoria, e Voltar abre a lista'
   ).toBeVisible()
 })
 
-test('solicitações consultam a API e cancelamento aguarda confirmação do servidor', async ({
+test('solicitações consultam a API e exibem as ações de aprovação e recusa', async ({
   page,
 }, testInfo) => {
   const id = '11111111-1111-4111-8111-111111111111'
-  let cancelled = false
-  const record = () => ({
+  const record = {
     id,
     solicitante_id: null,
     solicitante_nome: 'Solicitante de teste',
@@ -179,37 +178,23 @@ test('solicitações consultam a API e cancelamento aguarda confirmação do ser
     flag_urgencia: true,
     data_necessidade: '2026-12-01T12:00:00Z',
     criado_em: '2026-11-12T12:00:00Z',
-    status: cancelled ? 'Cancelada' : 'Pendente',
+    status: 'Pendente',
     pode_editar: false,
-    pode_cancelar: !cancelled,
-    historico: cancelled
-      ? [
-          {
-            id: 'historico-teste',
-            status_anterior: 'Pendente',
-            status_novo: 'Cancelada',
-            data_hora: '2026-11-12T13:00:00Z',
-            motivo: 'Reprogramação',
-          },
-        ]
-      : [],
-  })
+    pode_cancelar: true,
+    historico: [],
+  }
   await page.route('**/api/solicitacoes**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
-    if (request.method() === 'PATCH') {
-      expect(url.pathname).toBe(`/api/solicitacoes/${id}/cancelar`)
-      expect(request.postDataJSON()).toEqual({ motivo: 'Reprogramação' })
-      cancelled = true
-      await route.fulfill({ json: { message: record() } })
-    } else if (url.pathname === '/api/solicitacoes') {
+    expect(request.method()).toBe('GET')
+    if (url.pathname === '/api/solicitacoes') {
       expect(url.searchParams.get('status')).toBe('Pendente')
       await route.fulfill({
-        json: { message: { dados: [record()], total: 1, pagina: 1, limite: 20 } },
+        json: { message: { dados: [record], total: 1, pagina: 1, limite: 20 } },
       })
     } else {
       expect(url.pathname).toBe(`/api/solicitacoes/${id}`)
-      await route.fulfill({ json: { message: record() } })
+      await route.fulfill({ json: { message: record } })
     }
   })
   await signIn(page)
@@ -238,14 +223,10 @@ test('solicitações consultam a API e cancelamento aguarda confirmação do ser
     animations: 'disabled',
     fullPage: true,
   })
-  await page.getByRole('button', { name: 'Cancelar solicitação', exact: true }).click()
-  await expect(
-    page.getByRole('button', { name: 'Confirmar cancelamento', exact: true }),
-  ).toBeDisabled()
-  await page.getByLabel('Motivo do cancelamento').fill('Reprogramação')
-  await page.getByRole('button', { name: 'Confirmar cancelamento', exact: true }).click()
-  await expect(page.getByText('Cancelada', { exact: true })).toBeVisible()
-  await expect(
-    page.getByRole('button', { name: 'Cancelar solicitação', exact: true }),
-  ).toHaveCount(0)
+  const actions = page.getByRole('region', { name: 'Ações da solicitação' })
+  await expect(actions.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
+  await expect(actions.getByRole('button', { name: 'Recusar' })).toBeDisabled()
+  await expect(actions.getByRole('button', { name: 'Cancelar solicitação' })).toHaveCount(
+    0,
+  )
 })

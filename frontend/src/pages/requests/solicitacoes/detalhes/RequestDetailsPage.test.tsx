@@ -1,0 +1,144 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import L from 'leaflet'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { RequestDetailsPage } from './RequestDetailsPage'
+import { api } from '@/service/api'
+import { currentUser } from '@/service/authService'
+vi.mock('@/service/api', () => ({ api: vi.fn<typeof api>() }))
+const id = '11111111-1111-4111-8111-111111111111'
+let status: string
+let editable: boolean
+const record = () => ({
+  id,
+  categoria: 'SVO',
+  status,
+  flag_urgencia: true,
+  solicitante_nome: 'Maria Real',
+  setor_nome: 'Operacional',
+  data_necessidade: '2026-12-01T12:00:00Z',
+  criado_em: '2026-11-12T12:00:00Z',
+  historico: [],
+  pode_editar: editable,
+  pode_cancelar: true,
+})
+beforeEach(() => {
+  vi.resetAllMocks()
+  status = 'Pendente'
+  editable = false
+  vi.mocked(api).mockImplementation(async () => ({ message: record() }) as never)
+})
+function mount(requestId = id) {
+  render(
+    <MemoryRouter initialEntries={[`/viagens/solicitacoes/${requestId}`]}>
+      <Routes>
+        <Route path="/viagens/solicitacoes/:id" element={<RequestDetailsPage />} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+test('carrega os dados reais do ID da URL sem preencher exemplos', async () => {
+  mount()
+  expect(await screen.findByText('Maria Real')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`)
+  expect(screen.getByText(id)).toBeInTheDocument()
+  expect(screen.getByText('O destino da solicitação não foi definido.')).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Mapa da solicitação' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled()
+  expect(
+    screen.queryByRole('button', { name: 'Cancelar solicitação' }),
+  ).not.toBeInTheDocument()
+  expect(L.polyline).not.toHaveBeenCalled()
+  expect(screen.queryByText('João Silva')).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Editar solicitação' }),
+  ).not.toBeInTheDocument()
+})
+test('mostra o destino e traça somente as coordenadas da solicitação', async () => {
+  vi.mocked(api).mockResolvedValue({
+    message: {
+      ...record(),
+      origem: 'Central SVO',
+      destino: 'Unidade Sul',
+      trajeto: [
+        { lat: -10.93, lng: -37.06 },
+        { lat: -10.95, lng: -37.08 },
+      ],
+    },
+  } as never)
+  mount()
+
+  const preview = within(await screen.findByRole('region', { name: 'Prévia do trajeto' }))
+  expect(preview.getByText('Unidade Sul')).toBeVisible()
+  expect(screen.queryByText('O destino da solicitação não foi definido.')).toBeNull()
+  expect(L.polyline).toHaveBeenCalledWith(
+    [
+      [-10.93, -37.06],
+      [-10.95, -37.08],
+    ],
+    expect.any(Object),
+  )
+})
+
+test('exibe erro de acesso ou inexistência sem apresentar dados fictícios', async () => {
+  vi.mocked(api).mockRejectedValue(new Error('Solicitação não encontrada'))
+  mount()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Solicitação não encontrada')
+  expect(screen.queryByText('Maria Real')).not.toBeInTheDocument()
+})
+test('aprovação e recusa aparecem apenas nas solicitações pendentes', async () => {
+  status = 'Cancelada'
+  mount()
+  expect(await screen.findByText('Cancelada')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument()
+})
+test('edição envia somente os campos suportados pela API', async () => {
+  editable = true
+  mount()
+  await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
+  await userEvent.clear(screen.getByLabelText('Categoria'))
+  await userEvent.type(screen.getByLabelText('Categoria'), 'administrativa')
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+  await waitFor(() =>
+    expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        categoria: 'administrativa',
+        flag_urgencia: true,
+        data_necessidade: '2026-12-01T12:00:00.000Z',
+      }),
+    }),
+  )
+})
+test('quem gerencia viagens vê o botão de atribuir veículo e motorista', async () => {
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'gestor',
+    nome: 'Gestor',
+    email: 'gestor@example.com',
+    permissoes: ['viagens:gerenciar'],
+  })
+  mount()
+  const vehicle = within(await screen.findByRole('region', { name: 'Veículo atribuído' }))
+  expect(
+    vehicle.getByRole('link', { name: 'Atribuir veículo e motorista' }),
+  ).toHaveAttribute('href', `/viagens/solicitacoes/${id}/atribuir`)
+})
+test('sem permissão de gerenciar viagens o botão de atribuir não aparece', async () => {
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.com',
+    permissoes: ['solicitacoes:criar'],
+  })
+  mount()
+  expect(await screen.findByText('Maria Real')).toBeInTheDocument()
+  expect(
+    screen.queryByRole('link', { name: 'Atribuir veículo e motorista' }),
+  ).not.toBeInTheDocument()
+})
+vi.mock('@/service/authService', () => ({
+  currentUser: vi.fn<typeof currentUser>(),
+}))

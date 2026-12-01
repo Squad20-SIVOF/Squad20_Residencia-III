@@ -17,6 +17,17 @@
   outline-offset: 2px;
 }
 
+@mixin field-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: $field-icon-size;
+  height: $field-icon-size;
+  color: $color-primary;
+  background: $color-primary-soft;
+  border-radius: $radius-sm;
+}
+
 @mixin hover {
   @media (hover: hover) {
     &:hover {

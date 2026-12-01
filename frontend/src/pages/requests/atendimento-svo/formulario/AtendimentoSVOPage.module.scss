@@ -1,0 +1,248 @@
+@use '../../../../styles/tokens' as *;
+@use '../../../../styles/mixins' as *;
+
+.page,
+.form,
+.location {
+  display: grid;
+  gap: $space-3;
+  min-width: 0;
+}
+
+.page {
+  container-type: inline-size;
+}
+
+.heading h1 {
+  color: $color-heading;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $space-2;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: $space-2;
+    align-items: center;
+    padding: $space-2;
+    color: $color-text-muted;
+    background: $color-card;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    font-size: $font-size-small;
+
+    > span {
+      display: grid;
+      width: 1.75rem;
+      height: 1.75rem;
+      flex-shrink: 0;
+      place-items: center;
+      background: $color-surface;
+      border-radius: $radius-full;
+    }
+  }
+
+  [aria-current='step'] {
+    color: $color-primary;
+    font-weight: 600;
+    border-color: $color-primary;
+    background: $color-primary-soft;
+  }
+
+  @container (width < 44rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.section {
+  display: grid;
+  min-width: 0;
+  gap: $space-3;
+  padding: clamp(0.875rem, 2.5cqi, 1.5rem);
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-subtle;
+
+  h2,
+  h3 {
+    margin: 0;
+    color: $color-primary;
+    font-size: $font-size-body;
+    font-weight: 700;
+  }
+
+  h2:focus {
+    outline: none;
+  }
+}
+
+.hint {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.fields {
+  display: grid;
+  gap: $space-3;
+  grid-template-columns: minmax(0, 1fr);
+
+  @container (width >= 34rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.full {
+  grid-column: 1 / -1;
+}
+
+.document,
+.review {
+  min-width: 0;
+  padding: $space-2;
+  background: $color-surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  overflow-wrap: anywhere;
+}
+
+.document {
+  display: grid;
+  align-content: space-between;
+  gap: $space-3;
+  padding: $space-3;
+}
+
+.documentHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-2;
+}
+
+.documentIcon {
+  display: grid;
+  flex: 0 0 2.25rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-items: center;
+  color: $color-primary;
+  background: $color-primary-soft;
+  border-radius: $radius-md;
+}
+
+.documentInfo {
+  display: grid;
+  gap: $space-1;
+  min-width: 0;
+  font-size: $font-size-small;
+
+  p {
+    margin: 0;
+    color: $color-text-muted;
+  }
+}
+
+.documentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
+.documentPicker {
+  position: relative;
+  display: inline-flex;
+  max-width: 100%;
+
+  input {
+    @include visually-hidden;
+  }
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $space-2;
+    min-height: $touch-target;
+    padding: $space-2 $space-3;
+    color: $color-primary;
+    background: $color-card;
+    border: 1px solid $color-primary;
+    border-radius: $radius-md;
+    font-size: $font-size-small;
+    font-weight: 600;
+    line-height: 1.15;
+    cursor: pointer;
+
+    svg {
+      flex: none;
+    }
+  }
+
+  input:focus-visible + span {
+    @include focus-ring;
+  }
+
+  input:disabled + span {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  input:not(:disabled) + span {
+    @include hover {
+      background: $color-primary-soft;
+    }
+  }
+}
+
+.review h4 {
+  margin: 0 0 $space-2;
+  font-size: $font-size-small;
+  color: $color-primary;
+}
+
+.review dl {
+  display: grid;
+  gap: $space-2;
+  margin: 0;
+  font-size: $font-size-small;
+
+  dt {
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    color: $color-text-muted;
+    white-space: pre-wrap;
+  }
+}
+
+.location > button {
+  justify-self: start;
+}
+
+.locationStatus,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+}
+
+.locationStatus {
+  font-size: $font-size-small;
+  margin-top: $space-1;
+}
+
+.actions {
+  justify-content: space-between;
+}
+
+.map {
+  height: clamp(14rem, 36cqw, 22rem);
+}

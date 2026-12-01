@@ -1,32 +1,33 @@
-import AbastecimentosPage from '@/pages/abastecimentos/AbastecimentosPage'
+import AbastecimentosPage from '@/pages/abastecimentos/historico/AbastecimentosPage'
 import RegistrarAbastecimento from '@/pages/abastecimentos/registrar/RegistrarAbastecimento'
-import { AtendimentoSVOPage } from '@/pages/atendimento-svo/AtendimentoSVOPage'
-import SolicitacoesPendentesPage from '@/pages/solicitacoes/SolicitacoesPendentesPage'
+import { AtendimentoSVOPage } from '@/pages/requests/atendimento-svo/formulario/AtendimentoSVOPage'
+import { AtendimentoSVODetailsPage } from '@/pages/requests/atendimento-svo/detalhes/AtendimentoSVODetailsPage'
+import SolicitacoesPendentesPage from '@/pages/requests/solicitacoes/pendentes/SolicitacoesPendentesPage'
 import { UsersPage } from '@/pages/users/UsersPage'
 import { RequireAuth } from '@/components/RequireAuth/RequireAuth'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
-import { LoginPage } from '@/pages/auth/LoginPage'
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
-import { DriverDetailsPage } from '@/pages/drivers/DriverDetailsPage'
-import { DriverFormPage } from '@/pages/drivers/DriverFormPage'
-import { DriversPage } from '@/pages/drivers/DriversPage'
+import { LoginPage } from '@/pages/auth/login/LoginPage'
+import { ForgotPasswordPage } from '@/pages/auth/recuperacao/ForgotPasswordPage'
+import { DriverDetailsPage } from '@/pages/drivers/detalhes/DriverDetailsPage'
+import { DriverFormPage } from '@/pages/drivers/formulario/DriverFormPage'
+import { DriversPage } from '@/pages/drivers/lista/DriversPage'
 import { HomePage } from '@/pages/home/HomePage'
 import { ComingSoonPage } from '@/pages/placeholder/ComingSoonPage'
 import { NotFoundPage } from '@/pages/placeholder/NotFoundPage'
 import ProfilePage from '@/pages/perfil/ProfilePage.module'
-import { RequestFormPage } from '@/pages/requests/RequestFormPage'
-import { RequestTrackingPage } from '@/pages/requests/RequestTrackingPage'
-import { RequestDetailsPage } from '@/pages/requests/RequestDetailsPage'
-import { AssignTripPage } from '@/pages/requests/AssignTripPage'
-import { TripsPanelPage } from '@/pages/requests/TripsPanelPage'
-import { VehiclesPage } from '@/pages/vehicles/VehiclesPage'
+import { RequestFormPage } from '@/pages/requests/solicitacoes/formulario/RequestFormPage'
+import { RequestTrackingPage } from '@/pages/requests/solicitacoes/acompanhamento/RequestTrackingPage'
+import { RequestDetailsPage } from '@/pages/requests/solicitacoes/detalhes/RequestDetailsPage'
+import { AssignTripPage } from '@/pages/requests/atribuicao/AssignTripPage'
+import { TripsPanelPage } from '@/pages/requests/painel/TripsPanelPage'
+import { VehiclesPage } from '@/pages/vehicles/lista/VehiclesPage'
 import {
   ManutencoesPage,
   RegistrarManutencaoPage,
 } from '@/pages/manutencoes/ManutencoesPage'
-import { FeatureFlagRoute } from '@/components/FeatureFlagRoute'
-import { isDevFeatureFlagsEnabled } from '@/apps/motorista/features/featureFlags'
+import { FeatureFlagRoute } from '@/features/feature-flags/FeatureFlagRoute'
+import { isDevFeatureFlagsEnabled } from '@/features/feature-flags/featureFlags'
 import { lazy, Suspense } from 'react'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
@@ -39,18 +40,18 @@ const RelatoriosPage = lazy(() =>
 )
 
 const RouteMonitoringPage = lazy(() =>
-  import('@/pages/requests/RouteMonitoringPage').then((module) => ({
+  import('@/pages/requests/monitoramento/RouteMonitoringPage').then((module) => ({
     default: module.RouteMonitoringPage,
   })),
 )
 const RouteDetailsPage = lazy(() =>
-  import('@/pages/requests/RouteDetailsPage').then((module) => ({
+  import('@/pages/requests/monitoramento/RouteDetailsPage').then((module) => ({
     default: module.RouteDetailsPage,
   })),
 )
 
 const DevFeatureFlagsPage = lazy(() =>
-  import('@/apps/motorista/pages/dev/DevFeatureFlagsPage').then((module) => ({
+  import('@/features/feature-flags/DevFeatureFlagsPage').then((module) => ({
     default: module.DevFeatureFlagsPage,
   })),
 )
@@ -214,6 +215,22 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_viagens">
                 <AtendimentoSVOPage />
+              </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="viagens/atendimento-svo/:id"
+            element={
+              <FeatureFlagRoute flag="gestor_viagens">
+                <AtendimentoSVODetailsPage />
+              </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="viagens/atendimento-svo/:id/atribuir"
+            element={
+              <FeatureFlagRoute flag="gestor_viagens">
+                <AssignTripPage isSvo />
               </FeatureFlagRoute>
             }
           />
