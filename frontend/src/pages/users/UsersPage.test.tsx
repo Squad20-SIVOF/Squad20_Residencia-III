@@ -87,9 +87,14 @@ test('matriz fica oculta até selecionar usuário e carrega os acessos existente
 test('seletor de usuário permite navegar, cancelar e confirmar pelo teclado', async () => {
   render(<UsersPage />)
   const picker = await screen.findByRole('combobox', { name: 'Usuário' })
+  const heading = screen.getByRole('heading', { name: 'Usuários e permissões', level: 1 })
+  await waitFor(() => expect(heading).toHaveFocus())
+
   const events = userEvent.setup()
   picker.focus()
-  await events.keyboard('{ArrowDown}{End}{Escape}')
+  await events.keyboard('{ArrowDown}{End}')
+  expect(picker).toHaveAttribute('aria-expanded', 'true')
+  await events.keyboard('{Escape}')
   expect(picker).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
 
