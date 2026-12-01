@@ -6,6 +6,7 @@ import { Badge } from '@/components/Badge'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card } from '@/components/Card'
 import { CheckboxField } from '@/components/CheckboxField'
+import { SelectField } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { TextAreaField } from '@/components/TextAreaField'
 import { StateMessage } from '@/components/StateMessage'
@@ -21,14 +22,22 @@ import {
   updateRequest,
   type RequestDetails,
 } from './services/requestApi'
+import { getRequestOptions } from './services/requestService'
+import type { RequestOptions } from './types'
 import styles from './RequestDetailsPage.module.scss'
 
 const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR')
-function localDateTime(value: string) {
-  const date = new Date(value)
+function localDateTime(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value)
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16)
+}
+function minimumDateTime() {
+  const minimum = new Date()
+  minimum.setSeconds(0, 0)
+  minimum.setMinutes(minimum.getMinutes() + 1)
+  return localDateTime(minimum)
 }
 
 function RequestActions({
@@ -49,10 +58,44 @@ function RequestActions({
   const [urgent, setUrgent] = useState(request.flag_urgencia)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [options, setOptions] = useState<RequestOptions | null>(null)
+  const [optionsLoading, setOptionsLoading] = useState(false)
+  const [optionsError, setOptionsError] = useState('')
+
+  const loadOptions = useCallback(async () => {
+    setOptionsLoading(true)
+    setOptionsError('')
+    try {
+      setOptions(await getRequestOptions())
+    } catch (cause) {
+      setOptionsError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível carregar categorias disponíveis.',
+      )
+    } finally {
+      setOptionsLoading(false)
+    }
+  }, [])
+
+  function beginEditing() {
+    setEditing(true)
+    setCancelling(false)
+    setRejecting(false)
+    setError('')
+    if (!options && !optionsLoading) void loadOptions()
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (saving) return
+    if (!cancelling && !rejecting) {
+      const requestedAt = new Date(neededAt).getTime()
+      if (!Number.isFinite(requestedAt) || requestedAt < Date.now()) {
+        setError('A data e o horário de necessidade não podem estar no passado.')
+        return
+      }
+    }
     setSaving(true)
     setError('')
     try {
@@ -79,16 +122,7 @@ function RequestActions({
       {error && <p role="alert">{error}</p>}
       <div className={styles.actions}>
         {request.pode_editar && (
-          <Button
-            variant="secondary"
-            disabled={saving}
-            onClick={() => {
-              setEditing(true)
-              setCancelling(false)
-              setRejecting(false)
-              setError('')
-            }}
-          >
+          <Button variant="secondary" disabled={saving} onClick={beginEditing}>
             Editar solicitação
           </Button>
         )}
@@ -141,18 +175,39 @@ function RequestActions({
             </>
           ) : (
             <>
-              <TextField
-                label="Categoria"
-                value={category}
-                onChange={setCategory}
-                required
-                maxLength={50}
-                disabled={saving}
-              />
+              {optionsLoading && <output>Carregando opções...</output>}
+              {optionsError && (
+                <div>
+                  <p role="alert">{optionsError}</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void loadOptions()}
+                    disabled={optionsLoading || saving}
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              )}
+              {options && (
+                <SelectField
+                  label="Categoria"
+                  value={category}
+                  options={options.categorias.map((item) => ({
+                    value: item.codigo,
+                    label: item.nome,
+                  }))}
+                  placeholder="Selecione..."
+                  onChange={setCategory}
+                  required
+                  disabled={saving}
+                />
+              )}
               <TextField
                 label="Data e horário de necessidade"
                 type="datetime-local"
                 value={neededAt}
+                min={minimumDateTime()}
                 onChange={setNeededAt}
                 required
                 disabled={saving}
@@ -172,7 +227,13 @@ function RequestActions({
               variant={cancelling || rejecting ? 'danger' : 'primary'}
               isLoading={saving}
               disabled={
-                cancelling || rejecting ? !reason.trim() : !category.trim() || !neededAt
+                cancelling || rejecting
+                  ? !reason.trim()
+                  : !options ||
+                    optionsLoading ||
+                    !!optionsError ||
+                    !category.trim() ||
+                    !neededAt
               }
             >
               {rejecting

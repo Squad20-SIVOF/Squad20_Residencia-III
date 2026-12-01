@@ -39,7 +39,19 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
     screen.getByText('A solicitação será enviada para aprovação do gestor.'),
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Origem')).toHaveValue('')
-  expect(screen.getByLabelText('Setor solicitante')).toHaveTextContent('Administrativo')
+  expect(screen.getByLabelText('Origem')).toHaveAttribute(
+    'placeholder',
+    'Digite a origem...',
+  )
+  expect(screen.getByLabelText('Destino')).toHaveAttribute(
+    'placeholder',
+    'Digite o destino...',
+  )
+  expect(screen.getByLabelText('Setor solicitante')).toHaveTextContent('Selecione...')
+  await userEvent.click(screen.getByLabelText('Setor solicitante'))
+  expect(
+    await screen.findByRole('option', { name: 'Administrativo' }),
+  ).toBeInTheDocument()
   expect(screen.getByText('Status: Aguardando aprovação')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeInTheDocument()
   expect(
@@ -110,6 +122,11 @@ async function fillAndSubmit(
   user: ReturnType<typeof userEvent.setup>,
   beforeSubmit?: () => void,
 ) {
+  await chooseOption(
+    user,
+    await screen.findByLabelText('Setor solicitante'),
+    'Administrativo',
+  )
   await user.type(await screen.findByLabelText('Origem'), 'Praça Fausto Cardoso, Aracaju')
   await user.type(
     await screen.findByLabelText('Destino'),
@@ -188,6 +205,16 @@ vi.mock('./services/requestService', async (importOriginal) => {
   return {
     ...actual,
     createRequest: vi.fn<typeof actual.createRequest>().mockResolvedValue({} as never),
+    getRequestOptions: vi.fn<typeof actual.getRequestOptions>().mockResolvedValue({
+      categorias: [
+        { codigo: 'administrativa', nome: 'Administrativa' },
+        { codigo: 'SVO', nome: 'SVO' },
+      ],
+      setores: [
+        { id: 'sector-admin', nome: 'Administrativo' },
+        { id: 'sector-operations', nome: 'Operacional' },
+      ],
+    }),
   }
 })
 

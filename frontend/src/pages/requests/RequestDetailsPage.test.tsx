@@ -1,11 +1,21 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { RequestDetailsPage } from './RequestDetailsPage'
 import { api } from '@/service/api'
 import { currentUser } from '@/service/authService'
+import type { RequestOptions } from './types'
 vi.mock('@/service/api', () => ({ api: vi.fn<typeof api>() }))
+vi.mock('./services/requestService', () => ({
+  getRequestOptions: vi.fn<() => Promise<RequestOptions>>().mockResolvedValue({
+    categorias: [
+      { codigo: 'administrativa', nome: 'Administrativa' },
+      { codigo: 'SVO', nome: 'SVO' },
+    ],
+    setores: [{ id: 'sector-admin', nome: 'Administrativo' }],
+  }),
+}))
 const id = '11111111-1111-4111-8111-111111111111'
 let status: string
 let fail: boolean
@@ -99,8 +109,11 @@ test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
-  await userEvent.clear(screen.getByLabelText('Categoria'))
-  await userEvent.type(screen.getByLabelText('Categoria'), 'administrativa')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
+  await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
+  fireEvent.change(screen.getByLabelText('Data e horário de necessidade'), {
+    target: { value: '2099-12-31T12:00' },
+  })
   await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`, {
@@ -108,7 +121,7 @@ test('edição envia somente os campos suportados pela API', async () => {
       body: JSON.stringify({
         categoria: 'administrativa',
         flag_urgencia: true,
-        data_necessidade: '2026-12-01T12:00:00.000Z',
+        data_necessidade: new Date('2099-12-31T12:00').toISOString(),
       }),
     }),
   )

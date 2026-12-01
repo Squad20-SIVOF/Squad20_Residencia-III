@@ -1,8 +1,9 @@
-import { REQUEST_SECTORS, TRIP_STAGES } from '../types'
+import { TRIP_STAGES } from '../types'
 import { api } from '@/service/api'
 import type {
   RequestBody,
   RequestInput,
+  RequestOptions,
   RequestResponse,
   RequestSector,
   RequestStatus,
@@ -69,7 +70,7 @@ const STATUS_FROM_API: Record<string, RequestStatus> = {
 }
 
 function toSector(value: string): RequestSector {
-  return REQUEST_SECTORS.find((sector) => sector === value) ?? 'Administrativo'
+  return value
 }
 
 function toStage(value: string): TripStage {
@@ -201,6 +202,11 @@ export async function createRequest(
     body: JSON.stringify(toRequestBody(input, routeId)),
   })
   return toVehicleRequest(result.message)
+}
+
+/** GET /solicitacoes/opcoes: categorias e setores cadastrados no banco. */
+export async function getRequestOptions(): Promise<RequestOptions> {
+  return (await api<{ message: RequestOptions }>('/solicitacoes/opcoes')).message
 }
 
 /** GET /solicitacoes/:id/acompanhamento */

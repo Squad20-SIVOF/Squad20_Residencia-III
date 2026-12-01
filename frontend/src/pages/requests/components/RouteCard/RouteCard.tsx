@@ -69,6 +69,7 @@ export function RouteCard({
             id={originId}
             form={formId}
             label="Origem"
+            placeholder="Digite a origem..."
             className={styles.field}
             value={origin}
             onChange={onOriginChange}

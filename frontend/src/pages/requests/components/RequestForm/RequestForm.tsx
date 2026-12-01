@@ -11,19 +11,14 @@ import { classNames } from '@/utils/classNames'
 import { maskDate, maskTime, onlyDigits } from '@/utils/masks'
 import { requestFieldId } from '../../hooks/useRequestForm'
 import type { RequestFormState } from '../../hooks/useRequestForm'
-import { REQUEST_SECTORS } from '../../types'
 import type { RequestSector } from '../../types'
 import { RequestIcon } from '../RequestIcon'
 import styles from './RequestForm.module.scss'
 
-const SECTOR_OPTIONS: SelectOption<RequestSector | ''>[] = [
-  { value: '', label: 'Selecione...' },
-  ...REQUEST_SECTORS.map((sector) => ({ value: sector, label: sector })),
-]
-
 export interface RequestFormProps {
   id: string
   form: RequestFormState
+  sectors: string[]
   /** Veículos disponíveis para o campo "Veículo preferencial". */
   vehicles: Vehicle[]
   canSelectVehicle?: boolean
@@ -38,6 +33,7 @@ export interface RequestFormProps {
 export function RequestForm({
   id,
   form,
+  sectors,
   vehicles,
   canSelectVehicle = true,
   vehiclesStatus,
@@ -47,6 +43,10 @@ export function RequestForm({
   className,
 }: RequestFormProps) {
   const { values, errors, setField } = form
+  const sectorOptions: SelectOption<RequestSector | ''>[] = [
+    { value: '', label: 'Selecione...' },
+    ...sectors.map((sector) => ({ value: sector, label: sector })),
+  ]
   const vehicleOptions: SelectOption<string>[] = [
     { value: '', label: 'Selecione...' },
     ...vehicles.map((vehicle) => ({
@@ -75,7 +75,8 @@ export function RequestForm({
           id={requestFieldId('sector')}
           label="Setor solicitante"
           value={values.sector}
-          options={SECTOR_OPTIONS}
+          options={sectorOptions}
+          placeholder="Selecione..."
           onChange={(value) => setField('sector', value)}
           errorMessage={errors.sector}
         />

@@ -35,6 +35,17 @@ const sectorIdFor = async (userId: string): Promise<string | null> => {
   );
   return rows[0]?.setor_id ?? null;
 };
+const options = async () => {
+  const [categories, sectors] = await Promise.all([
+    pool.query<{ codigo: string; nome: string }>(
+      "SELECT codigo, nome FROM categorias_solicitacao WHERE ativo ORDER BY nome, codigo",
+    ),
+    pool.query<{ id: string; nome: string }>(
+      "SELECT id, nome FROM setores ORDER BY nome, id",
+    ),
+  ]);
+  return { categorias: categories.rows, setores: sectors.rows };
+};
 const list = async (scope: RequestScope, filters: RequestQuery) => {
   const values: unknown[] = [];
   const clauses: string[] = [];
@@ -143,6 +154,17 @@ const update = (id: string, input: RequestInput, scope: RequestScope) =>
         409,
         "Somente solicitações pendentes podem ser editadas",
       );
+    if (new Date(input.data_necessidade).getTime() < Date.now())
+      throw new RequestError(
+        400,
+        "A data e o horário de necessidade não podem estar no passado",
+      );
+    const category = await client.query(
+      "SELECT 1 FROM categorias_solicitacao WHERE codigo=$1 AND ativo FOR SHARE",
+      [input.categoria],
+    );
+    if (!category.rows.length)
+      throw new RequestError(400, "Selecione uma categoria disponível");
     if (
       request.data_retorno_prevista &&
       new Date(input.data_necessidade) >=
@@ -211,4 +233,4 @@ const cancel = (id: string, motivo: string, scope: RequestScope) =>
     );
     return rows[0];
   });
-export default { isManager, sectorIdFor, list, get, update, cancel };
+export default { isManager, sectorIdFor, options, list, get, update, cancel };
