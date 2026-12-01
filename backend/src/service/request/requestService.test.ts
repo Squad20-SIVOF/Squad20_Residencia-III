@@ -119,11 +119,15 @@ describe("solicitações: validação e acesso", () => {
   });
   it("encaminha edição válida com a identidade da sessão", async () => {
     expect((await service.update(requestId, body, userId)).status).toBe(200);
-    expect(model.update).toHaveBeenCalledWith(requestId, body, {
-      userId,
-      manager: false,
-      sectorId: null,
-    });
+    expect(model.update).toHaveBeenCalledWith(
+      requestId,
+      { ...body, categoria: "administrativa" },
+      {
+        userId,
+        manager: false,
+        sectorId: null,
+      },
+    );
   });
   it.each([
     { pagina: 0 },
@@ -146,6 +150,10 @@ describe("solicitações: validação e acesso", () => {
     ).toBe(false);
     expect(
       requestUpdateSchema.safeParse({ ...body, flag_urgencia: "false" })
+        .success,
+    ).toBe(false);
+    expect(
+      requestUpdateSchema.safeParse({ ...body, categoria: "inventada" })
         .success,
     ).toBe(false);
     expect(requestUpdateSchema.safeParse(body).success).toBe(true);

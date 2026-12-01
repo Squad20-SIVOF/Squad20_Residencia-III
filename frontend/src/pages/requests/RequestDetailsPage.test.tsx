@@ -99,8 +99,9 @@ test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
-  await userEvent.clear(screen.getByLabelText('Categoria'))
-  await userEvent.type(screen.getByLabelText('Categoria'), 'administrativa')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
+  expect(screen.queryByRole('option', { name: 'Selecione...' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
   await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`, {

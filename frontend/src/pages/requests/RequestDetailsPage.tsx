@@ -6,6 +6,8 @@ import { Badge } from '@/components/Badge'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card } from '@/components/Card'
 import { CheckboxField } from '@/components/CheckboxField'
+import { SelectField } from '@/components/SelectField'
+import type { SelectOption } from '@/components/SelectField'
 import { TextField } from '@/components/TextField'
 import { TextAreaField } from '@/components/TextAreaField'
 import { StateMessage } from '@/components/StateMessage'
@@ -22,6 +24,11 @@ import {
   type RequestDetails,
 } from './services/requestApi'
 import styles from './RequestDetailsPage.module.scss'
+
+const REQUEST_CATEGORY_OPTIONS: SelectOption<string>[] = [
+  { value: 'administrativa', label: 'Administrativa' },
+  { value: 'SVO', label: 'SVO' },
+]
 
 const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR')
 function localDateTime(value: string) {
@@ -44,7 +51,13 @@ function RequestActions({
   const [cancelling, setCancelling] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
-  const [category, setCategory] = useState(request.categoria)
+  const [category, setCategory] = useState(() =>
+    request.categoria.toLocaleLowerCase('pt-BR') === 'svo'
+      ? 'SVO'
+      : request.categoria.toLocaleLowerCase('pt-BR') === 'administrativa'
+        ? 'administrativa'
+        : '',
+  )
   const [neededAt, setNeededAt] = useState(localDateTime(request.data_necessidade))
   const [urgent, setUrgent] = useState(request.flag_urgencia)
   const [saving, setSaving] = useState(false)
@@ -141,12 +154,13 @@ function RequestActions({
             </>
           ) : (
             <>
-              <TextField
+              <SelectField
                 label="Categoria"
                 value={category}
+                options={REQUEST_CATEGORY_OPTIONS}
+                placeholder="Selecione..."
                 onChange={setCategory}
                 required
-                maxLength={50}
                 disabled={saving}
               />
               <TextField

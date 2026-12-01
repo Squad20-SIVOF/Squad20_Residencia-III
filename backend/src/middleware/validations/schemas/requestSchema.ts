@@ -22,7 +22,11 @@ export const requestQuerySchema = z
   );
 export const requestUpdateSchema = z
   .object({
-    categoria: z.string().trim().min(1).max(50),
+    categoria: z
+      .enum(["administrativa", "Administrativa", "SVO", "svo"])
+      .transform((value) =>
+        value.toLocaleLowerCase("pt-BR") === "svo" ? "SVO" : "administrativa",
+      ),
     flag_urgencia: z.boolean(),
     data_necessidade: z.iso.datetime({ offset: true }),
   })
