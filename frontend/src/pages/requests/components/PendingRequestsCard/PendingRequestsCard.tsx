@@ -213,6 +213,7 @@ export function PendingRequestsCard({
             renderActions={(row) => (
               <ButtonLink
                 variant="secondary"
+                data-table-neutral
                 to={isSvo ? svoDetailsPath(row.id) : requestDetailsPath(row.id)}
                 className={styles.rowAction}
                 aria-label={`Ver detalhes da solicitação ${getRequestCode(row.id)}`}

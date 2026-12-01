@@ -1,4 +1,4 @@
-import { logout } from '@/service/authService'
+import { logout, type SessionUser } from '@/service/authService'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
@@ -25,7 +25,7 @@ interface NavItem {
   excludePermission?: string
 }
 
-export type AppLayoutContext = NotificationOutletContext
+export type AppLayoutContext = NotificationOutletContext & { user: SessionUser | null }
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -158,7 +158,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { readIds, markAsRead } = useReadNotifications(notificationData?.storageKey)
   const notificationCount =
     notificationData?.notifications.filter(({ id }) => !readIds.has(id)).length ?? 0
-  const notificationContext: NotificationOutletContext = {
+  const outletContext: AppLayoutContext = {
+    user,
     result: notificationFeed,
     readIds,
     markAsRead,
@@ -378,7 +379,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       <main className={styles.main}>
         <div key={pathname} className={styles.content}>
-          {children ?? <Outlet context={notificationContext} />}
+          {children ?? <Outlet context={outletContext} />}
         </div>
       </main>
     </div>

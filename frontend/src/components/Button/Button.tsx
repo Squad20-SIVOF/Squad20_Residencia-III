@@ -2,9 +2,12 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { classNames } from '@/utils/classNames'
 import styles from './Button.module.scss'
 
+export type ButtonVariant =
+  'primary' | 'secondary' | 'danger' | 'danger-outline' | 'primary-outline' | 'success'
+
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
-  variant?: 'primary' | 'secondary' | 'danger'
+  variant?: ButtonVariant
   isFullWidth?: boolean
   isLoading?: boolean
   iconStart?: ReactNode

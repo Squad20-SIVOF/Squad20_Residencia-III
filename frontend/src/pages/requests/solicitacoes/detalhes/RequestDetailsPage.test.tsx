@@ -58,15 +58,11 @@ test('carrega os dados reais do ID da URL sem preencher exemplos', async () => {
   expect(screen.getByText('O destino da solicitação não foi definido.')).toBeVisible()
   expect(screen.getByRole('region', { name: 'Mapa da solicitação' })).toBeVisible()
   expect(screen.queryByRole('link', { name: 'Aprovar' })).not.toBeInTheDocument()
-  expect(
-    screen.queryByRole('button', { name: 'Recusar solicitação' }),
-  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Cancelar solicitação' })).toBeEnabled()
   expect(L.polyline).not.toHaveBeenCalled()
   expect(screen.queryByText('João Silva')).not.toBeInTheDocument()
-  expect(
-    screen.queryByRole('button', { name: 'Editar solicitação' }),
-  ).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
 })
 test('mostra o destino e traça somente as coordenadas da solicitação', async () => {
   vi.mocked(api).mockResolvedValue({
@@ -120,7 +116,7 @@ test('aprovação e recusa aparecem apenas nas solicitações pendentes', async 
 test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
-  await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
   await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
   expect(screen.queryByRole('option', { name: 'Selecione...' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
@@ -181,9 +177,7 @@ test('recusa exige motivo e só mostra o status confirmado pela API', async () =
     return { message: record() } as never
   })
   mount()
-  await userEvent.click(
-    await screen.findByRole('button', { name: 'Recusar solicitação' }),
-  )
+  await userEvent.click(await screen.findByRole('button', { name: 'Recusar' }))
   expect(screen.getByRole('button', { name: 'Confirmar recusa' })).toBeDisabled()
   await userEvent.type(screen.getByLabelText('Motivo da recusa'), 'Sem disponibilidade')
   await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }))

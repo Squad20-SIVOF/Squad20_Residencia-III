@@ -27,7 +27,6 @@ import {
 } from '@/pages/requests/utils/tripsPanelRules'
 import { formatShortDateTime, normalizeText } from '@/utils/format'
 import styles from './SolicitacoesPendentesPage.module.scss'
-import layout from '@/pages/requests/components/TripDetailsLayout.module.scss'
 
 interface RequestCardData {
   code: string
@@ -90,27 +89,16 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
       <div className={styles.actions}>
         {isSvo && (
           <>
-            <Button
-              variant="secondary"
-              className={layout.positive}
-              iconStart={<Check size={16} />}
-              disabled
-            >
+            <Button variant="success" iconStart={<Check size={16} />} disabled>
               Aprovar
             </Button>
-            <Button
-              variant="secondary"
-              className={layout.negative}
-              iconStart={<X size={16} />}
-              disabled
-            >
+            <Button variant="danger-outline" iconStart={<X size={16} />} disabled>
               Recusar
             </Button>
           </>
         )}
         <ButtonLink
-          variant="secondary"
-          className={layout.assign}
+          variant="primary-outline"
           to={row.assignmentPath}
           aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
           iconStart={<Car size={16} />}
@@ -120,7 +108,6 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
         <ButtonLink
           variant="secondary"
           to={row.detailsPath}
-          className={layout.neutral}
           aria-label={`Ver detalhes da solicitação ${row.code}`}
           iconStart={<Info size={16} />}
         >

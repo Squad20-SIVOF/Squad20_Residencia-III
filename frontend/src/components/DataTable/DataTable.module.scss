@@ -103,21 +103,20 @@
   > :is(a, button) {
     min-width: var(--table-action-min-width);
     padding-inline: $space-2;
+  }
+
+  > :is(a, button):where(:not([data-table-neutral])) {
+    --button-hover-background: #{$color-primary-soft};
+    --button-hover-border: #{$color-primary};
+
     background-color: $color-card;
     color: $color-primary;
-
-    @include hover {
-      background-color: $color-primary-soft;
-    }
   }
 
   > [data-table-destructive] {
-    color: $color-danger;
+    --button-hover-background: #{$color-danger-soft};
+    --button-hover-border: #{$color-danger};
 
-    @include hover {
-      color: $color-danger;
-      background-color: $color-danger-soft;
-      border-color: $color-danger;
-    }
+    color: $color-danger;
   }
 }

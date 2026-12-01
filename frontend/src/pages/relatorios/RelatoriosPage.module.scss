@@ -1,4 +1,3 @@
-@use '@/styles/dark';
 @use '@/styles/tokens' as *;
 @use '@/styles/mixins' as *;
 
@@ -82,27 +81,6 @@
 
     @media (pointer: coarse) {
       min-height: $touch-target;
-    }
-  }
-
-  .pdf {
-    color: $color-danger;
-    background-color: $color-card;
-    border-color: $color-danger;
-
-    @include hover {
-      color: $color-danger;
-      background-color: $color-danger-soft;
-      border-color: $color-danger;
-    }
-  }
-
-  .excel {
-    color: $color-on-primary;
-    background-color: light-dark(#2c813f, dark.$success-fill);
-
-    @include hover {
-      background-color: light-dark(#236731, #24734d);
     }
   }
 }

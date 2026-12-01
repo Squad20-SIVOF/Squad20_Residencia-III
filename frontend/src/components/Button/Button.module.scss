@@ -1,5 +1,6 @@
 @use '../../styles/tokens' as *;
 @use '../../styles/mixins' as *;
+@use '../../styles/dark';
 
 .button {
   display: inline-flex;
@@ -24,41 +25,68 @@
     cursor: not-allowed;
     opacity: 0.55;
   }
-}
 
-.primary {
-  color: light-dark(#f7f8fc, #ffffff);
-  background-color: $color-primary-fill;
-
-  &:not(:disabled) {
+  &:where(:not(:disabled, [aria-disabled='true'])) {
     @include hover {
-      background-color: $color-primary-fill-hover;
+      background-color: var(--button-hover-background);
     }
   }
 }
 
+.primary {
+  --button-hover-background: #{$color-primary-fill-hover};
+
+  color: light-dark(#f7f8fc, #ffffff);
+  background-color: $color-primary-fill;
+}
+
 .secondary {
+  --button-hover-background: color-mix(
+    in srgb,
+    #{$color-text-muted} 10%,
+    #{$color-surface}
+  );
+  --button-hover-border: color-mix(in srgb, #{$color-text-muted} 35%, #{$color-border});
+
   color: $color-text;
   background-color: $color-surface;
   border-color: $color-border;
 
-  &:not(:disabled) {
+  &:where(:not(:disabled, [aria-disabled='true'])) {
     @include hover {
-      color: $color-primary;
-      border-color: $color-primary;
+      border-color: var(--button-hover-border);
     }
   }
 }
 
 .danger {
+  --button-hover-background: #{$color-danger-fill-hover};
+
   color: light-dark(#f7f8fc, #ffffff);
   background-color: $color-danger-fill;
+}
 
-  &:not(:disabled) {
-    @include hover {
-      background-color: $color-danger-fill-hover;
-    }
-  }
+.danger-outline {
+  --button-hover-background: #{$color-danger-soft};
+
+  color: $color-danger;
+  background-color: $color-card;
+  border-color: $color-danger;
+}
+
+.primary-outline {
+  --button-hover-background: #{$color-primary-soft};
+
+  color: $color-primary;
+  background-color: $color-card;
+  border-color: $color-primary;
+}
+
+.success {
+  --button-hover-background: #{light-dark(#256629, #1b5538)};
+
+  color: $color-on-primary;
+  background-color: light-dark(#2e7d32, dark.$success-fill);
 }
 
 // Usado pelo ButtonLink (<a>): sem sublinhado.

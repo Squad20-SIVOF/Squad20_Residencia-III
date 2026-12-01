@@ -240,7 +240,7 @@ test('solicitações consultam a API e exibem as ações de aprovação e recusa
     'href',
     `/viagens/solicitacoes/${id}/atribuir`,
   )
-  await actions.getByRole('button', { name: 'Recusar solicitação' }).click()
+  await actions.getByRole('button', { name: 'Recusar', exact: true }).click()
   await expect(actions.getByRole('button', { name: 'Confirmar recusa' })).toBeDisabled()
   await actions.getByLabel('Motivo da recusa').fill('Sem disponibilidade')
   await actions.getByRole('button', { name: 'Confirmar recusa' }).click()
