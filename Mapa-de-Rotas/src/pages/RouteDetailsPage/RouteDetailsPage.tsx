@@ -12,9 +12,9 @@ import styles from './RouteDetailsPage.module.scss';
 export function RouteDetailsPage() {
   const { tripId } = useParams();
   const { data: trips, isLoading, error, reload } = useTrips();
-  const trip = trips?.find((item) => item.id === Number(tripId));
+  const trip = trips?.find((item) => item.id === tripId);
 
-  useDocumentTitle(`Detalhes da Rota #${tripId ?? ''}`);
+  useDocumentTitle(`Detalhes da Viagem #${tripId ?? ''}`);
 
   if (isLoading) {
     return <StateMessage title="Carregando detalhes da viagem…" />;
@@ -36,7 +36,7 @@ export function RouteDetailsPage() {
         <PageHeader
           eyebrow={<Link className={styles.backLink} to="/viagens"><ArrowLeft size={14} /> Voltar para o monitoramento</Link>}
           title="Viagem não encontrada"
-          description={`Não encontramos a rota ${tripId ?? ''}.`}
+          description={`Não encontramos a viagem ${tripId ?? ''}.`}
         />
       </div>
     );
@@ -47,7 +47,7 @@ export function RouteDetailsPage() {
       <div className={styles.content}>
         <PageHeader
           eyebrow={<Link className={styles.backLink} to="/viagens"><ArrowLeft size={14} /> Voltar para o Monitoramento de Viagens</Link>}
-          title={`Detalhes da Rota #${trip.id}`}
+          title={`Detalhes da Viagem #${trip.id.slice(0, 8).toUpperCase()}`}
           description={`Última atualização ${trip.updated} · ${trip.status}`}
         />
         <div className={styles.statusLine}>
@@ -61,13 +61,13 @@ export function RouteDetailsPage() {
           <InfoCard title="Rota" rows={[
             { label: 'Origem', value: <><MapPin size={13} /> {trip.from}</> },
             { label: 'Destino', value: <><MapPin size={13} /> {trip.to}</> },
-            { label: 'Distância restante', value: trip.distance },
+            { label: 'Distância planejada', value: trip.distance },
             { label: 'Última atualização', value: trip.updated },
           ]} />
-          <InfoCard title="Solicitante"rows={[
-            { label: 'Nome', value:  trip.SolNome},
-            { label: 'Setor', value: trip.SolSetor },
-            { label: 'Contato', value: trip.SolContato },
+          <InfoCard title="Solicitante" rows={[
+            { label: 'Nome', value: trip.requester},
+            { label: 'Setor', value: trip.sector },
+            { label: 'Categoria', value: trip.category },
           ]} />
           <InfoCard title="Motorista" rows={[
             { label: 'Nome', value: trip.driver },

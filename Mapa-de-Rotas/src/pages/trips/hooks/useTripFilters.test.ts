@@ -3,7 +3,7 @@ import { renderHook, act } from '@testing-library/react';
 import { useTripFilters } from './useTripFilters';
 import type { Trip } from '../types';
 
-const trips: Trip[] = [{ id: 101, plate: 'ABC-1D23', driver: 'João da Silva', from: 'Central SVO', to: 'Posto Sul', status: 'Em viagem', tone: 'blue', distance: '8,4 km restantes', updated: 'há 1 min', start: [-10.9,-37], end: [-10.91,-37.01], path: [[-10.9,-37],[-10.91,-37.01]] }];
+const trips: Trip[] = [{ id: '49d46d20-9230-4e03-9c93-0bc2b345e9a1', plate: 'ABC-1D23', driver: 'João da Silva', requester: 'Ana Souza', sector: 'Saúde', category: 'Administrativa', from: 'Central SVO', to: 'Posto Sul', status: 'Em andamento', tone: 'blue', distance: '8,4 km planejados', updated: 'Dados consultados agora', path: [[-10.9,-37],[-10.91,-37.01]] }];
 
 describe('useTripFilters', () => {
   it('filtra por placa sem diferenciar maiúsculas', () => {

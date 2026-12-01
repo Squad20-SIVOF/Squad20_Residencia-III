@@ -59,6 +59,14 @@ As duas origens Pages foram adicionadas ao Render em 17/11/2026, mantendo Vercel
 
 A mudança de origem não transfere a sessão salva nem a instalação PWA. Os usuários devem entrar novamente e, se utilizarem o aplicativo instalado, instalar a versão do novo domínio.
 
+## Monitoramento de rotas
+
+O mapa oficial faz parte do frontend do gestor e fica online no Cloudflare Pages em `/viagens/monitoramento` (detalhes: `/viagens/monitoramento/:tripId`). A tela consulta `GET /viagens/acompanhamento`, exige login e permissão `viagens:gerenciar`, e desenha a geometria planejada que a API já salvou no banco. Ela não representa a posição GPS ao vivo. Não publique `Mapa-de-Rotas` como app independente: não tem autenticação própria e a tela principal já usa a sessão e o RBAC do sistema.
+
+Para planejar novas viagens em produção, o backend precisa alcançar um serviço de geocodificação e um OSRM pelo `GEOCODING_BASE_URL` e `ROUTING_ENGINE_URL`. O valor `http://127.0.0.1:5000` do `.env.example` é somente local; `127.0.0.1` no Render aponta para o próprio container. Hospede o motor fora do Pages, pois Pages publica arquivos estáticos. Para demonstrações acadêmicas sem custo, uma VM Oracle Always Free é uma opção para OSRM/Photon com recorte de Sergipe, sujeita a capacidade e recuperação de instâncias ociosas. O servidor de demonstração OSRM e os tiles públicos do OpenStreetMap são best-effort, sem SLA; respeite as respectivas políticas e não use Nominatim público para autocomplete. Consulte [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), [política do OSRM Demo](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy), [política de tiles OSM](https://operations.osmfoundation.org/policies/tiles/) e [política do Nominatim](https://operations.osmfoundation.org/policies/nominatim/).
+
+Se a intenção for permitir que um cliente externo veja apenas a própria viagem, crie uma rota de compartilhamento somente leitura com token de escopo e expiração. Não reutilize o endpoint atual de monitoramento da frota para acesso público.
+
 ## Backend no Render
 
 A migração do frontend não altera o backend nem move o banco. O [serviço Render](https://dashboard.render.com/web/srv-dbfkp6ajnfac73cog5sg) mantém o ambiente e o deploy hook existente.

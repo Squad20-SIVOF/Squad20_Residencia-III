@@ -178,7 +178,8 @@ export function RouteMap({
   // veículo já existe; mover o veículo não recria o mapa.
   useEffect(() => {
     if (progress === undefined) return
-    vehicleMarker.current?.setLatLng(toLatLng(getPointAlongRoute(points, progress)))
+    const position = getPointAlongRoute(points, progress)
+    if (position) vehicleMarker.current?.setLatLng(toLatLng(position))
   }, [progress, points])
 
   return (
