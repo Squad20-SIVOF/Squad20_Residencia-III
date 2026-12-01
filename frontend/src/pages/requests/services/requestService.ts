@@ -5,7 +5,6 @@ import type {
   RequestInput,
   RequestOptions,
   RequestResponse,
-  RequestSector,
   RequestStatus,
   RequestTracking,
   RequestTrackingResponse,
@@ -52,7 +51,7 @@ function toRequestBody(input: RequestInput, routeId: string): RequestBody {
     rota_id: routeId,
     origem: input.origin,
     destino: input.destination,
-    setor: input.sector,
+    setor_id: input.sectorId,
     data_necessidade: new Date(input.departureAt).toISOString(),
     data_retorno_prevista: input.returnAt ? new Date(input.returnAt).toISOString() : null,
     numero_passageiros: input.passengers,
@@ -69,10 +68,6 @@ const STATUS_FROM_API: Record<string, RequestStatus> = {
   Cancelada: 'cancelada',
 }
 
-function toSector(value: string): RequestSector {
-  return value
-}
-
 function toStage(value: string): TripStage {
   return TRIP_STAGES.find((stage) => stage === value) ?? 'confirmada'
 }
@@ -85,7 +80,7 @@ function toVehicleRequest(row: RequestResponse): VehicleRequest {
     createdAt: row.criado_em,
     origin: row.origem,
     destination: row.destino,
-    sector: toSector(row.setor),
+    sector: row.setor_nome,
     departureAt: row.data_necessidade,
     returnAt: row.data_retorno_prevista,
     passengers: row.numero_passageiros,
@@ -148,7 +143,8 @@ function findOrCreateMockRequest(id: string, now: number): MockRequest {
     {
       origem: 'Central SVO',
       destino: 'Hospital de Urgência de Sergipe',
-      setor: 'SVO',
+      setor_id: '00000000-0000-4000-9000-000000000001',
+      setor_nome: 'SVO',
       data_necessidade: new Date(now).toISOString(),
       data_retorno_prevista: null,
       numero_passageiros: 2,

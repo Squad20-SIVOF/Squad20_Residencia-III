@@ -19,7 +19,7 @@ const driver = "33333333-3333-4333-8333-333333333333";
 const input = {
   origem: "Fundação",
   destino: "Hospital",
-  setor: "Administrativo",
+  setor_id: "44444444-4444-4444-8444-444444444444",
   data_necessidade: "2026-12-01T08:00:00-03:00",
   data_retorno_prevista: "2026-12-01T12:00:00-03:00",
   numero_passageiros: 2,

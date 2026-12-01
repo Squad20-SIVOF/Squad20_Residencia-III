@@ -15,7 +15,7 @@ export async function getAssignmentRequest(
   return {
     id: request.id,
     code: request.id.slice(0, 8),
-    sector: request.setor_nome ?? request.setor ?? null,
+    sector: request.setor_nome ?? null,
     origin: request.origem ?? null,
     destination: request.destino ?? null,
     cargo: request.categoria || null,

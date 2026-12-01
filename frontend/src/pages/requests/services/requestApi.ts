@@ -14,7 +14,7 @@ export interface RequestRecord {
   motivo_cancelamento?: string | null
   origem?: string | null
   destino?: string | null
-  setor?: string | null
+  setor_nome_legado?: string | null
   data_retorno_prevista?: string | null
   motivo_recusa?: string | null
 }

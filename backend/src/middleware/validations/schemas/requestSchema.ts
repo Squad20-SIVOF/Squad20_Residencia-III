@@ -44,7 +44,7 @@ export const requestCreateSchema = z
     rota_id: requestIdSchema,
     origem: z.string().trim().min(1).max(300),
     destino: z.string().trim().min(1).max(300),
-    setor: z.string().trim().min(1).max(100),
+    setor_id: requestIdSchema,
     data_necessidade: z.iso.datetime({ offset: true }),
     data_retorno_prevista: z.iso
       .datetime({ offset: true })

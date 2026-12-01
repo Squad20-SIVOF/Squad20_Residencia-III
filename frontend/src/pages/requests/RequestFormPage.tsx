@@ -97,10 +97,7 @@ export function RequestFormPage() {
     return (
       <PageSkeleton layout="requestForm" label="Carregando dados da solicitação..." />
     )
-  const sectors =
-    optionsRequest.status === 'success'
-      ? optionsRequest.data.setores.map((sector) => sector.nome)
-      : []
+  const sectors = optionsRequest.status === 'success' ? optionsRequest.data.setores : []
 
   return (
     <div className={styles.page}>

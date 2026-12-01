@@ -11,14 +11,14 @@ import { classNames } from '@/utils/classNames'
 import { maskDate, maskTime, onlyDigits } from '@/utils/masks'
 import { requestFieldId } from '../../hooks/useRequestForm'
 import type { RequestFormState } from '../../hooks/useRequestForm'
-import type { RequestSector } from '../../types'
+import type { RequestSectorOption } from '../../types'
 import { RequestIcon } from '../RequestIcon'
 import styles from './RequestForm.module.scss'
 
 export interface RequestFormProps {
   id: string
   form: RequestFormState
-  sectors: string[]
+  sectors: RequestSectorOption[]
   /** Veículos disponíveis para o campo "Veículo preferencial". */
   vehicles: Vehicle[]
   canSelectVehicle?: boolean
@@ -43,9 +43,9 @@ export function RequestForm({
   className,
 }: RequestFormProps) {
   const { values, errors, setField } = form
-  const sectorOptions: SelectOption<RequestSector | ''>[] = [
+  const sectorOptions: SelectOption<string>[] = [
     { value: '', label: 'Selecione...' },
-    ...sectors.map((sector) => ({ value: sector, label: sector })),
+    ...sectors.map((sector) => ({ value: sector.id, label: sector.nome })),
   ]
   const vehicleOptions: SelectOption<string>[] = [
     { value: '', label: 'Selecione...' },
