@@ -11,6 +11,9 @@ const handleRoutePlan = createHandler("Não foi possível planejar a rota", {
   noStore: true,
 });
 export default {
+  searchAddresses: handleRoutePlan((req: AuthenticatedRequest) =>
+    routePlanner.searchAddresses(req.body, req.user?.id),
+  ),
   transition: handle((req: AuthenticatedRequest) =>
     service.transition(idFrom(req), req.body, req.user?.id),
   ),

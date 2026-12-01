@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { searchAddresses } from '../../services/routeService'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
@@ -49,6 +50,31 @@ export function RouteCard({
   className,
 }: RouteCardProps) {
   const titleId = useId()
+  const [searching, setSearching] = useState(false)
+  const [options, setOptions] = useState<string[]>([])
+  const [searchField, setSearchField] = useState<'origin' | 'destination'>('origin')
+  const [searchMessage, setSearchMessage] = useState('')
+
+  async function search(field: 'origin' | 'destination') {
+    setSearching(true)
+    setOptions([])
+    setSearchMessage('')
+    setSearchField(field)
+    try {
+      const results = await searchAddresses(field === 'origin' ? origin : destination)
+      setOptions(results)
+      if (!results.length)
+        setSearchMessage(
+          'Nenhum endereço encontrado em Sergipe. Informe rua, número e município.',
+        )
+    } catch (error) {
+      setSearchMessage(
+        error instanceof Error ? error.message : 'Não foi possível buscar endereços.',
+      )
+    } finally {
+      setSearching(false)
+    }
+  }
 
   return (
     <section className={classNames(styles.route, className)} aria-labelledby={titleId}>
@@ -69,9 +95,14 @@ export function RouteCard({
             id={originId}
             form={formId}
             label="Origem"
+            placeholder="Digite a origem em Sergipe..."
             className={styles.field}
             value={origin}
-            onChange={onOriginChange}
+            onChange={(value) => {
+              setOptions([])
+              setSearchMessage('')
+              onOriginChange(value)
+            }}
             autoComplete="off"
             aria-required="true"
             disabled={isDisabled}
@@ -84,10 +115,14 @@ export function RouteCard({
             id={destinationId}
             form={formId}
             label="Destino"
-            placeholder="Digite o destino..."
+            placeholder="Digite o destino em Sergipe..."
             className={styles.field}
             value={destination}
-            onChange={onDestinationChange}
+            onChange={(value) => {
+              setOptions([])
+              setSearchMessage('')
+              onDestinationChange(value)
+            }}
             autoComplete="off"
             aria-required="true"
             disabled={isDisabled}
@@ -95,6 +130,45 @@ export function RouteCard({
             errorMessage={destinationError}
           />
         </div>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={searching || isDisabled || origin.trim().length < 3}
+          onClick={() => search('origin')}
+        >
+          Buscar origem
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={searching || isDisabled || destination.trim().length < 3}
+          onClick={() => search('destination')}
+        >
+          Buscar destino
+        </Button>
+        {searching && <p role="status">Buscando endereços em Sergipe...</p>}
+        {searchMessage && <p role="status">{searchMessage}</p>}
+        {options.length > 0 && (
+          <ul
+            aria-label={`Sugestões de ${searchField === 'origin' ? 'origem' : 'destino'}`}
+          >
+            {options.map((address) => (
+              <li key={address}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={() => {
+                    if (searchField === 'origin') onOriginChange(address)
+                    else onDestinationChange(address)
+                    setOptions([])
+                  }}
+                >
+                  {address}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
         <Button
           variant="secondary"
           className={styles.routeButton}

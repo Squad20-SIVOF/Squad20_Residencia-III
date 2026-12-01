@@ -1,6 +1,14 @@
 import { api } from '@/service/api'
 import type { GeoPoint } from '../utils/routeGeometry'
 
+export async function searchAddresses(query: string): Promise<string[]> {
+  const response = await api<{ message: string[] }>('/viagens/rotas/enderecos', {
+    method: 'POST',
+    body: JSON.stringify({ query }),
+  })
+  return response.message
+}
+
 interface RoutePlanResponse {
   id: string
   expiresAt: string

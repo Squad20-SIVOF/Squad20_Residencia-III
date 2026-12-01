@@ -1,4 +1,5 @@
 import { pool } from "../../db";
+import { z } from "zod";
 import { userIdSchema } from "../../auth/identity";
 import profiles from "../../models/profileModel";
 import { DomainError, execute, parse } from "../../utils/serviceUtils";
@@ -20,6 +21,7 @@ const geocodingCache = new Map<
   { latitude: number; longitude: number; label: string }
 >();
 let nextGeocodingRequestAt = 0;
+const addressSearchCache = new Map<string, string[]>();
 let nextPublicRoutingRequestAt = 0;
 
 const waitForPublicGeocoderSlot = async () => {
@@ -240,4 +242,55 @@ const zodUserId = (userId?: string) => {
   return parsed.data;
 };
 
-export default { plan };
+const searchAddresses = (body: unknown, userId?: string) =>
+  execute(async () => {
+    const permissions = await profiles.permissions(zodUserId(userId));
+    if (
+      !permissions?.some((p) =>
+        ["solicitacoes:criar", "viagens:gerenciar"].includes(p),
+      )
+    )
+      throw new DomainError(403, "Sem permissão para buscar endereços");
+    const input = parse(
+      z.object({ query: z.string().trim().min(3).max(300) }).strict(),
+      body,
+    );
+    const cacheKey = `${configuredUrl("GEOCODING_BASE_URL").href}:${input.query.toLocaleLowerCase("pt-BR")}`;
+    const cached = addressSearchCache.get(cacheKey);
+    if (cached) return cached;
+    if (
+      configuredUrl("GEOCODING_BASE_URL").hostname ===
+      "nominatim.openstreetmap.org"
+    )
+      await waitForPublicGeocoderSlot();
+    const url = new URL(
+      "search",
+      ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL")),
+    );
+    url.searchParams.set("q", input.query);
+    url.searchParams.set("format", "jsonv2");
+    url.searchParams.set("limit", "5");
+    url.searchParams.set("countrycodes", "br");
+    url.searchParams.set("viewbox", "-38.2383,-9.515,-36.3959,-11.5624");
+    url.searchParams.set("bounded", "1");
+    const results = await fetchJson<GeocodingResult[]>(url, "geocodificação");
+    const matches = results.filter((r) =>
+      isInsideSergipe(Number(r.lat), Number(r.lon)),
+    );
+    for (const match of matches) {
+      geocodingCache.set(match.display_name.toLocaleLowerCase("pt-BR"), {
+        latitude: Number(match.lat),
+        longitude: Number(match.lon),
+        label: match.display_name,
+      });
+    }
+    while (geocodingCache.size > 500)
+      geocodingCache.delete(geocodingCache.keys().next().value!);
+    const addresses = [...new Set(matches.map((r) => r.display_name))];
+    addressSearchCache.set(cacheKey, addresses);
+    if (addressSearchCache.size > 500)
+      addressSearchCache.delete(addressSearchCache.keys().next().value!);
+    return addresses;
+  });
+
+export default { plan, searchAddresses };
