@@ -1,5 +1,6 @@
 services:
   nominatim:
+    profiles: ["local-geocoder"]
     image: mediagis/nominatim:5.3
     container_name: sivof-nominatim
     restart: unless-stopped

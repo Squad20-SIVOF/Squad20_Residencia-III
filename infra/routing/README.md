@@ -1,6 +1,8 @@
 # Setup local de roteamento
 
-Este setup executa Nominatim (geocodificacao) e OSRM (malha viaria) localmente com Docker. A Geofabrik publica o recorte OpenStreetMap do Nordeste, atualmente com aproximadamente 426 MB; o tamanho muda a cada atualizacao. O script usa a malha oficial do IBGE para recortar somente o poligono do estado de Sergipe, reduzindo os requisitos locais e mantendo os dados OSM fora do Git.
+O modo leve usa a API pública do Nominatim para geocodificar e executa apenas o OSRM local para calcular rotas na malha de Sergipe. Assim, evita importar e manter um banco Nominatim local. A API pública é gratuita, mas tem capacidade limitada e pode enviar endereços consultados a um serviço externo. O backend limita as buscas a uma por segundo e guarda resultados em memória. Não há autocomplete. Confira a política oficial antes de publicar: https://operations.osmfoundation.org/policies/nominatim/.
+
+O setup continua permitindo Nominatim próprio, caso necessário. A Geofabrik publica o recorte OpenStreetMap do Nordeste, atualmente com aproximadamente 426 MB; o setup usa a malha oficial do IBGE para recortar somente Sergipe. Os dados derivados ficam fora do Git.
 
 ## Iniciar
 
@@ -10,13 +12,15 @@ Abra o Docker Desktop e aguarde o Engine ficar pronto. Na raiz do reposititorio,
 ./infra/routing/setup.ps1
 ```
 
-O script baixa o arquivo `.osm.pbf`, baixa o limite estadual oficial do IBGE, cria o recorte de Sergipe, prepara a rede OSRM com o perfil de carro e inicia os servicos. Acompanhe a primeira importacao com:
+O script prepara o recorte de Sergipe, prepara a rede OSRM com o perfil de carro e inicia o OSRM. A geocodificação usa a API pública configurada no `.env` de desenvolvimento. Para optar por Nominatim local, inicie-o explicitamente com `docker compose --profile local-geocoder -f infra/routing/compose.yaml up -d` e configure `GEOCODING_BASE_URL=http://127.0.0.1:8080`.
+
+Para acompanhar a importação longa do Nominatim local:
 
 ```powershell
 docker compose -f infra/routing/compose.yaml logs -f nominatim
 ```
 
-Os arquivos OSM, o limite estadual e dados derivados ficam em `infra/routing/data/`, ignorados pelo Git. O PostgreSQL interno do Nominatim e o arquivo flatnode ficam em volumes Docker persistentes. As portas ficam expostas somente em `127.0.0.1`. O Nominatim local nao aplica atualizacoes OSM automaticamente; para atualizar, refaca o recorte e reimporte os dados. Rotas que tentem sair de Sergipe podem nao ser calculadas, pois a malha local termina no limite estadual.
+Os arquivos OSM, o limite estadual e dados derivados ficam em `infra/routing/data/`, ignorados pelo Git. O PostgreSQL interno do Nominatim e o arquivo flatnode ficam em volumes Docker persistentes. As portas locais ficam expostas somente em `127.0.0.1`. Rotas que tentem sair de Sergipe podem nao ser calculadas, pois a malha local termina no limite estadual.
 
 ## Recursos locais
 

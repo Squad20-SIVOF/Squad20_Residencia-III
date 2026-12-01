@@ -14,6 +14,20 @@ type OsrmResponse = {
   }>;
 };
 
+const geocodingCache = new Map<
+  string,
+  { latitude: number; longitude: number; label: string }
+>();
+let nextGeocodingRequestAt = 0;
+
+const waitForPublicGeocoderSlot = async () => {
+  const now = Date.now();
+  const requestAt = Math.max(now, nextGeocodingRequestAt);
+  nextGeocodingRequestAt = requestAt + 1100;
+  if (requestAt > now)
+    await new Promise((resolve) => setTimeout(resolve, requestAt - now));
+};
+
 const timeoutMs = () => {
   const value = Number(process.env.ROUTING_TIMEOUT_MS ?? 8000);
   return Number.isInteger(value) && value >= 1000 && value <= 30000
@@ -59,6 +73,13 @@ const fetchJson = async <T>(url: URL, serviceName: string): Promise<T> => {
 };
 
 const geocode = async (address: string) => {
+  const cacheKey = address.trim().toLocaleLowerCase("pt-BR");
+  const cached = geocodingCache.get(cacheKey);
+  if (cached) return cached;
+
+  if (process.env.GEOCODING_BASE_URL?.includes("nominatim.openstreetmap.org"))
+    await waitForPublicGeocoderSlot();
+
   const url = new URL(
     "search",
     ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL")),
@@ -79,7 +100,15 @@ const geocode = async (address: string) => {
       502,
       "O serviço de geocodificação retornou coordenadas inválidas",
     );
-  return { latitude, longitude, label: result.display_name };
+  const location = {
+    latitude,
+    longitude,
+    label: result.display_name,
+  };
+  geocodingCache.set(cacheKey, location);
+  if (geocodingCache.size > 500)
+    geocodingCache.delete(geocodingCache.keys().next().value!);
+  return location;
 };
 
 function ensureTrailingSlash(url: URL) {
@@ -126,10 +155,8 @@ const plan = (body: unknown, userId?: string) =>
       throw new DomainError(403, "Sem permissão para planejar rotas");
 
     const input = parse(routePlanSchema, body);
-    const [origin, destination] = await Promise.all([
-      geocode(input.origem),
-      geocode(input.destino),
-    ]);
+    const origin = await geocode(input.origem);
+    const destination = await geocode(input.destino);
     const route = await calculate(origin, destination);
     await pool.query(
       `DELETE FROM solicitacao_rotas
