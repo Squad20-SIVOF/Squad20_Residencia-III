@@ -39,7 +39,7 @@ No ambiente privado do backend no Render, configure `GEOCODING_BASE_URL=https://
 Para consultar os serviços ou acompanhar a importação:
 
 ```bash
-docker compose --project-name sivof-routing-hosted --profile local-geocoder \
+docker compose --project-name sivof-routing-hosted --profile local-geocoder --profile local-routing \
   --env-file infra/routing/.env -f infra/routing/compose.yaml \
   -f infra/routing/compose.hosted.yaml logs --tail 50 nominatim caddy osrm
 ```
@@ -121,3 +121,29 @@ docker compose -f infra/routing/compose.yaml down
 ```
 
 `down` mantem os volumes persistentes; nao use `down -v` a menos que queira apagar o banco importado do Nominatim. Antes de producao, fixe versoes das imagens, planeje backups e monitoramento e configure atualizacoes dos dados OSM. O setup usa a imagem comunitaria `mediagis/nominatim-docker`; as instrucoes de Docker nao sao mantidas pelo projeto principal Nominatim.
+
+## API e PostgreSQL locais em Docker
+
+Para iniciar uma API de desenvolvimento com um PostgreSQL descartável, sem baixar o mapa, rode na raiz do repositório:
+
+```bash
+docker compose -f infra/routing/compose.yaml up -d --build db backend
+```
+
+Esse modo usa o OSRM público. Não use essa base local para dados de produção. Para preparar o OSRM local de Sergipe e iniciar também a API, rode:
+
+```bash
+./infra/routing/setup.sh
+```
+
+No Windows, `./infra/routing/setup.ps1` prepara o mapa e inicia os serviços locais. O primeiro processamento baixa o mapa do Nordeste, recorta Sergipe e gera a malha viária; pode levar alguns minutos e requer espaço livre em disco.
+
+Confira os serviços:
+
+```bash
+docker compose -f infra/routing/compose.yaml ps
+curl --fail http://127.0.0.1:3000/health
+curl --fail 'http://127.0.0.1:5000/route/v1/driving/-37.0628,-10.9091;-37.0545,-10.9111?overview=false'
+```
+
+A API e o banco ficam disponíveis apenas no computador local. Os dados do banco ficam no volume `sivof-db-data`; `docker compose down` preserva os volumes. Use `docker compose down -v` somente se quiser apagar também o banco e os índices locais.
