@@ -46,6 +46,7 @@ function NativeSelectField<TValue extends string>({
   value,
   options,
   onChange,
+  placeholder = 'Selecione...',
   isLabelHidden,
   errorMessage,
   required,
@@ -77,6 +78,9 @@ function NativeSelectField<TValue extends string>({
           if (option) onChange(option.value)
         }}
       >
+        <option value="" disabled>
+          {placeholder}
+        </option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.description
@@ -101,7 +105,7 @@ function CustomSelectField<TValue extends string>({
   onChange,
   isLabelHidden = false,
   errorMessage,
-  placeholder = 'Selecione',
+  placeholder = 'Selecione...',
   required = false,
   disabled = false,
   showInitials = false,

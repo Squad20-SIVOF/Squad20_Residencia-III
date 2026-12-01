@@ -1,6 +1,7 @@
 /** Formato retornado pelo backend em GET /vehicle. */
 export interface VehicleResponse {
   id: string
+  fornecedor_id?: string | null
   identificacao?: string | null
   marca?: string | null
   foto?: string | null
@@ -20,7 +21,7 @@ export interface VehicleResponse {
   ativo: boolean
 }
 
-/** Campos que ainda não existem no backend (mockados por enquanto). */
+/** Subconjunto usado pelos fixtures dos testes de serviços de veículo. */
 export interface VehicleExtraInfoResponse {
   identificacao: string
   quilometragem: number
@@ -35,6 +36,7 @@ export type Fleet =
 
 export interface Vehicle {
   id: string
+  supplierId?: string | null
   identification: string
   brand?: string
   photo?: string | null

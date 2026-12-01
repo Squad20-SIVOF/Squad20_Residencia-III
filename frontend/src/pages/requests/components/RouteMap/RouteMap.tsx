@@ -4,7 +4,6 @@ import 'leaflet/dist/leaflet.css'
 import { classNames } from '@/utils/classNames'
 import {
   ARACAJU_CENTER,
-  DEMO_ROUTE,
   getPointAlongRoute,
   type GeoPoint,
 } from '../../utils/routeGeometry'
@@ -16,6 +15,10 @@ const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const INITIAL_ZOOM = 13
 const MAX_ZOOM = 19
+const SERGIPE_BOUNDS: L.LatLngBoundsExpression = [
+  [-11.5624, -38.2383],
+  [-9.515, -36.3959],
+]
 /** Folga, em px, entre a rota e a borda do mapa ao enquadrar o trajeto. */
 const FIT_PADDING_PX = 32
 
@@ -63,7 +66,7 @@ function addMarker(map: L.Map, point: GeoPoint, html: string): L.Marker {
 
 /** Mapa real (Leaflet + OpenStreetMap); a altura é definida pelo pai via `className`. */
 export function RouteMap({
-  points = DEMO_ROUTE,
+  points = [],
   label,
   variant = 'detailed',
   progress,
@@ -84,6 +87,8 @@ export function RouteMap({
       center: toLatLng(ARACAJU_CENTER),
       zoom: INITIAL_ZOOM,
       zoomControl: false,
+      maxBounds: SERGIPE_BOUNDS,
+      maxBoundsViscosity: 1,
       // Roda do mouse e arrasto de um dedo ficam com a página: o mapa não prende o
       // scroll. No celular ele se move com pinça (dois dedos) e pelos botões de zoom.
       scrollWheelZoom: false,
@@ -109,14 +114,17 @@ export function RouteMap({
 
     const latLngs = points.map(toLatLng)
     const lineOptions = { interactive: false }
-    const route = isMinimal
-      ? L.polyline(latLngs, { ...lineOptions, className: styles.routeOutline })
-      : L.polyline(latLngs, {
-          ...lineOptions,
-          className: isTracking ? styles.routeTracking : styles.route,
-        })
-    route.addTo(map)
-    if (isMinimal) {
+    const route =
+      latLngs.length >= 2
+        ? isMinimal
+          ? L.polyline(latLngs, { ...lineOptions, className: styles.routeOutline })
+          : L.polyline(latLngs, {
+              ...lineOptions,
+              className: isTracking ? styles.routeTracking : styles.route,
+            })
+        : null
+    route?.addTo(map)
+    if (isMinimal && route) {
       // Contorno: traço azul largo com o miolo na cor do fundo por cima.
       L.polyline(latLngs, { ...lineOptions, className: styles.routeOutlineInner }).addTo(
         map,
@@ -125,10 +133,10 @@ export function RouteMap({
 
     const origin = points[0] ?? ARACAJU_CENTER
     const destination = points[points.length - 1] ?? origin
-    if (isMinimal) {
+    if (isMinimal && route) {
       addMarker(map, origin, `<span class="${styles.endOutline}"></span>`)
       addMarker(map, destination, `<span class="${styles.endOutline}"></span>`)
-    } else {
+    } else if (!isMinimal && route) {
       addMarker(map, origin, `<span class="${styles.originMarker}"></span>`)
       addMarker(
         map,
@@ -138,11 +146,16 @@ export function RouteMap({
           : `<span class="${styles.destinationMarker}"></span>`,
       )
     }
-    vehicleMarker.current = isTracking
-      ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
-      : null
+    vehicleMarker.current =
+      isTracking && route
+        ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
+        : null
 
-    map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
+    if (route) {
+      map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
+    } else {
+      map.setView(toLatLng(ARACAJU_CENTER), INITIAL_ZOOM)
+    }
 
     // O mapa precisa remedir os blocos quando o container muda de tamanho (giro do
     // celular, menu lateral abrindo, janela redimensionada).
@@ -165,7 +178,8 @@ export function RouteMap({
   // veículo já existe; mover o veículo não recria o mapa.
   useEffect(() => {
     if (progress === undefined) return
-    vehicleMarker.current?.setLatLng(toLatLng(getPointAlongRoute(points, progress)))
+    const position = getPointAlongRoute(points, progress)
+    if (position) vehicleMarker.current?.setLatLng(toLatLng(position))
   }, [progress, points])
 
   return (

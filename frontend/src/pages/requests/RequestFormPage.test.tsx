@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from '@/App'
 import { REDIRECT_DELAY_MS } from './RequestFormPage'
 import { createRequest } from './services/requestService'
+import { planRoute } from './services/routeService'
 
 // Expõe a URL atual para conferir redirecionamentos e navegações.
 function CurrentPath() {
@@ -28,20 +29,16 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
     await screen.findByRole('heading', { level: 1, name: 'Solicitar Veículo' }),
   ).toBeInTheDocument()
   expect(
-    screen.getByText(
-      'Preencha os dados abaixo para reservar um veículo oficial do setor SVO.',
-    ),
+    screen.getByText('Preencha os dados abaixo para solicitar uma viagem institucional.'),
   ).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Rota da Solicitação' })).toBeInTheDocument()
   expect(
     screen.getByRole('region', { name: 'Mapa da rota entre a origem e o destino' }),
   ).toBeInTheDocument()
   expect(
-    screen.getByText(
-      'Envio demonstrativo: este formulário ainda não registra solicitações.',
-    ),
+    screen.getByText('A solicitação será enviada para aprovação do gestor.'),
   ).toBeInTheDocument()
-  expect(screen.getByLabelText('Origem')).toHaveValue('Central SVO')
+  expect(screen.getByLabelText('Origem')).toHaveValue('')
   expect(screen.getByLabelText('Setor solicitante')).toHaveTextContent('Administrativo')
   expect(screen.getByText('Status: Aguardando aprovação')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeInTheDocument()
@@ -60,6 +57,7 @@ test('mostra o link de voltar ao Painel de Viagens acima do título', async () =
   const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
+  await screen.findByRole('heading', { level: 1, name: 'Solicitar Veículo' })
   const backLink = await screen.findByRole('link', {
     name: /voltar para o painel de viagens/i,
   })
@@ -79,17 +77,10 @@ test('mostra o link de voltar ao Painel de Viagens acima do título', async () =
   ).toBeInTheDocument()
 })
 
-test('não envia sem os campos obrigatórios e foca o primeiro erro', async () => {
-  const user = userEvent.setup()
+test('exige calcular uma rota antes de enviar a solicitação', async () => {
   renderAt('/viagens/solicitar')
 
-  await user.click(await screen.findByRole('button', { name: 'Enviar Solicitação' }))
-
-  expect(screen.getByText('Corrija os campos destacados.')).toBeInTheDocument()
-  expect(screen.getByText('Informe o destino.')).toBeInTheDocument()
-  expect(screen.getByText('Descreva o motivo da solicitação.')).toBeInTheDocument()
-  expect(screen.getByLabelText('Destino')).toHaveFocus()
-  expect(screen.getByLabelText('Destino')).toHaveAttribute('aria-invalid', 'true')
+  expect(await screen.findByRole('button', { name: 'Enviar Solicitação' })).toBeDisabled()
 })
 
 test('limita os passageiros à lotação do veículo escolhido', async () => {
@@ -102,6 +93,10 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
     /Fiat Fiorino/,
   )
   await user.type(screen.getByLabelText('Nº de passageiros'), '5')
+  await user.type(screen.getByLabelText('Origem'), 'Aracaju, Sergipe')
+  await user.type(screen.getByLabelText('Destino'), 'Shopping Jardins, Aracaju')
+  await user.click(screen.getByRole('button', { name: 'Calcular rota real' }))
+  await screen.findByText(/km ·/)
   await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))
 
   expect(
@@ -111,11 +106,17 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
 
 const SENT_MESSAGE = 'Solicitação enviada! Aguardando aprovação do gestor.'
 
-async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
+async function fillAndSubmit(
+  user: ReturnType<typeof userEvent.setup>,
+  beforeSubmit?: () => void,
+) {
+  await user.type(await screen.findByLabelText('Origem'), 'Praça Fausto Cardoso, Aracaju')
   await user.type(
     await screen.findByLabelText('Destino'),
     'Hospital de Urgência de Sergipe',
   )
+  await user.click(screen.getByRole('button', { name: 'Calcular rota real' }))
+  await screen.findByText(/km ·/)
   await user.type(screen.getByLabelText('Data da solicitação'), '31122099')
   await user.type(screen.getByLabelText('Horário de saída'), '0830')
   await user.type(screen.getByLabelText('Horário retorno previsto'), '1200')
@@ -125,6 +126,7 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
     'Transporte de equipe para coleta.',
   )
   await user.click(screen.getByRole('checkbox', { name: 'Marcar como importante' }))
+  beforeSubmit?.()
   await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))
 }
 
@@ -145,11 +147,12 @@ afterEach(() => {
 })
 
 test('mostra o aviso de envio e redireciona para as solicitações pendentes', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true })
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
-  await fillAndSubmit(user)
+  await fillAndSubmit(user, () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+  })
 
   await findSentNotice()
   expect(
@@ -184,9 +187,31 @@ vi.mock('./services/requestService', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./services/requestService')>()
   return {
     ...actual,
-    createRequest: vi.fn<typeof actual.createRequest>(actual.createRequest),
+    createRequest: vi.fn<typeof actual.createRequest>().mockResolvedValue({} as never),
   }
 })
+
+vi.mock('./services/routeService', () => ({
+  planRoute: vi.fn<typeof planRoute>().mockResolvedValue({
+    id: 'route-plan-id',
+    expiresAt: '2099-01-01T00:00:00.000Z',
+    origin: {
+      address: 'Praça Fausto Cardoso, Aracaju',
+      point: { lat: -10.91, lng: -37.07 },
+    },
+    destination: {
+      address: 'Hospital de Urgência de Sergipe',
+      point: { lat: -10.93, lng: -37.08 },
+    },
+    points: [
+      { lat: -10.91, lng: -37.07 },
+      { lat: -10.93, lng: -37.08 },
+    ],
+    distanceMeters: 4200,
+    durationSeconds: 900,
+    provider: 'OSRM',
+  }),
+}))
 
 vi.mock('@/components/RequireAuth/RequireAuth', async () => {
   const { Outlet } = await import('react-router-dom')

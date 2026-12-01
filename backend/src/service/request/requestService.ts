@@ -18,9 +18,15 @@ const scopeFor = async (userId?: string): Promise<RequestScope> => {
   if (permissions === null)
     throw new RequestError(401, "Usuário inativo ou inexistente");
   const manager = await model.isManager(userId);
-  if (!manager && !permissions.includes("solicitacoes:ler-proprias"))
+  const canReadOwn = permissions.includes("solicitacoes:ler-proprias");
+  const canReadSector = permissions.includes("solicitacoes:ler-setor");
+  if (!manager && !canReadOwn && !canReadSector)
     throw new RequestError(403, "Sem permissão para acessar solicitações");
-  return { userId, manager };
+  const sectorId =
+    !manager && canReadSector ? await model.sectorIdFor(userId) : null;
+  if (!manager && canReadSector && !sectorId)
+    throw new RequestError(409, "Vincule um setor à conta responsável");
+  return { userId, manager, sectorId };
 };
 const list = (query: unknown, userId?: string) =>
   execute(async () => {

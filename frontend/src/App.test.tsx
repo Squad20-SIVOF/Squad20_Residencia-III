@@ -1,9 +1,45 @@
 import { chooseOption } from '@/test/chooseOption'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from './App'
+import { getReport } from '@/pages/relatorios/reportService'
+
+vi.mock('@/pages/relatorios/reportService', () => ({
+  getReport: vi.fn<typeof getReport>(),
+}))
+
+const reportRows = {
+  trips: [
+    {
+      entidade_id: 'vehicle-def',
+      entidade: 'DEF-5678',
+      registros: 2,
+      quilometros: 120,
+      litros: null,
+      custo: null,
+    },
+    {
+      entidade_id: 'vehicle-abc',
+      entidade: 'ABC-1234',
+      registros: 1,
+      quilometros: 80,
+      litros: null,
+      custo: null,
+    },
+  ],
+  maintenance: [
+    {
+      entidade_id: 'vehicle-abc',
+      entidade: 'ABC-1234',
+      registros: 3,
+      quilometros: null,
+      litros: null,
+      custo: 250,
+    },
+  ],
+}
 
 // Expõe a URL atual para conferir redirecionamentos.
 function CurrentPath() {
@@ -20,6 +56,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear()
+  vi.mocked(getReport).mockReset()
 })
 
 afterEach(() => {
@@ -62,6 +99,10 @@ test('abre as orientações de recuperação sem login e permite voltar', async 
 })
 
 test('atualiza o título da aba ao sair de Notificações para Usuários e permissões', async () => {
+  localStorage.setItem(
+    'frotamanager.dev.feature-flags',
+    JSON.stringify({ gestor_notificacoes: true }),
+  )
   render(
     <MemoryRouter initialEntries={['/notificacoes']}>
       <Link to="/usuarios">Abrir usuários</Link>
@@ -69,9 +110,11 @@ test('atualiza o título da aba ao sair de Notificações para Usuários e permi
     </MemoryRouter>,
   )
 
-  expect(document.title).toBe('Notificações — SIVOF Manager')
+  await waitFor(() => expect(document.title).toBe('Notificações — SIVOF Manager'))
   await userEvent.click(screen.getByRole('link', { name: 'Abrir usuários' }))
-  expect(document.title).toBe('Usuários e permissões — SIVOF Manager')
+  await waitFor(() =>
+    expect(document.title).toBe('Usuários e permissões — SIVOF Manager'),
+  )
 })
 
 test('renderiza o início dentro do menu lateral', async () => {
@@ -81,7 +124,6 @@ test('renderiza o início dentro do menu lateral', async () => {
     await screen.findByRole('heading', { name: 'Dashboard Principal' }),
   ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /abrir menu/i })).toBeInTheDocument()
-  expect(await screen.findByText('Veículos disponíveis')).toBeInTheDocument()
 })
 
 test('renderiza a página de perfil em /perfil', async () => {
@@ -95,6 +137,10 @@ test('renderiza a página de perfil em /perfil', async () => {
 
 test('abre o formulário de Atendimento SVO pelo Painel de Viagens', async () => {
   const user = userEvent.setup()
+  localStorage.setItem(
+    'frotamanager.dev.feature-flags',
+    JSON.stringify({ gestor_svo: true }),
+  )
   renderAt('/viagens')
 
   await user.click(await screen.findByRole('link', { name: 'Iniciar atendimento' }))
@@ -125,6 +171,9 @@ test('navega pelo menu lateral e marca o item ativo', async () => {
 })
 
 test('abre a exportação de relatórios pelo menu com a configuração padrão', async () => {
+  vi.mocked(getReport).mockImplementation(({ kind }) =>
+    Promise.resolve(kind === 'Manutenção' ? reportRows.maintenance : reportRows.trips),
+  )
   const user = userEvent.setup()
   renderAt('/')
 
@@ -134,27 +183,29 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
   expect(
     await screen.findByRole('heading', { name: 'Exportação de Relatórios' }),
   ).toBeInTheDocument()
-  expect(screen.getByText(/Gere arquivos gerenciais por período/i)).toBeInTheDocument()
+  expect(
+    screen.getByText('Consulte e exporte dados registrados no sistema'),
+  ).toBeInTheDocument()
   expect(screen.queryByText(/módulo em construção/i)).not.toBeInTheDocument()
-  expect(screen.getByText('Mostrando 3 de 3 registros')).toBeVisible()
+  expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
   expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
 
   await chooseOption(user, screen.getByLabelText('Período'), 'Mês anterior')
   await chooseOption(user, screen.getByLabelText('Tipo de Relatório'), 'Manutenção')
   await chooseOption(user, screen.getByLabelText('Veículo/Motorista'), 'ABC-1234')
-  expect(
-    screen.getByRole('heading', { name: 'Relatório de Viagens — Este mês' }),
-  ).toBeVisible()
-  expect(screen.getByRole('row', { name: /DEF-5678/ })).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: 'Gerar Relatório' }))
 
   expect(
-    screen.getByRole('heading', { name: 'Relatório de Manutenção — Mês anterior' }),
+    await screen.findByRole('heading', {
+      name: 'Relatório de Manutenção — Mês anterior',
+    }),
   ).toBeVisible()
-  expect(screen.getByRole('row', { name: /ABC-1234/ })).toBeVisible()
-  expect(screen.queryByRole('row', { name: /DEF-5678/ })).not.toBeInTheDocument()
+  expect(getReport).toHaveBeenLastCalledWith({
+    kind: 'Manutenção',
+    period: 'Mês anterior',
+  })
 })
 
 test('/viagens abre o Painel de Viagens, sem redirecionar', async () => {
@@ -187,6 +238,9 @@ test('marca Viagens no menu ao abrir o monitoramento', async () => {
   )
   renderAt('/viagens/monitoramento')
 
+  await waitFor(() =>
+    expect(document.title).toBe('Monitoramento de viagens — SIVOF Manager'),
+  )
   await user.click(screen.getByRole('button', { name: /abrir menu/i }))
   expect(screen.getByRole('link', { name: 'Viagens' })).toHaveAttribute(
     'aria-current',

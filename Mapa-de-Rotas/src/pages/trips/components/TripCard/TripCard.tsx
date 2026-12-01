@@ -1,6 +1,6 @@
 
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 
 import type { Trip } from '../../types';
 import styles from './TripCard.module.scss';
@@ -8,7 +8,7 @@ import styles from './TripCard.module.scss';
 interface TripCardProps {
   trip: Trip;
   isSelected: boolean;
-  onSelect: (tripId: number) => void;
+  onSelect: (tripId: string) => void;
 }
 
 export function TripCard({
@@ -30,7 +30,7 @@ export function TripCard({
       >
         <span className={styles.top}>
           <span className={styles.title}>
-            Rota #{trip.id}
+            Viagem #{trip.id.slice(0, 8).toUpperCase()}
           </span>
 
           <span className={`${styles.status} ${styles[trip.tone]}`}>

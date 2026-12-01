@@ -1,0 +1,144 @@
+@use '../../../styles/tokens' as *;
+@use '../../../styles/mixins' as *;
+
+.card {
+  display: grid;
+  gap: $space-4;
+  min-width: 0;
+  padding: clamp(0.875rem, 2cqi, 1.25rem);
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  box-shadow: $shadow-subtle;
+}
+
+.header,
+.permissionHeading,
+.footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $space-3;
+}
+
+.header,
+.permissionHeading {
+  padding-bottom: $space-3;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+.header h2,
+.permissionHeading h3 {
+  margin: 0 0 $space-1;
+  color: $color-heading;
+}
+
+.header h2 {
+  font-size: $font-size-card-title;
+}
+
+.permissionHeading h3 {
+  font-size: $font-size-body;
+}
+
+.header p,
+.permissionHeading p,
+.footer p,
+.empty,
+.notice {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+  line-height: $line-height-body;
+}
+
+.form {
+  display: grid;
+  gap: $space-4;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  gap: $space-2;
+  min-width: 0;
+
+  > span {
+    color: $color-text-label;
+    font-size: $font-size-small;
+    font-weight: 600;
+  }
+
+  select,
+  textarea {
+    width: 100%;
+    min-height: $input-height;
+    padding: $space-2 $space-3;
+    color: $color-text;
+    font: inherit;
+    font-size: $font-size-small;
+    background: $color-card;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  small {
+    color: $color-text-muted;
+    font-size: $font-size-xsmall;
+  }
+}
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: $space-3;
+}
+
+.group {
+  display: grid;
+  gap: $space-2;
+  min-width: 0;
+  padding: $space-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+
+  legend {
+    padding: 0 $space-1;
+    color: $color-heading;
+    font-size: $font-size-small;
+    font-weight: 700;
+  }
+}
+
+.notice {
+  padding: $space-3;
+  color: $color-text;
+  background: $color-primary-soft;
+  border-radius: $radius-md;
+}
+
+.footer {
+  align-items: center;
+  padding-top: $space-3;
+  border-top: 1px solid $color-border-subtle;
+}
+
+.empty {
+  padding: $space-4;
+  background: $color-surface;
+  border-radius: $radius-md;
+}

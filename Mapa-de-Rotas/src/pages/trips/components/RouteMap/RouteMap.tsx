@@ -6,7 +6,6 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet';
 import type { Trip } from '../../types';
 import styles from './RouteMap.module.scss';
-import { useTheme } from '@/hooks/useTheme';
 
 const defaultMarkerIcon = new L.Icon({
   iconUrl: markerIcon,
@@ -23,19 +22,23 @@ function FitRoute({ positions }: { positions: LatLngBoundsExpression }) {
 
 interface RouteMapProps { trip: Trip; }
 export function RouteMap({ trip }: RouteMapProps) {
-  const { isDark } = useTheme();
+  if (trip.path.length < 2) {
+    return <div className={styles.mapPanel} role="status">Trajeto planejado ainda não disponível para esta viagem.</div>;
+  }
   const positions: LatLngExpression[] = trip.path;
+  const start = trip.path[0];
+  const end = trip.path[trip.path.length - 1];
   return (
     <div className={styles.mapPanel}>
-      <MapContainer key={trip.id} center={trip.start} zoom={13} scrollWheelZoom className={styles.map}>
+      <MapContainer key={trip.id} center={start} zoom={13} scrollWheelZoom className={styles.map}>
        <TileLayer
   url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
   attribution="&copy; OpenStreetMap contributors"
 />
         <FitRoute positions={positions as LatLngBoundsExpression} />
         <Polyline positions={positions} pathOptions={{ color: '#1769c9', weight: 5, opacity: .85 }} />
-        <Marker position={trip.start} icon={defaultMarkerIcon}><Popup><strong>Origem</strong><br />{trip.from}</Popup></Marker>
-        <Marker position={trip.end} icon={defaultMarkerIcon}><Popup><strong>Destino</strong><br />{trip.to}</Popup></Marker>
+        <Marker position={start} icon={defaultMarkerIcon}><Popup><strong>Origem</strong><br />{trip.from}</Popup></Marker>
+        <Marker position={end} icon={defaultMarkerIcon}><Popup><strong>Destino</strong><br />{trip.to}</Popup></Marker>
       </MapContainer>
       <div className={styles.mapLabel}>Rota #{trip.id} · atualizado {trip.updated}</div>
     </div>

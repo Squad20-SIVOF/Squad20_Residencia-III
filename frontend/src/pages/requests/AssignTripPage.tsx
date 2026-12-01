@@ -15,11 +15,6 @@ import { DriverOption } from './components/DriverOption'
 import { ResourceColumn } from './components/ResourceColumn'
 import { VehicleOption } from './components/VehicleOption'
 import { useTripAssignment } from './hooks/useTripAssignment'
-import {
-  assignmentExampleDrivers,
-  assignmentExampleSpecs,
-  assignmentExampleVehicles,
-} from './services/assignmentExamples'
 import { saveAssignment } from './services/assignmentService'
 import {
   formatPlate,
@@ -69,24 +64,17 @@ export function AssignTripPage() {
   useDocumentTitle('Atribuir veículo e motorista')
   const navigate = useNavigate()
   const { id = '' } = useParams()
-  const { example, request, vehicles, drivers } = useTripAssignment(id)
-  const returnPath = example
-    ? '/viagens/solicitacoes?exemplos=1'
-    : `/viagens/solicitacoes/${encodeURIComponent(id)}`
-  const returnLabel = example
-    ? 'Voltar para as solicitações pendentes'
-    : 'Voltar para os detalhes da solicitação'
+  const { request, vehicles, drivers } = useTripAssignment(id)
+  const returnPath = `/viagens/solicitacoes/${encodeURIComponent(id)}`
+  const returnLabel = 'Voltar para os detalhes da solicitação'
 
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [driverSearch, setDriverSearch] = useState('')
-  const [vehicleId, setVehicleId] = useState(() =>
-    example ? (assignmentExampleVehicles[0]?.id ?? null) : null,
-  )
-  const [driverId, setDriverId] = useState(() =>
-    example ? (assignmentExampleDrivers[0]?.id ?? null) : null,
-  )
+  const [vehicleId, setVehicleId] = useState<string | null>(null)
+  const [driverId, setDriverId] = useState<string | null>(null)
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [returnAt, setReturnAt] = useState('')
 
   const allVehicles = vehicles.status === 'success' ? vehicles.data : []
   const allDrivers = drivers.status === 'success' ? drivers.data : []
@@ -117,13 +105,12 @@ export function AssignTripPage() {
     setSaveStatus('saving')
     setSaveError(null)
     try {
-      if (!example) {
-        await saveAssignment({
-          requestId: id,
-          vehicleId: selectedVehicle.id,
-          driverId: selectedDriver.id,
-        })
-      }
+      await saveAssignment({
+        requestId: id,
+        vehicleId: selectedVehicle.id,
+        driverId: selectedDriver.id,
+        ...(returnAt ? { returnAt: new Date(returnAt).toISOString() } : {}),
+      })
       setSaveStatus('saved')
     } catch (cause) {
       setSaveError(
@@ -149,13 +136,6 @@ export function AssignTripPage() {
         subtitle="Selecione os recursos disponíveis para realizar esta viagem."
         breadcrumb={<BackLink to={returnPath}>{returnLabel}</BackLink>}
       />
-      {example && (
-        <Alert variant="info">
-          Demonstração com veículos e motoristas de exemplo. Nenhuma atribuição será
-          gravada.
-        </Alert>
-      )}
-
       {request.status === 'error' && (
         <StateMessage
           variant="error"
@@ -165,6 +145,15 @@ export function AssignTripPage() {
         />
       )}
       {request.status === 'success' && <AssignmentSummary request={request.data} />}
+      <label>
+        Retorno previsto (preencha se não informado na solicitação)
+        <input
+          type="datetime-local"
+          value={returnAt}
+          onChange={(event) => setReturnAt(event.target.value)}
+          disabled={saveStatus !== 'idle'}
+        />
+      </label>
 
       <div className={styles.columns}>
         <ResourceColumn
@@ -184,7 +173,6 @@ export function AssignTripPage() {
             <VehicleOption
               key={vehicle.id}
               vehicle={vehicle}
-              specifications={example ? assignmentExampleSpecs[vehicle.id] : undefined}
               isSelected={vehicle.id === vehicleId}
               onSelect={setVehicleId}
             />
@@ -221,12 +209,11 @@ export function AssignTripPage() {
           variant="success"
           action={
             <Link to={returnPath} className={styles.noticeLink}>
-              {example ? 'Ver solicitações pendentes' : 'Ver detalhes da solicitação'}
+              Ver detalhes da solicitação
             </Link>
           }
         >
-          Atribuição registrada (demonstrativo): {vehicleLabel} com {selectedDriver?.name}
-          . A seleção vale só nesta tela.
+          Viagem agendada: {vehicleLabel} com {selectedDriver?.name}.
         </Alert>
       )}
 

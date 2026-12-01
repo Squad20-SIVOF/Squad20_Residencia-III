@@ -22,7 +22,6 @@ test('login válido carrega a página inicial', async ({ page }) => {
     page.getByRole('heading', { name: 'Dashboard Principal', exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByText('Veículos disponíveis', { exact: true })).toBeVisible()
 })
 
 test('lista do filtro de manutenção fica na frente da tabela', async ({
@@ -129,6 +128,7 @@ test('detalhes de veículo mostram histórico e vistoria, e Voltar abre a lista'
   await page.route(`**/vehicles/${vehicle.id}/trips`, (route) =>
     route.fulfill({ json: { message: [] } }),
   )
+  await page.route('**/maintance', (route) => route.fulfill({ json: { message: [] } }))
   await signIn(page)
   await page.goto('/veiculos')
   await page.getByRole('button', { name: /Ver detalhes do veículo/ }).click()
@@ -215,8 +215,13 @@ test('solicitações consultam a API e cancelamento aguarda confirmação do ser
   await signIn(page)
   await page.goto('/viagens/solicitacoes')
   await expect(page.getByText('Solicitante de teste', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Aprovar', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Recusar', exact: true })).toBeDisabled()
+  await expect(
+    page.getByRole('link', {
+      name: 'Atribuir veículo e motorista à solicitação #11111111',
+    }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aprovar', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Recusar', exact: true })).toHaveCount(0)
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true)

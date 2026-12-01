@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Alert } from '@/components/Alert'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { classNames } from '@/utils/classNames'
 import { readPhoto } from '@/utils/photo'
 import styles from './VehicleForm.module.scss'
@@ -28,6 +29,8 @@ interface Props {
   onBackToList?: () => void
 }
 export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) {
+  const user = useSessionUser()
+  const canReadSuppliers = user?.permissoes.includes('fornecedores:ler') ?? false
   const title = vehicle ? 'Editar veículo' : 'Cadastrar veículo'
   useDocumentTitle(title)
   const [values, setValues] = useState({
@@ -45,6 +48,7 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
     teto_gasto_mensal: vehicle?.monthlyCap == null ? '' : String(vehicle.monthlyCap),
   })
   const [fleet, setFleet] = useState<Fleet>(vehicle?.fleet ?? 'Não informada')
+  const [supplierId, setSupplierId] = useState(vehicle?.supplierId ?? '')
   const [exclusiveSvo, setExclusiveSvo] = useState(vehicle?.exclusiveSvo ?? false)
   const [available, setAvailable] = useState(true)
   const [checklist, setChecklist] = useState(vehicle?.inspectionChecklist ?? [])
@@ -54,6 +58,16 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
   const [photoError, setPhotoError] = useState('')
   const [readingPhoto, setReadingPhoto] = useState(false)
   const vehicleId = vehicle?.id
+  const loadSuppliers = useCallback(async () => {
+    if (!canReadSuppliers)
+      return { canRead: false, rows: [] as { id: string; nome: string }[] }
+    const { message } = await api<{ message: { id: string; nome: string }[] }>(
+      '/fornecedores',
+    )
+    return { canRead: true, rows: message }
+  }, [canReadSuppliers])
+  const supplierRequest = useAsync(loadSuppliers)
+  const supplierData = supplierRequest.status === 'success' ? supplierRequest.data : null
   const needsPhoto = vehicle?.hasPhoto === true && vehicle.photo === undefined
   const loadPhoto = useCallback(async () => {
     if (!vehicleId || !needsPhoto) return null
@@ -100,6 +114,7 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
         capacidade_maxima: Number(values.capacidade_maxima),
         quilometragem: Number(values.quilometragem),
         ultimo_km_alertado: vehicle?.lastAlertedKm ?? 0,
+        ...(supplierData?.canRead && { fornecedor_id: supplierId || null }),
         teto_gasto_mensal:
           values.teto_gasto_mensal === '' ? undefined : Number(values.teto_gasto_mensal),
       }
@@ -201,6 +216,20 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
                     if (value !== 'SVO') setExclusiveSvo(false)
                   }}
                 />
+                {supplierData?.canRead && (
+                  <SelectField
+                    label="Fornecedor (opcional)"
+                    value={supplierId}
+                    options={[
+                      { value: '', label: 'Sem fornecedor' },
+                      ...(supplierData.rows ?? []).map((supplier) => ({
+                        value: supplier.id,
+                        label: supplier.nome,
+                      })),
+                    ]}
+                    onChange={setSupplierId}
+                  />
+                )}
               </fieldset>
             </div>
           </Card>

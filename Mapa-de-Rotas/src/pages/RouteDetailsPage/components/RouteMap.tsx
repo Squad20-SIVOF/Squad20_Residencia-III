@@ -29,14 +29,19 @@ function FitRoute({ positions }: { positions: LatLngBoundsExpression }) {
 }
 
 export function RouteMap({ trip }: { trip: Trip }) {
+  if (trip.path.length < 2) {
+    return <section className={styles.mapSection} role="status">Trajeto planejado ainda não disponível para esta viagem.</section>;
+  }
   const positions: LatLngExpression[] = trip.path;
+  const start = trip.path[0];
+  const end = trip.path[trip.path.length - 1];
 
   return (
     <section className={styles.mapSection} aria-label={`Mapa da rota ${trip.id}`}>
       <div className={styles.map}>
         <MapContainer
           key={trip.id}
-          center={trip.start}
+          center={start}
           zoom={13}
           scrollWheelZoom
           className={styles.leafletMap}
@@ -50,10 +55,10 @@ export function RouteMap({ trip }: { trip: Trip }) {
             positions={positions}
             pathOptions={{ color: '#1769c9', weight: 5, opacity: .85  }}
           />
-          <Marker position={trip.start} icon={routeMarker}>
+          <Marker position={start} icon={routeMarker}>
             <Popup><strong>Origem:</strong> {trip.from}</Popup>
           </Marker>
-          <Marker position={trip.end} icon={routeMarker}>
+          <Marker position={end} icon={routeMarker}>
             <Popup><strong>Destino:</strong> {trip.to}</Popup>
           </Marker>
         </MapContainer>

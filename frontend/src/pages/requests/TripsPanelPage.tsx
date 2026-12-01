@@ -142,9 +142,6 @@ export function TripsPanelPage() {
             />
           )}
         </div>
-        <p className={styles.demoNote}>
-          Demonstração: as rotas abaixo são exemplos até a integração com o rastreamento.
-        </p>
         {renderTrips()}
       </section>
     </div>

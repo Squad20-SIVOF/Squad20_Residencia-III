@@ -133,31 +133,15 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-test('abre a atribuição de exemplo pelo card sem consultar recursos reais', async () => {
-  const user = userEvent.setup()
+test('não oferece atribuição de exemplo quando não há solicitações reais', async () => {
   renderAt('/viagens/solicitacoes')
 
-  await user.click(
-    await screen.findByRole('link', {
-      name: 'Atribuir veículo e motorista à solicitação #2401',
-    }),
-  )
+  expect(await screen.findByText('Nenhuma solicitação pendente.')).toBeVisible()
   expect(
-    await screen.findByRole('heading', { name: 'Solicitação #2401 · Logística' }),
-  ).toBeVisible()
-  expect(screen.getByText('Equipamentos · 120 kg · 4 caixas')).toBeVisible()
-  expect(within(vehicleColumn()).getAllByRole('radio')).toHaveLength(3)
-  expect(within(driverColumn()).getAllByRole('radio')).toHaveLength(3)
-  expect(screen.getByRole('radio', { name: 'Fiat Fiorino' })).toBeChecked()
-  expect(screen.getByRole('radio', { name: 'Ana Martins' })).toBeChecked()
+    screen.queryByRole('link', { name: /Atribuir veículo e motorista/ }),
+  ).not.toBeInTheDocument()
   expect(getAvailableVehicles).not.toHaveBeenCalled()
   expect(getAvailableDrivers).not.toHaveBeenCalled()
-  expect(api).not.toHaveBeenCalledWith('/solicitacoes/exemplo-2401')
-
-  await user.click(screen.getByRole('link', { name: 'Cancelar' }))
-  expect(
-    await screen.findByRole('heading', { name: 'Descrição da Solicitação #2401' }),
-  ).toBeVisible()
 })
 
 test('mostra o resumo da solicitação real e os recursos disponíveis', async () => {
@@ -261,7 +245,7 @@ test('filtra veículos por modelo ou placa e motoristas por nome ou CNH', async 
   expect(screen.queryByRole('radio', { name: 'Rafael Costa' })).not.toBeInTheDocument()
 })
 
-test('confirma, avisa que é demonstrativo e volta para os detalhes', async () => {
+test('confirma o agendamento e volta para os detalhes', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true })
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   renderAt()
@@ -270,7 +254,7 @@ test('confirma, avisa que é demonstrativo e volta para os detalhes', async () =
   await user.click(await screen.findByRole('radio', { name: 'João da Silva' }))
   await user.click(confirmButton())
 
-  const message = await screen.findByText(/Atribuição registrada \(demonstrativo\)/)
+  const message = await screen.findByText(/Viagem agendada:/)
   expect(message.closest('[role="status"]')).not.toBeNull()
   expect(message).toHaveTextContent('Fiat Ducato · QRS3T45 com João da Silva')
   expect(saveAssignment).toHaveBeenCalledWith({

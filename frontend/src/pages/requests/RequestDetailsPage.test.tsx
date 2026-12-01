@@ -28,6 +28,12 @@ beforeEach(() => {
   status = 'Pendente'
   fail = false
   editable = false
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.com',
+    permissoes: ['solicitacoes:ler-proprias'],
+  })
   vi.mocked(api).mockImplementation(async (_path, options) => {
     if (options?.method === 'PATCH') {
       if (fail) throw new Error('Viagem em andamento impede cancelamento')
@@ -93,8 +99,9 @@ test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
-  await userEvent.clear(screen.getByLabelText('Categoria'))
-  await userEvent.type(screen.getByLabelText('Categoria'), 'administrativa')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
+  expect(screen.queryByRole('option', { name: 'Selecione...' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
   await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`, {
@@ -131,6 +138,33 @@ test('sem permissão de gerenciar viagens o botão de atribuir não aparece', as
   expect(
     screen.queryByRole('link', { name: 'Atribuir veículo e motorista' }),
   ).not.toBeInTheDocument()
+})
+test('recusa exige motivo e só mostra o status confirmado pela API', async () => {
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'gestor',
+    nome: 'Gestor',
+    email: 'gestor@example.com',
+    permissoes: ['viagens:gerenciar'],
+  })
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path === `/solicitacoes/${id}/recusar`) {
+      status = 'Recusada'
+      return {} as never
+    }
+    return { message: record() } as never
+  })
+  mount()
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Recusar solicitação' }),
+  )
+  expect(screen.getByRole('button', { name: 'Confirmar recusa' })).toBeDisabled()
+  await userEvent.type(screen.getByLabelText('Motivo da recusa'), 'Sem disponibilidade')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }))
+  expect(await screen.findByText('Recusada')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}/recusar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ motivo: 'Sem disponibilidade' }),
+  })
 })
 vi.mock('@/service/authService', () => ({
   currentUser: vi.fn<typeof currentUser>(),

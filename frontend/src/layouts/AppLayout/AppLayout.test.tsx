@@ -78,13 +78,7 @@ test('mostra a marca SIVOF Manager e o rodapé do menu', async () => {
 test('sem permissões mostra só os itens livres', async () => {
   await renderLayout(makeUser([]))
 
-  expect(navLinks().map((link) => link.textContent)).toEqual([
-    'Início',
-    'Manutenções',
-    'Viagens',
-    'Relatórios',
-    'Perfil',
-  ])
+  expect(navLinks().map((link) => link.textContent)).toEqual(['Perfil'])
 })
 
 test('cada permissão libera o seu item', async () => {
@@ -102,9 +96,6 @@ test('cada permissão libera o seu item', async () => {
     'Veículos',
     'Motoristas',
     'Abastecimentos',
-    'Manutenções',
-    'Viagens',
-    'Relatórios',
     'Perfil',
     'Usuários e permissões',
   ])
@@ -121,7 +112,7 @@ test('marca o item da rota atual como ativo', async () => {
 })
 
 test('recolhe e expande o menu, guardando a escolha na sessão', async () => {
-  const { events, unmount } = await renderLayout(makeUser([]))
+  const { events, unmount } = await renderLayout(makeUser(['veiculos:ler']))
 
   const collapse = collapseToggle('Recolher menu lateral')
   expect(collapse).toHaveAttribute('aria-expanded', 'true')
@@ -140,7 +131,7 @@ test('recolhe e expande o menu, guardando a escolha na sessão', async () => {
   expect(sessionStorage.getItem('sivof:menu-recolhido')).toBe('1')
 
   unmount()
-  const reopened = await renderLayout(makeUser([]))
+  const reopened = await renderLayout(makeUser(['veiculos:ler']))
   await reopened.events.click(collapseToggle('Expandir menu lateral'))
 
   expect(collapseToggle('Recolher menu lateral')).toBeInTheDocument()

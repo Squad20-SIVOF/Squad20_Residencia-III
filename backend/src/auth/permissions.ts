@@ -1,4 +1,8 @@
 export const PERMISSIONS = [
+  "fornecedores:ler",
+  "fornecedores:gerenciar",
+  "multas:ler",
+  "multas:gerenciar",
   "veiculos:vistoriar-proprios",
   "abastecimentos:criar-proprio",
   "abastecimentos:ler",
@@ -20,6 +24,7 @@ export const PERMISSIONS = [
   "svo:ler",
   "solicitacoes:criar",
   "solicitacoes:ler-proprias",
+  "solicitacoes:ler-setor",
   "viagens:ler-proprias",
   "viagens:gerenciar",
   "viagens:atualizar-proprias",
