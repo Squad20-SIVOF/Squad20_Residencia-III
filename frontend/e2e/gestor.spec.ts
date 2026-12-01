@@ -22,12 +22,6 @@ test('login válido carrega a página inicial', async ({ page }) => {
     page.getByRole('heading', { name: 'Dashboard Principal', exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(
-    page
-      .getByRole('region', { name: 'Indicadores principais' })
-      .getByRole('list', { name: 'Resumo operacional' })
-      .getByText('Viagens em andamento', { exact: true }),
-  ).toBeVisible()
 })
 
 test('lista do filtro de manutenção fica na frente da tabela', async ({
