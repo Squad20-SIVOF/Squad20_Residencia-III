@@ -1,5 +1,5 @@
 import { chooseOption } from '@/test/chooseOption'
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -110,21 +110,19 @@ async function fillAndSubmit(
   user: ReturnType<typeof userEvent.setup>,
   beforeSubmit?: () => void,
 ) {
-  await user.type(await screen.findByLabelText('Origem'), 'Praça Fausto Cardoso, Aracaju')
-  await user.type(
-    await screen.findByLabelText('Destino'),
-    'Hospital de Urgência de Sergipe',
-  )
+  await screen.findByLabelText('Origem')
+  const fill = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+  fill('Origem', 'Praça Fausto Cardoso, Aracaju')
+  fill('Destino', 'Hospital de Urgência de Sergipe')
   await user.click(screen.getByRole('button', { name: 'Calcular rota real' }))
   await screen.findByText(/km ·/)
-  await user.type(screen.getByLabelText('Data da solicitação'), '31122099')
-  await user.type(screen.getByLabelText('Horário de saída'), '0830')
-  await user.type(screen.getByLabelText('Horário retorno previsto'), '1200')
-  await user.type(screen.getByLabelText('Nº de passageiros'), '2')
-  await user.type(
-    screen.getByLabelText('Motivo da solicitação'),
-    'Transporte de equipe para coleta.',
-  )
+  fill('Data da solicitação', '31/12/2099')
+  fill('Horário de saída', '08:30')
+  fill('Horário retorno previsto', '12:00')
+  fill('Nº de passageiros', '2')
+  fill('Motivo da solicitação', 'Transporte de equipe para coleta.')
   await user.click(screen.getByRole('checkbox', { name: 'Marcar como importante' }))
   beforeSubmit?.()
   await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))

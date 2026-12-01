@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -281,10 +281,22 @@ test('seleção funciona pelo teclado', async () => {
   const user = userEvent.setup()
   renderAt()
 
-  const ducato = await screen.findByRole('radio', { name: 'Fiat Ducato' })
-  ducato.focus()
-  await user.keyboard(' ')
+  const heading = await screen.findByRole('heading', {
+    name: 'Atribuir veículo e motorista',
+  })
+  await waitFor(() => expect(heading).toHaveFocus())
+  const ducato = screen.getByRole('radio', { name: 'Fiat Ducato' })
+  screen.getByRole('searchbox', { name: 'Buscar veículo' }).focus()
+  await user.tab()
+  expect(ducato).toHaveFocus()
+  await user.keyboard('[Space]')
   expect(ducato).toBeChecked()
+
+  const hb20 = screen.getByRole('radio', { name: 'Hyundai HB20' })
+  await user.keyboard('[ArrowDown]')
+  expect(hb20).toHaveFocus()
+  expect(hb20).toBeChecked()
+  expect(ducato).not.toBeChecked()
 })
 
 test('filtra veículos por modelo ou placa e motoristas por nome ou CNH', async () => {
