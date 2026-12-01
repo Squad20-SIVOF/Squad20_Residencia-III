@@ -1,6 +1,6 @@
 # Setup local de roteamento
 
-O modo leve usa a API pública do Nominatim para geocodificar e executa apenas o OSRM local para calcular rotas na malha de Sergipe. Assim, evita importar e manter um banco Nominatim local. A API pública é gratuita, mas tem capacidade limitada e pode enviar endereços consultados a um serviço externo. O backend limita as buscas a uma por segundo e guarda resultados em memória. Não há autocomplete. Confira a política oficial antes de publicar: https://operations.osmfoundation.org/policies/nominatim/.
+O modo de teste pode usar as APIs públicas do Nominatim e do OSRM, sem executar containers. Assim, evita importar os dados do mapa localmente. As APIs são gratuitas, têm capacidade limitada, podem enviar endereços e coordenadas a serviços externos e não oferecem garantia de disponibilidade. O backend limita cada integração pública a uma chamada por segundo e mantém cache em memória para geocodificação. Use apenas para desenvolvimento e testes; não dependa dos servidores de demonstração em produção. Confira as [regras do Nominatim](https://operations.osmfoundation.org/policies/nominatim/) e as [regras do servidor de demonstração OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server).
 
 O setup continua permitindo Nominatim próprio, caso necessário. A Geofabrik publica o recorte OpenStreetMap do Nordeste, atualmente com aproximadamente 426 MB; o setup usa a malha oficial do IBGE para recortar somente Sergipe. Os dados derivados ficam fora do Git.
 

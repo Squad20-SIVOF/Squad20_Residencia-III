@@ -19,11 +19,20 @@ const geocodingCache = new Map<
   { latitude: number; longitude: number; label: string }
 >();
 let nextGeocodingRequestAt = 0;
+let nextPublicRoutingRequestAt = 0;
 
 const waitForPublicGeocoderSlot = async () => {
   const now = Date.now();
   const requestAt = Math.max(now, nextGeocodingRequestAt);
   nextGeocodingRequestAt = requestAt + 1100;
+  if (requestAt > now)
+    await new Promise((resolve) => setTimeout(resolve, requestAt - now));
+};
+
+const waitForPublicRoutingSlot = async () => {
+  const now = Date.now();
+  const requestAt = Math.max(now, nextPublicRoutingRequestAt);
+  nextPublicRoutingRequestAt = requestAt + 1100;
   if (requestAt > now)
     await new Promise((resolve) => setTimeout(resolve, requestAt - now));
 };
@@ -125,6 +134,8 @@ const calculate = async (
   url.searchParams.set("overview", "full");
   url.searchParams.set("geometries", "geojson");
   url.searchParams.set("steps", "false");
+  if (base.hostname === "router.project-osrm.org")
+    await waitForPublicRoutingSlot();
   const response = await fetchJson<OsrmResponse>(url, "cálculo de rotas");
   const route = response.routes?.[0];
   if (response.code !== "Ok" || !route || route.geometry.coordinates.length < 2)
