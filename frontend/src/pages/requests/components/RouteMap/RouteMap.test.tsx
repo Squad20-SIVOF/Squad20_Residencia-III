@@ -119,7 +119,9 @@ test('mostra o carregamento do mapa até o Leaflet terminar de buscar os blocos'
 })
 
 test('com progresso, posiciona o marcador na geometria recebida', () => {
-  const { rerender } = render(<RouteMap label="Mapa do veículo" points={SAMPLE_ROUTE} progress={0.5} />)
+  const { rerender } = render(
+    <RouteMap label="Mapa do veículo" points={SAMPLE_ROUTE} progress={0.5} />,
+  )
 
   expect(markerPositions()).toEqual([ORIGIN, DESTINATION, ORIGIN])
   const vehicle = vi.mocked(L.marker).mock.results[2]?.value as unknown as {

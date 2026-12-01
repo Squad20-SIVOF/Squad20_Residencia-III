@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { searchAddresses } from '../../services/routeService'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -56,34 +56,34 @@ export function RouteCard({
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null)
   const activeQuery = activeField === 'origin' ? origin : destination
 
-  useEffect(() => {
-    if (!activeField || activeQuery.trim().length < 3) {
+  const search = useCallback(
+    async (field: 'origin' | 'destination') => {
+      setSearching(true)
       setOptions([])
-      return
-    }
+      setSearchMessage('')
+      try {
+        const results = await searchAddresses(field === 'origin' ? origin : destination)
+        setOptions(results)
+        if (!results.length)
+          setSearchMessage(
+            'Nenhum endereço encontrado em Sergipe. Informe rua, número e município.',
+          )
+      } catch (error) {
+        setSearchMessage(
+          error instanceof Error ? error.message : 'Não foi possível buscar endereços.',
+        )
+      } finally {
+        setSearching(false)
+      }
+    },
+    [origin, destination],
+  )
+
+  useEffect(() => {
+    if (!activeField || activeQuery.trim().length < 3) return
     const timer = window.setTimeout(() => void search(activeField), 500)
     return () => window.clearTimeout(timer)
-  }, [activeField, activeQuery])
-
-  async function search(field: 'origin' | 'destination') {
-    setSearching(true)
-    setOptions([])
-    setSearchMessage('')
-    try {
-      const results = await searchAddresses(field === 'origin' ? origin : destination)
-      setOptions(results)
-      if (!results.length)
-        setSearchMessage(
-          'Nenhum endereço encontrado em Sergipe. Informe rua, número e município.',
-        )
-    } catch (error) {
-      setSearchMessage(
-        error instanceof Error ? error.message : 'Não foi possível buscar endereços.',
-      )
-    } finally {
-      setSearching(false)
-    }
-  }
+  }, [activeField, activeQuery, search])
 
   return (
     <section className={classNames(styles.route, className)} aria-labelledby={titleId}>
@@ -181,8 +181,10 @@ export function RouteCard({
             )}
           </div>
         </div>
-        {searching && <p role="status">Buscando endereços em Sergipe...</p>}
-        {searchMessage && <p role="status">{searchMessage}</p>}
+        {searching && (
+          <output aria-live="polite">Buscando endereços em Sergipe...</output>
+        )}
+        {searchMessage && <output aria-live="polite">{searchMessage}</output>}
         <Button
           variant="secondary"
           className={styles.routeButton}

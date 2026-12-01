@@ -7,7 +7,12 @@ import { routePlanSchema } from "../../middleware/validations/schemas/routeSchem
 import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
-type PhotonResponse = { features: Array<{ properties: Record<string, string>; geometry: { coordinates: [number, number] } }> };
+type PhotonResponse = {
+  features: Array<{
+    properties: Record<string, string>;
+    geometry: { coordinates: [number, number] };
+  }>;
+};
 type OsrmResponse = {
   code: string;
   routes?: Array<{
@@ -265,19 +270,39 @@ const searchAddresses = (body: unknown, userId?: string) =>
     url.searchParams.set("limit", "8");
     url.searchParams.set("lang", "default");
     url.searchParams.set("bbox", "-38.2383,-11.5624,-36.3959,-9.515");
-    const results = await fetchJson<PhotonResponse>(url, "sugestões de endereço");
-    const matches = results.features.filter((f) => {
-      const [longitude, latitude] = f.geometry.coordinates;
+    const results = await fetchJson<PhotonResponse>(
+      url,
+      "sugestões de endereço",
+    );
+    const matches = results.features.filter((feature) => {
+      const [longitude, latitude] = feature.geometry.coordinates;
       return isInsideSergipe(latitude, longitude);
     });
-    const addresses = [...new Set(matches.map((f) => {
-      const p = f.properties;
-      return [p.name, p.housenumber, p.street, p.suburb, p.city, p.state].filter(Boolean).join(", ");
-    }))];
+    const addresses = [
+      ...new Set(
+        matches.map((feature) => {
+          const properties = feature.properties;
+          return [
+            properties.name,
+            properties.housenumber,
+            properties.street,
+            properties.suburb,
+            properties.city,
+            properties.state,
+          ]
+            .filter(Boolean)
+            .join(", ");
+        }),
+      ),
+    ];
     for (let i = 0; i < matches.length; i++) {
       const [longitude, latitude] = matches[i]!.geometry.coordinates;
       const label = addresses[i]!;
-      geocodingCache.set(label.toLocaleLowerCase("pt-BR"), { latitude, longitude, label });
+      geocodingCache.set(label.toLocaleLowerCase("pt-BR"), {
+        latitude,
+        longitude,
+        label,
+      });
     }
     while (geocodingCache.size > 500)
       geocodingCache.delete(geocodingCache.keys().next().value!);

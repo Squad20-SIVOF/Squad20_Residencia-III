@@ -16,12 +16,15 @@ jest.mock("./requestModel", () => ({
 const id = "11111111-1111-4111-8111-111111111111";
 const vehicle = "22222222-2222-4222-8222-222222222222";
 const driver = "33333333-3333-4333-8333-333333333333";
+const departure = new Date(Date.now() + 24 * 60 * 60 * 1000);
 const input = {
   origem: "Fundação",
   destino: "Hospital",
   setor: "Administrativo",
-  data_necessidade: "2026-12-01T08:00:00-03:00",
-  data_retorno_prevista: "2026-12-01T12:00:00-03:00",
+  data_necessidade: departure.toISOString(),
+  data_retorno_prevista: new Date(
+    departure.getTime() + 4 * 60 * 60 * 1000,
+  ).toISOString(),
   numero_passageiros: 2,
   motivo: "Transporte institucional",
   flag_urgencia: false,
