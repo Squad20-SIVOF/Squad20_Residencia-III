@@ -17,7 +17,10 @@ function segmentLength(start: GeoPoint, end: GeoPoint): number {
 }
 
 /** Ponto a uma fração `progress` (0 a 1) do comprimento total do trajeto. */
-export function getPointAlongRoute(points: GeoPoint[], progress: number): GeoPoint | null {
+export function getPointAlongRoute(
+  points: GeoPoint[],
+  progress: number,
+): GeoPoint | null {
   const first = points[0]
   const last = points[points.length - 1]
   if (!first || !last) return null
