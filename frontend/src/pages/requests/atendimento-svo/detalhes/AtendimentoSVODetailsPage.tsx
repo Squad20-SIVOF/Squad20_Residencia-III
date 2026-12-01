@@ -206,8 +206,7 @@ export function AtendimentoSVODetailsPage() {
               className={`${layout.assignment} ${styles.assignment}`}
               action={
                 <ButtonLink
-                  variant="secondary"
-                  className={layout.assign}
+                  variant="primary-outline"
                   to={svoAssignmentPath(id)}
                   aria-label="Atribuir veículo e motorista"
                   iconStart={<Car size={16} />}

@@ -14,6 +14,18 @@
   }
 }
 
+.requestActions {
+  @container (width < 36rem) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+
+    > :is(a, button) {
+      padding-inline: $space-2;
+      white-space: normal;
+    }
+  }
+}
+
 .editForm {
   display: grid;
   gap: $space-3;

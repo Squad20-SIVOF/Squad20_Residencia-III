@@ -17,7 +17,6 @@ import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { useCanAssignTrip } from '../../hooks/useCanAssignTrip'
 import { TripRoutePreview } from '../../components/TrackedTripMap'
 import {
   cancelRequest,
@@ -98,11 +97,34 @@ function RequestActions({
           {error}
         </p>
       )}
-      <div className={styles.actions}>
+      <div className={`${styles.actions} ${styles.requestActions}`}>
+        {canDecide && request.status === 'Pendente' && (
+          <>
+            <ButtonLink
+              to={'/viagens/solicitacoes/' + encodeURIComponent(request.id) + '/atribuir'}
+              variant="success"
+              iconStart={<Check size={16} />}
+            >
+              Aprovar
+            </ButtonLink>
+            <Button
+              variant="danger-outline"
+              iconStart={<X size={16} />}
+              disabled={saving}
+              onClick={() => {
+                setRejecting(true)
+                setCancelling(false)
+                setEditing(false)
+                setError('')
+              }}
+            >
+              Recusar
+            </Button>
+          </>
+        )}
         {request.pode_editar && (
           <Button
             variant="secondary"
-            className={layout.neutral}
             iconStart={<Pencil size={16} />}
             disabled={saving}
             onClick={() => {
@@ -112,7 +134,7 @@ function RequestActions({
               setError('')
             }}
           >
-            Editar solicitação
+            Editar
           </Button>
         )}
         {request.pode_cancelar && !canDecide && (
@@ -127,32 +149,6 @@ function RequestActions({
             }}
           >
             Cancelar solicitação
-          </Button>
-        )}
-        {canDecide && request.status === 'Pendente' && (
-          <ButtonLink
-            to={'/viagens/solicitacoes/' + encodeURIComponent(request.id) + '/atribuir'}
-            variant="secondary"
-            className={layout.positive}
-            iconStart={<Check size={16} />}
-          >
-            Aprovar
-          </ButtonLink>
-        )}
-        {canDecide && request.status === 'Pendente' && (
-          <Button
-            variant="secondary"
-            className={layout.negative}
-            iconStart={<X size={16} />}
-            disabled={saving}
-            onClick={() => {
-              setRejecting(true)
-              setCancelling(false)
-              setEditing(false)
-              setError('')
-            }}
-          >
-            Recusar solicitação
           </Button>
         )}
       </div>
@@ -206,8 +202,7 @@ function RequestActions({
           <div className={styles.actions}>
             <Button
               type="submit"
-              variant={cancelling || rejecting ? 'danger' : 'secondary'}
-              className={cancelling || rejecting ? undefined : layout.positive}
+              variant={cancelling || rejecting ? 'danger' : 'success'}
               iconStart={cancelling || rejecting ? <X size={16} /> : <Check size={16} />}
               isLoading={saving}
               disabled={
@@ -242,13 +237,11 @@ export function RequestDetailsPage() {
   useDocumentTitle('Detalhes da solicitação')
   const { id = '' } = useParams()
   const user = useSessionUser()
-  const managesTrips = user?.permissoes.includes('viagens:gerenciar')
+  const managesTrips = user?.permissoes.includes('viagens:gerenciar') ?? false
   const sectorReader = user?.permissoes.includes('solicitacoes:ler-setor')
   const load = useCallback(() => getRequestDetails(id), [id])
   const result = useAsync(load)
-  const assignmentPermission = useCanAssignTrip()
-  const canAssign = assignmentPermission.status === 'success' && assignmentPermission.data
-  if (result.status === 'loading' || assignmentPermission.status === 'loading')
+  if (result.status === 'loading')
     return <PageSkeleton layout="requestDetails" label="Carregando solicitação" />
 
   const request = result.status === 'success' ? result.data : null
@@ -367,11 +360,10 @@ export function RequestDetailsPage() {
               title="Veículo atribuído"
               className={layout.assignment}
               action={
-                canAssign &&
+                managesTrips &&
                 request.status === 'Pendente' && (
                   <ButtonLink
-                    variant="secondary"
-                    className={layout.assign}
+                    variant="primary-outline"
                     to={`/viagens/solicitacoes/${encodeURIComponent(id)}/atribuir`}
                     aria-label="Atribuir veículo e motorista"
                     iconStart={<Car size={16} />}
@@ -443,14 +435,14 @@ export function RequestDetailsPage() {
                 </p>
               )}
             </Card>
-            {((canAssign && request.status === 'Pendente') ||
+            {((managesTrips && request.status === 'Pendente') ||
               request.pode_editar ||
-              (request.pode_cancelar && !canAssign)) && (
+              (request.pode_cancelar && !managesTrips)) && (
               <RequestActions
                 key={request.id}
                 request={request}
                 reload={result.reload}
-                canDecide={canAssign}
+                canDecide={managesTrips}
               />
             )}
           </section>

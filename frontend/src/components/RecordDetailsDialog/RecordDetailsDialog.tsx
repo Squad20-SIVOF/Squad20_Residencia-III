@@ -45,12 +45,7 @@ export function RecordDetailsDialog({
       footer={
         <footer className={styles.detailsFooter}>
           {onDelete && (
-            <Button
-              className={styles.deleteDetails}
-              variant="danger"
-              disabled={deleting}
-              onClick={onDelete}
-            >
+            <Button variant="danger-outline" disabled={deleting} onClick={onDelete}>
               {deleting ? 'Excluindo...' : 'Excluir'}
             </Button>
           )}

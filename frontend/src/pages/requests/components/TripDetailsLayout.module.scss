@@ -1,43 +1,4 @@
 @use '@/styles/tokens' as *;
-@use '@/styles/mixins' as *;
-@use '@/styles/dark';
-
-:is(a, button).positive {
-  color: $color-on-primary;
-  background-color: light-dark(#2e7d32, dark.$success-fill);
-
-  &:not(:disabled) {
-    @include hover {
-      background-color: light-dark(#256629, dark.$success-fill);
-    }
-  }
-}
-
-button.negative {
-  color: $color-danger;
-  background-color: $color-card;
-  border-color: $color-danger;
-
-  &:not(:disabled) {
-    @include hover {
-      background-color: $color-danger-soft;
-    }
-  }
-}
-
-:is(a, button).neutral {
-  background-color: $color-surface;
-}
-
-a.assign {
-  color: $color-primary;
-  background-color: $color-card;
-  border-color: $color-primary;
-
-  @include hover {
-    background-color: $color-primary-soft;
-  }
-}
 
 .page {
   display: grid;

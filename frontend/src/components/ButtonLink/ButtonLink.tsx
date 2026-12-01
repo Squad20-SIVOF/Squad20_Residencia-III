@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom'
 import type { LinkProps } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { classNames } from '@/utils/classNames'
+import type { ButtonVariant } from '../Button/Button'
 import buttonStyles from '../Button/Button.module.scss'
 
 export interface ButtonLinkProps extends LinkProps {
   children: ReactNode
-  variant?: 'primary' | 'secondary'
+  variant?: ButtonVariant
   isFullWidth?: boolean
   iconStart?: ReactNode
 }

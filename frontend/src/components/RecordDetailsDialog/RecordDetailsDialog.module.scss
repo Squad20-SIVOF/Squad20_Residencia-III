@@ -169,16 +169,6 @@ dialog.detailsDialog {
   margin-inline-start: auto;
 }
 
-.detailsFooter .deleteDetails {
-  color: $color-danger;
-  background: $color-danger-soft;
-
-  &:not(:disabled):hover {
-    color: $color-on-primary;
-    background: $color-danger-fill;
-  }
-}
-
 .detailVehicle > div {
   min-width: 0;
 }

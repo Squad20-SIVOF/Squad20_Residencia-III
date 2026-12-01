@@ -111,13 +111,6 @@
   a.rowAction {
     min-width: max-content;
     padding-inline: $space-3;
-    color: $color-text;
-    background-color: $color-surface;
-
-    @include hover {
-      color: $color-primary;
-      background-color: $color-surface;
-    }
   }
 }
 

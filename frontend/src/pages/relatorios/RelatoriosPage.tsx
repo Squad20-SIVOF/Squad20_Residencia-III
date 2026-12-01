@@ -226,15 +226,14 @@ export function RelatoriosPage() {
                 </div>
                 <div className={styles.export}>
                   <Button
-                    variant="secondary"
-                    className={styles.pdf}
+                    variant="danger-outline"
                     onClick={() => exportPdf(name)}
                     aria-label={`Exportar relatório de ${name} em PDF`}
                   >
                     PDF
                   </Button>
                   <Button
-                    className={styles.excel}
+                    variant="success"
                     onClick={() => exportCsv(name)}
                     aria-label={`Exportar relatório de ${name} para Excel (CSV)`}
                   >
