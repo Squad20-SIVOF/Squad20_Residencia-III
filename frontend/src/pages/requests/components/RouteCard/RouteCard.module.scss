@@ -52,8 +52,11 @@
 
 .suggestions {
   position: absolute;
-  z-index: 1100;
-  width: min(34rem, calc(100vw - 2rem));
+  z-index: 1200;
+  top: calc(100% + $space-1);
+  right: 0;
+  left: 0;
+  width: 100%;
   max-height: 15rem;
   overflow-y: auto;
   padding: $space-1;
@@ -65,6 +68,12 @@
   box-shadow: $shadow-card;
 }
 
+.fieldWrapper {
+  position: relative;
+  grid-column: 2;
+  min-width: 0;
+}
+
 .suggestions button {
   width: 100%;
   padding: $space-2;
@@ -72,7 +81,14 @@
   color: $color-text;
   background: transparent;
   border: 0;
+  border-radius: $radius-sm;
   cursor: pointer;
+}
+
+.suggestions button:hover,
+.suggestions button:focus-visible {
+  background-color: $color-primary-soft;
+  outline: none;
 }
 
 .routeSummary,
@@ -98,7 +114,7 @@
 }
 
 .field {
-  grid-column: 2;
+  grid-column: auto;
 }
 
 .originMarker,

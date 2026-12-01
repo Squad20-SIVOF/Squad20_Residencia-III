@@ -52,7 +52,6 @@ export function RouteCard({
   const titleId = useId()
   const [searching, setSearching] = useState(false)
   const [options, setOptions] = useState<string[]>([])
-  const [searchField, setSearchField] = useState<'origin' | 'destination'>('origin')
   const [searchMessage, setSearchMessage] = useState('')
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null)
   const activeQuery = activeField === 'origin' ? origin : destination
@@ -70,7 +69,6 @@ export function RouteCard({
     setSearching(true)
     setOptions([])
     setSearchMessage('')
-    setSearchField(field)
     try {
       const results = await searchAddresses(field === 'origin' ? origin : destination)
       setOptions(results)
@@ -102,106 +100,89 @@ export function RouteCard({
         </h2>
         <div className={styles.stops}>
           <span className={styles.originMarker} aria-hidden="true" />
-          <TextField
-            id={originId}
-            form={formId}
-            label="Origem"
-            placeholder="Digite a origem em Sergipe..."
-            className={styles.field}
-            value={origin}
-            onChange={(value) => {
-              setActiveField('origin')
-              setOptions([])
-              setSearchMessage('')
-              onOriginChange(value)
-            }}
-            autoComplete="off"
-            aria-required="true"
-            disabled={isDisabled}
-            isInvalid={!!originError}
-            errorMessage={originError}
-          />
-          {activeField === 'origin' && options.length > 0 && (
-            <ul className={styles.suggestions} aria-label="Sugestões de origem">
-              {options.map((address) => (
-                <li key={address}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOriginChange(address)
-                      setActiveField(null)
-                      setOptions([])
-                    }}
-                  >
-                    {address}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className={styles.fieldWrapper}>
+            <TextField
+              id={originId}
+              form={formId}
+              label="Origem"
+              placeholder="Selecione..."
+              className={styles.field}
+              value={origin}
+              onChange={(value) => {
+                setActiveField('origin')
+                setOptions([])
+                setSearchMessage('')
+                onOriginChange(value)
+              }}
+              autoComplete="off"
+              aria-required="true"
+              disabled={isDisabled}
+              isInvalid={!!originError}
+              errorMessage={originError}
+            />
+            {activeField === 'origin' && options.length > 0 && (
+              <ul className={styles.suggestions} aria-label="Sugestões de origem">
+                {options.map((address) => (
+                  <li key={address}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOriginChange(address)
+                        setActiveField(null)
+                        setOptions([])
+                      }}
+                    >
+                      {address}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <span className={styles.line} aria-hidden="true" />
           <span className={styles.destinationMarker} aria-hidden="true" />
-          <TextField
-            id={destinationId}
-            form={formId}
-            label="Destino"
-            placeholder="Digite o destino em Sergipe..."
-            className={styles.field}
-            value={destination}
-            onChange={(value) => {
-              setActiveField('destination')
-              setOptions([])
-              setSearchMessage('')
-              onDestinationChange(value)
-            }}
-            autoComplete="off"
-            aria-required="true"
-            disabled={isDisabled}
-            isInvalid={!!destinationError}
-            errorMessage={destinationError}
-          />
-          {activeField === 'destination' && options.length > 0 && (
-            <ul className={styles.suggestions} aria-label="Sugestões de destino">
-              {options.map((address) => (
-                <li key={address}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onDestinationChange(address)
-                      setActiveField(null)
-                      setOptions([])
-                    }}
-                  >
-                    {address}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className={styles.fieldWrapper}>
+            <TextField
+              id={destinationId}
+              form={formId}
+              label="Destino"
+              placeholder="Selecione..."
+              className={styles.field}
+              value={destination}
+              onChange={(value) => {
+                setActiveField('destination')
+                setOptions([])
+                setSearchMessage('')
+                onDestinationChange(value)
+              }}
+              autoComplete="off"
+              aria-required="true"
+              disabled={isDisabled}
+              isInvalid={!!destinationError}
+              errorMessage={destinationError}
+            />
+            {activeField === 'destination' && options.length > 0 && (
+              <ul className={styles.suggestions} aria-label="Sugestões de destino">
+                {options.map((address) => (
+                  <li key={address}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onDestinationChange(address)
+                        setActiveField(null)
+                        setOptions([])
+                      }}
+                    >
+                      {address}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
         {searching && <p role="status">Buscando endereços em Sergipe...</p>}
         {searchMessage && <p role="status">{searchMessage}</p>}
-        {options.length > 0 && (
-          <ul
-            aria-label={`Sugestões de ${searchField === 'origin' ? 'origem' : 'destino'}`}
-          >
-            {options.map((address) => (
-              <li key={address}>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    if (searchField === 'origin') onOriginChange(address)
-                    else onDestinationChange(address)
-                    setOptions([])
-                  }}
-                >
-                  {address}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
         <Button
           variant="secondary"
           className={styles.routeButton}

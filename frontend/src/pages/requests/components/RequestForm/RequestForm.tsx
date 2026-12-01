@@ -17,7 +17,6 @@ import { RequestIcon } from '../RequestIcon'
 import styles from './RequestForm.module.scss'
 
 const SECTOR_OPTIONS: SelectOption<RequestSector | ''>[] = [
-  { value: '', label: 'Selecione...' },
   ...REQUEST_SECTORS.map((sector) => ({ value: sector, label: sector })),
 ]
 
@@ -48,7 +47,6 @@ export function RequestForm({
 }: RequestFormProps) {
   const { values, errors, setField } = form
   const vehicleOptions: SelectOption<string>[] = [
-    { value: '', label: 'Selecione...' },
     ...vehicles.map((vehicle) => ({
       value: vehicle.id,
       label: `${vehicle.model} · ${vehicle.plate} (até ${vehicle.maxCapacity} passageiros)`,
@@ -76,6 +74,7 @@ export function RequestForm({
           label="Setor solicitante"
           value={values.sector}
           options={SECTOR_OPTIONS}
+          placeholder="Selecione..."
           onChange={(value) => setField('sector', value)}
           errorMessage={errors.sector}
         />
@@ -133,6 +132,7 @@ export function RequestForm({
               label="Veículo preferencial"
               value={values.vehicleId}
               options={vehicleOptions}
+              placeholder="Selecione..."
               onChange={(value) => setField('vehicleId', value)}
               errorMessage={errors.vehicleId}
             />
