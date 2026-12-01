@@ -50,6 +50,31 @@
   margin-top: $space-2;
 }
 
+.suggestions {
+  position: absolute;
+  z-index: 1100;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: $space-1;
+  margin: 0;
+  list-style: none;
+  background: $color-card;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+  box-shadow: $shadow-card;
+}
+
+.suggestions button {
+  width: 100%;
+  padding: $space-2;
+  text-align: left;
+  color: $color-text;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
 .routeSummary,
 .routeError {
   margin: 0;

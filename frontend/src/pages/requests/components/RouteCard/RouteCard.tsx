@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { searchAddresses } from '../../services/routeService'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -54,6 +54,17 @@ export function RouteCard({
   const [options, setOptions] = useState<string[]>([])
   const [searchField, setSearchField] = useState<'origin' | 'destination'>('origin')
   const [searchMessage, setSearchMessage] = useState('')
+  const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null)
+  const activeQuery = activeField === 'origin' ? origin : destination
+
+  useEffect(() => {
+    if (!activeField || activeQuery.trim().length < 3) {
+      setOptions([])
+      return
+    }
+    const timer = window.setTimeout(() => void search(activeField), 500)
+    return () => window.clearTimeout(timer)
+  }, [activeField, activeQuery])
 
   async function search(field: 'origin' | 'destination') {
     setSearching(true)
@@ -99,6 +110,7 @@ export function RouteCard({
             className={styles.field}
             value={origin}
             onChange={(value) => {
+              setActiveField('origin')
               setOptions([])
               setSearchMessage('')
               onOriginChange(value)
@@ -109,6 +121,24 @@ export function RouteCard({
             isInvalid={!!originError}
             errorMessage={originError}
           />
+          {activeField === 'origin' && options.length > 0 && (
+            <ul className={styles.suggestions} aria-label="Sugestões de origem">
+              {options.map((address) => (
+                <li key={address}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOriginChange(address)
+                      setActiveField(null)
+                      setOptions([])
+                    }}
+                  >
+                    {address}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <span className={styles.line} aria-hidden="true" />
           <span className={styles.destinationMarker} aria-hidden="true" />
           <TextField
@@ -119,6 +149,7 @@ export function RouteCard({
             className={styles.field}
             value={destination}
             onChange={(value) => {
+              setActiveField('destination')
               setOptions([])
               setSearchMessage('')
               onDestinationChange(value)
@@ -129,23 +160,25 @@ export function RouteCard({
             isInvalid={!!destinationError}
             errorMessage={destinationError}
           />
+          {activeField === 'destination' && options.length > 0 && (
+            <ul className={styles.suggestions} aria-label="Sugestões de destino">
+              {options.map((address) => (
+                <li key={address}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDestinationChange(address)
+                      setActiveField(null)
+                      setOptions([])
+                    }}
+                  >
+                    {address}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={searching || isDisabled || origin.trim().length < 3}
-          onClick={() => search('origin')}
-        >
-          Buscar origem
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={searching || isDisabled || destination.trim().length < 3}
-          onClick={() => search('destination')}
-        >
-          Buscar destino
-        </Button>
         {searching && <p role="status">Buscando endereços em Sergipe...</p>}
         {searchMessage && <p role="status">{searchMessage}</p>}
         {options.length > 0 && (

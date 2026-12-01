@@ -7,6 +7,7 @@ import { routePlanSchema } from "../../middleware/validations/schemas/routeSchem
 import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
+type PhotonResponse = { features: Array<{ properties: Record<string, string>; geometry: { coordinates: [number, number] } }> };
 type OsrmResponse = {
   code: string;
   routes?: Array<{
@@ -258,35 +259,28 @@ const searchAddresses = (body: unknown, userId?: string) =>
     const cacheKey = `${configuredUrl("GEOCODING_BASE_URL").href}:${input.query.toLocaleLowerCase("pt-BR")}`;
     const cached = addressSearchCache.get(cacheKey);
     if (cached) return cached;
-    if (
-      configuredUrl("GEOCODING_BASE_URL").hostname ===
-      "nominatim.openstreetmap.org"
-    )
-      await waitForPublicGeocoderSlot();
-    const url = new URL(
-      "search",
-      ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL")),
-    );
-    url.searchParams.set("q", input.query);
-    url.searchParams.set("format", "jsonv2");
-    url.searchParams.set("limit", "5");
-    url.searchParams.set("countrycodes", "br");
-    url.searchParams.set("viewbox", "-38.2383,-9.515,-36.3959,-11.5624");
-    url.searchParams.set("bounded", "1");
-    const results = await fetchJson<GeocodingResult[]>(url, "geocodificação");
-    const matches = results.filter((r) =>
-      isInsideSergipe(Number(r.lat), Number(r.lon)),
-    );
-    for (const match of matches) {
-      geocodingCache.set(match.display_name.toLocaleLowerCase("pt-BR"), {
-        latitude: Number(match.lat),
-        longitude: Number(match.lon),
-        label: match.display_name,
-      });
+    await waitForPublicGeocoderSlot();
+    const url = new URL("https://photon.komoot.io/api/");
+    url.searchParams.set("q", `${input.query}, Sergipe, Brasil`);
+    url.searchParams.set("limit", "8");
+    url.searchParams.set("lang", "pt");
+    url.searchParams.set("bbox", "-38.2383,-11.5624,-36.3959,-9.515");
+    const results = await fetchJson<PhotonResponse>(url, "sugestões de endereço");
+    const matches = results.features.filter((f) => {
+      const [longitude, latitude] = f.geometry.coordinates;
+      return isInsideSergipe(latitude, longitude) && /sergipe/i.test(JSON.stringify(f.properties));
+    });
+    const addresses = [...new Set(matches.map((f) => {
+      const p = f.properties;
+      return [p.name, p.housenumber, p.street, p.suburb, p.city, p.state].filter(Boolean).join(", ");
+    }))];
+    for (let i = 0; i < matches.length; i++) {
+      const [longitude, latitude] = matches[i]!.geometry.coordinates;
+      const label = addresses[i]!;
+      geocodingCache.set(label.toLocaleLowerCase("pt-BR"), { latitude, longitude, label });
     }
     while (geocodingCache.size > 500)
       geocodingCache.delete(geocodingCache.keys().next().value!);
-    const addresses = [...new Set(matches.map((r) => r.display_name))];
     addressSearchCache.set(cacheKey, addresses);
     if (addressSearchCache.size > 500)
       addressSearchCache.delete(addressSearchCache.keys().next().value!);
