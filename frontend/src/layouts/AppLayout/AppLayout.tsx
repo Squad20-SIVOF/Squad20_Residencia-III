@@ -1,13 +1,7 @@
-import { currentUser, logout, type SessionUser } from '@/service/authService'
+import { logout } from '@/service/authService'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  NavLink,
-  Outlet,
-  useNavigate,
-  useLocation,
-  useOutletContext,
-} from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
@@ -20,6 +14,7 @@ import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
+import { useSessionUser } from './useSessionUser'
 
 interface NavItem {
   to: string
@@ -27,11 +22,32 @@ interface NavItem {
   icon: SidebarIconName
   permission?: string
   anyPermission?: string[]
+  excludePermission?: string
 }
 
+export type AppLayoutContext = NotificationOutletContext
+
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Início', icon: 'home' },
+  {
+    to: '/',
+    label: 'Início',
+    icon: 'home',
+    anyPermission: [
+      'solicitacoes:ler-proprias',
+      'solicitacoes:ler-setor',
+      'viagens:gerenciar',
+      'veiculos:ler',
+      'manutencoes:ler',
+    ],
+  },
   { to: '/veiculos', label: 'Veículos', icon: 'vehicles', permission: 'veiculos:ler' },
+  {
+    to: '/fornecedores',
+    label: 'Fornecedores',
+    icon: 'vehicles',
+    permission: 'fornecedores:ler',
+  },
+  { to: '/multas', label: 'Multas', icon: 'alert', permission: 'multas:ler' },
   {
     to: '/motoristas',
     label: 'Motoristas',
@@ -44,15 +60,53 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'fuel',
     permission: 'abastecimentos:ler',
   },
-  { to: '/manutencoes', label: 'Manutenções', icon: 'maintenance' },
-  { to: '/viagens', label: 'Viagens', icon: 'trips' },
-  { to: '/relatorios', label: 'Relatórios', icon: 'reports' },
+  {
+    to: '/manutencoes',
+    label: 'Manutenções',
+    icon: 'maintenance',
+    permission: 'manutencoes:ler',
+  },
+  {
+    to: '/viagens',
+    label: 'Viagens',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitacoes',
+    label: 'Fila de solicitações',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/relatorios',
+    label: 'Relatórios',
+    icon: 'reports',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitar',
+    label: 'Solicitar veículo',
+    icon: 'trips',
+    permission: 'solicitacoes:criar',
+  },
+  {
+    to: '/viagens/minhas-solicitacoes',
+    label: 'Minhas solicitações',
+    icon: 'trips',
+    anyPermission: ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'],
+    excludePermission: 'viagens:gerenciar',
+  },
   { to: '/perfil', label: 'Perfil', icon: 'profile' },
   {
     to: '/usuarios',
     label: 'Usuários e permissões',
     icon: 'users',
-    anyPermission: ['usuarios:delegar-permissoes', 'usuarios:gerenciar'],
+    anyPermission: [
+      'usuarios:delegar-permissoes',
+      'usuarios:gerenciar',
+      'usuarios:gerenciar-perfis',
+    ],
   },
 ]
 
@@ -81,15 +135,7 @@ export interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const session = useOutletContext<SessionUser | undefined>()
-  const [fetchedUser, setUser] = useState<SessionUser | null>(null)
-  const user = session ?? fetchedUser
-  useEffect(() => {
-    if (session) return
-    currentUser()
-      .then(setUser)
-      .catch(() => {})
-  }, [session])
+  const user = useSessionUser()
   const canReadAlerts = Boolean(user?.permissoes.includes('manutencoes:ler'))
   const canReadFuel = Boolean(user?.permissoes.includes('abastecimentos:ler'))
   const fuelEnabled = useFeatureFlag('gestor_abastecimentos')
@@ -206,15 +252,33 @@ export function AppLayout({ children }: AppLayoutProps) {
               {NAV_ITEMS.filter(
                 (item) =>
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
+                  (!item.excludePermission ||
+                    !user?.permissoes.includes(item.excludePermission)) &&
                   (!item.anyPermission ||
                     item.anyPermission.some((p) => user?.permissoes.includes(p))),
               ).map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={item.to === '/'}
-                    aria-label={isCollapsed ? item.label : undefined}
-                    data-tooltip={item.label}
+                    end={
+                      item.to === '/' ||
+                      (item.to === '/viagens' &&
+                        !pathname.startsWith('/viagens/monitoramento'))
+                    }
+                    aria-label={
+                      isCollapsed
+                        ? item.to === '/viagens/minhas-solicitacoes' &&
+                          user?.permissoes.includes('solicitacoes:ler-setor')
+                          ? 'Solicitações do setor'
+                          : item.label
+                        : undefined
+                    }
+                    data-tooltip={
+                      item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label
+                    }
                     className={({ isActive }) =>
                       classNames(
                         styles.navItem,
@@ -225,7 +289,12 @@ export function AppLayout({ children }: AppLayoutProps) {
                     onClick={() => setIsMenuOpen(false)}
                   >
                     <SidebarIcon name={item.icon} className={styles.icon} />
-                    <span className={styles.label}>{item.label}</span>
+                    <span className={styles.label}>
+                      {item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label}
+                    </span>
                   </NavLink>
                 </li>
               ))}

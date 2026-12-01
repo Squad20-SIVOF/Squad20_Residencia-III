@@ -1,16 +1,14 @@
-import { useMemo, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Navigation } from 'lucide-react'
 import { StateMessage } from '@/components/StateMessage'
 import { classNames } from '@/utils/classNames'
 import type { TrackedTrip } from '../types'
-import type { DemoRoute } from '../monitoramento/services/demoRoutes'
 import type { GeoPoint } from '../utils/routeGeometry'
 import { RouteMap } from './RouteMap'
 import styles from './TrackedTripMap.module.scss'
 
 interface TrackedTripPreviewProps {
   trip: TrackedTrip
-  route?: DemoRoute | undefined
   className?: string | undefined
 }
 
@@ -60,10 +58,10 @@ export function TripRoutePreview({
         </div>
         {remainingDistance && (
           <div className={styles.distance}>
-            <dt className={styles.visuallyHidden}>Distância restante</dt>
+            <dt className={styles.visuallyHidden}>Distância do trajeto</dt>
             <dd>
               <Navigation size={14} aria-hidden="true" />
-              {remainingDistance} restantes
+              {remainingDistance}
             </dd>
           </div>
         )}
@@ -72,20 +70,23 @@ export function TripRoutePreview({
   )
 }
 
-export function TrackedTripPreview({ trip, route, className }: TrackedTripPreviewProps) {
-  const points = useMemo(() => route?.path.map(([lat, lng]) => ({ lat, lng })), [route])
-
+export function TrackedTripPreview({ trip, className }: TrackedTripPreviewProps) {
+  const points = trip.routePoints ?? []
+  const distance =
+    trip.distanceMeters == null
+      ? undefined
+      : new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(
+          trip.distanceMeters / 1000,
+        ) + ' km planejados'
   return (
     <TripRoutePreview
       origin={trip.origin}
       destination={trip.destination}
-      points={points}
-      mapLabel={`Mapa demonstrativo da rota #${trip.routeCode}`}
+      points={points.length >= 2 ? points : undefined}
+      mapLabel={'Mapa da rota #' + trip.routeCode}
       className={className}
-      {...(route && {
-        badge: `Rota #${trip.routeCode} · atualização ${route.updatedLabel}`,
-        remainingDistance: route.remainingDistance,
-      })}
+      badge={'Rota #' + trip.routeCode + ' · rota planejada'}
+      remainingDistance={distance}
     />
   )
 }

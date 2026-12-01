@@ -24,6 +24,11 @@ const columns: DataTableColumn<User>[] = [
   },
   { key: 'email', header: 'E-mail', render: (user) => user.email },
   {
+    key: 'sector',
+    header: 'Setor',
+    render: (user) => user.setor_nome || 'Sem setor',
+  },
+  {
     key: 'profiles',
     header: 'Perfis',
     render: (user) => (

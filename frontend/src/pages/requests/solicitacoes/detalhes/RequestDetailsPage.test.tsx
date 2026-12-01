@@ -27,7 +27,19 @@ beforeEach(() => {
   vi.resetAllMocks()
   status = 'Pendente'
   editable = false
-  vi.mocked(api).mockImplementation(async () => ({ message: record() }) as never)
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.com',
+    permissoes: ['solicitacoes:ler-proprias'],
+  })
+  vi.mocked(api).mockImplementation(async (_path, options) => {
+    if (options?.method === 'PATCH') {
+      status = 'Cancelada'
+      return {} as never
+    }
+    return { message: record() } as never
+  })
 })
 function mount(requestId = id) {
   render(
@@ -45,11 +57,11 @@ test('carrega os dados reais do ID da URL sem preencher exemplos', async () => {
   expect(screen.getByText(id)).toBeInTheDocument()
   expect(screen.getByText('O destino da solicitação não foi definido.')).toBeVisible()
   expect(screen.getByRole('region', { name: 'Mapa da solicitação' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
-  expect(screen.getByRole('button', { name: 'Recusar' })).toBeDisabled()
+  expect(screen.queryByRole('link', { name: 'Aprovar' })).not.toBeInTheDocument()
   expect(
-    screen.queryByRole('button', { name: 'Cancelar solicitação' }),
+    screen.queryByRole('button', { name: 'Recusar solicitação' }),
   ).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Cancelar solicitação' })).toBeEnabled()
   expect(L.polyline).not.toHaveBeenCalled()
   expect(screen.queryByText('João Silva')).not.toBeInTheDocument()
   expect(
@@ -62,10 +74,20 @@ test('mostra o destino e traça somente as coordenadas da solicitação', async 
       ...record(),
       origem: 'Central SVO',
       destino: 'Unidade Sul',
-      trajeto: [
-        { lat: -10.93, lng: -37.06 },
-        { lat: -10.95, lng: -37.08 },
-      ],
+      rota: {
+        origem_resolvida: 'Central SVO',
+        destino_resolvido: 'Unidade Sul',
+        geometria: {
+          type: 'LineString',
+          coordinates: [
+            [-37.06, -10.93],
+            [-37.08, -10.95],
+          ],
+        },
+        distancia_m: 4000,
+        duracao_s: 600,
+        provedor: 'teste',
+      },
     },
   } as never)
   mount()
@@ -99,8 +121,9 @@ test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar solicitação' }))
-  await userEvent.clear(screen.getByLabelText('Categoria'))
-  await userEvent.type(screen.getByLabelText('Categoria'), 'administrativa')
+  await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
+  expect(screen.queryByRole('option', { name: 'Selecione...' })).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
   await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
   await waitFor(() =>
     expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}`, {
@@ -125,6 +148,10 @@ test('quem gerencia viagens vê o botão de atribuir veículo e motorista', asyn
   expect(
     vehicle.getByRole('link', { name: 'Atribuir veículo e motorista' }),
   ).toHaveAttribute('href', `/viagens/solicitacoes/${id}/atribuir`)
+  expect(await screen.findByRole('link', { name: 'Aprovar' })).toHaveAttribute(
+    'href',
+    `/viagens/solicitacoes/${id}/atribuir`,
+  )
 })
 test('sem permissão de gerenciar viagens o botão de atribuir não aparece', async () => {
   vi.mocked(currentUser).mockResolvedValue({
@@ -138,6 +165,33 @@ test('sem permissão de gerenciar viagens o botão de atribuir não aparece', as
   expect(
     screen.queryByRole('link', { name: 'Atribuir veículo e motorista' }),
   ).not.toBeInTheDocument()
+})
+test('recusa exige motivo e só mostra o status confirmado pela API', async () => {
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'gestor',
+    nome: 'Gestor',
+    email: 'gestor@example.com',
+    permissoes: ['viagens:gerenciar'],
+  })
+  vi.mocked(api).mockImplementation(async (path) => {
+    if (path === `/solicitacoes/${id}/recusar`) {
+      status = 'Recusada'
+      return {} as never
+    }
+    return { message: record() } as never
+  })
+  mount()
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Recusar solicitação' }),
+  )
+  expect(screen.getByRole('button', { name: 'Confirmar recusa' })).toBeDisabled()
+  await userEvent.type(screen.getByLabelText('Motivo da recusa'), 'Sem disponibilidade')
+  await userEvent.click(screen.getByRole('button', { name: 'Confirmar recusa' }))
+  expect(await screen.findByText('Recusada')).toBeInTheDocument()
+  expect(api).toHaveBeenCalledWith(`/solicitacoes/${id}/recusar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ motivo: 'Sem disponibilidade' }),
+  })
 })
 vi.mock('@/service/authService', () => ({
   currentUser: vi.fn<typeof currentUser>(),

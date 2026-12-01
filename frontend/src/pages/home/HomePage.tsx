@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Button } from '@/components/Button'
+import { ButtonLink } from '@/components/ButtonLink'
+import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
-import { StateMessage } from '@/components/StateMessage'
 import { StatGrid } from '@/components/StatCard'
+import { StateMessage } from '@/components/StateMessage'
 import type { StatCardProps } from '@/components/StatCard'
+import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { currentUser } from '@/service/authService'
 import { formatLongDate } from '@/utils/format'
 import { AlertsCard } from './components/AlertsCard'
 import { AvailabilityCard } from './components/AvailabilityCard'
@@ -16,13 +20,13 @@ import type { OperationalDetail } from './components/OperationalDetailsCard'
 import { SectionErrorCard } from './components/SectionErrorCard'
 import { UtilizationCard } from './components/UtilizationCard'
 import { useDashboard } from './hooks/useDashboard'
+import { getRequesterDashboard } from './services/requesterDashboardService'
 import type { DashboardData } from './types'
 import {
   buildFleetAlerts,
   buildNextActions,
   buildUtilization,
   countOpenAlerts,
-  formatSignedNumber,
   plural,
   summarizeFleet,
   summarizeScheduledMaintenances,
@@ -99,8 +103,7 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
       ...(fleet
         ? {
             total: fleet.active,
-            hint: formatSignedNumber(data.availableVsYesterday),
-            detail: 'vs. ontem',
+            detail: 'Disponíveis agora',
           }
         : { detail: 'Não foi possível carregar' }),
     })
@@ -110,8 +113,7 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
     variant: 'info',
     label: 'Viagens em andamento',
     value: trips.inProgress,
-    hint: plural(trips.delayed, 'atrasada', 'atrasadas'),
-    detail: `${trips.onTime} dentro do prazo`,
+    detail: `${trips.scheduled} agendadas`,
   })
   if (alerts.status !== 'forbidden') {
     cards.push({
@@ -185,15 +187,82 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
       </div>
 
       <p className={styles.note}>
-        Viagens, histórico de 7 dias e variação “vs. ontem” usam dados demonstrativos até
-        a API disponibilizar essas informações.
+        O histórico considera as viagens finalizadas registradas no sistema. A posição em
+        tempo real depende da integração com rastreadores GPS.
       </p>
     </>
   )
 }
 
-export function HomePage() {
-  useDocumentTitle('Início')
+function RequesterDashboard({ sectorView = false }: { sectorView?: boolean }) {
+  const request = useAsync(getRequesterDashboard)
+  if (request.status === 'loading')
+    return <LoadingState label="Carregando suas solicitações" />
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.top}>
+        <PageHeader
+          title={sectorView ? 'Solicitações do meu setor' : 'Minhas solicitações'}
+          subtitle={
+            sectorView
+              ? 'Acompanhe os pedidos de viagem enviados pelos usuários do seu setor.'
+              : 'Acompanhe os pedidos de viagem enviados pela sua conta.'
+          }
+        />
+        <ButtonLink to="/viagens/solicitar">Nova solicitação</ButtonLink>
+      </div>
+      {request.status === 'error' ? (
+        <StateMessage
+          variant="error"
+          title="Não foi possível carregar suas métricas."
+          description="Verifique sua conexão e tente novamente."
+          action={
+            <Button variant="secondary" onClick={request.reload}>
+              Tentar novamente
+            </Button>
+          }
+        />
+      ) : (
+        <StatGrid
+          label={
+            sectorView
+              ? 'Resumo das solicitações do setor'
+              : 'Resumo das suas solicitações'
+          }
+          columns={4}
+          cards={[
+            {
+              label: 'Enviadas',
+              value: request.data.total,
+              to: '/viagens/minhas-solicitacoes',
+            },
+            {
+              label: 'Aguardando aprovação',
+              value: request.data.pending,
+              variant: 'warning',
+              to: '/viagens/minhas-solicitacoes',
+            },
+            {
+              label: 'Agendadas',
+              value: request.data.scheduled,
+              variant: 'success',
+              to: '/viagens/minhas-solicitacoes',
+            },
+            {
+              label: 'Recusadas ou canceladas',
+              value: request.data.closed,
+              variant: 'neutral',
+              to: '/viagens/minhas-solicitacoes',
+            },
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
+function FleetDashboard() {
   const request = useDashboard()
   // A data de referência é fixada ao abrir a tela, para todos os blocos usarem o mesmo "hoje".
   const [today] = useState(() => new Date())
@@ -229,5 +298,35 @@ export function HomePage() {
         <DashboardContent data={request.data} today={today} onRetry={request.reload} />
       )}
     </div>
+  )
+}
+
+export function HomePage() {
+  useDocumentTitle('Início')
+  const session = useAsync(currentUser)
+  if (session.status === 'loading') return <LoadingState label="Validando seu acesso" />
+  if (session.status === 'error')
+    return (
+      <StateMessage
+        variant="error"
+        title="Não foi possível validar seu acesso."
+        description="Recarregue a página para tentar novamente."
+        action={
+          <Button variant="secondary" onClick={session.reload}>
+            Tentar novamente
+          </Button>
+        }
+      />
+    )
+
+  const permissions = session.data.permissoes
+  const isRequesterOnly =
+    (permissions.includes('solicitacoes:ler-proprias') ||
+      permissions.includes('solicitacoes:ler-setor')) &&
+    !permissions.includes('viagens:gerenciar')
+  return isRequesterOnly ? (
+    <RequesterDashboard sectorView={permissions.includes('solicitacoes:ler-setor')} />
+  ) : (
+    <FleetDashboard />
   )
 }

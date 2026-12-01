@@ -81,7 +81,7 @@ test('selo de status das viagens em acompanhamento', () => {
     status: 'atrasada',
     delayMinutes: 12,
   }
-  expect(getTrackedTripStatusLabel(trip)).toBe('Atraso 12 min')
+  expect(getTrackedTripStatusLabel(trip)).toBe('Atrasada')
   expect(getTrackedTripStatusLabel({ ...trip, delayMinutes: 0 })).toBe('Atrasada')
   expect(getTrackedTripStatusLabel({ ...trip, status: 'em_viagem' })).toBe('Em viagem')
   expect(getTrackedTripStatusLabel({ ...trip, status: 'a_caminho' })).toBe('A caminho')

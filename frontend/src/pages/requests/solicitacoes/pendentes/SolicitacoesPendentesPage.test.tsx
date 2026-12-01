@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -73,8 +73,8 @@ test('consulta pendentes reais e abre detalhes pelo UUID, sem ações simuladas'
   expect(
     screen.getByRole('link', { name: 'Ver detalhes da solicitação #11111111' }),
   ).toHaveAttribute('href', `/viagens/solicitacoes/${id}`)
-  for (const action of ['Aprovar', 'Recusar'])
-    expect(screen.getByRole('button', { name: action })).toBeDisabled()
+  expect(screen.queryByRole('button', { name: 'Aprovar' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument()
   expect(
     screen.getByRole('link', {
       name: 'Atribuir veículo e motorista à solicitação #11111111',
@@ -103,33 +103,16 @@ test('erro do servidor não gera uma lista fictícia', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Permissão insuficiente')
   expect(screen.queryByText('Maria Real')).not.toBeInTheDocument()
 })
-test('sem pendências reais, mostra os exemplos sinalizados com detalhes locais', async () => {
+test('sem pendências reais, mostra o estado vazio sem exemplos locais', async () => {
   vi.mocked(api).mockResolvedValue({
     message: { dados: [], total: 0, pagina: 1, limite: 5 },
   })
   mount()
   expect(await screen.findByText('Nenhuma solicitação pendente.')).toBeInTheDocument()
-  expect(screen.getByText('Demonstração')).toBeVisible()
+  expect(screen.queryByText('Demonstração')).not.toBeInTheDocument()
   expect(
-    screen.getByRole('heading', { name: 'Descrição da Solicitação #2401' }),
-  ).toBeVisible()
-  expect(
-    screen.getByRole('heading', { name: 'Descrição da Solicitação #2402' }),
-  ).toBeVisible()
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Ver detalhes da solicitação #2401' }),
-  )
-  const details = within(
-    screen.getByRole('dialog', { name: 'Detalhes da Solicitação #2401' }),
-  )
-  expect(details.getByText('Central SVO')).toBeVisible()
-  expect(details.getByText('Equipamentos')).toBeVisible()
-  expect(details.getByText('Hoje · 10:30')).toBeVisible()
-  expect(details.getByRole('link', { name: 'Atribuir' })).toHaveAttribute(
-    'href',
-    '/viagens/solicitacoes/exemplo-2401/atribuir',
-  )
-  await userEvent.click(details.getByRole('button', { name: 'Fechar' }))
+    screen.queryByRole('link', { name: /Atribuir veículo e motorista/ }),
+  ).not.toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
   expect(api).toHaveBeenCalledTimes(1)
 })

@@ -46,6 +46,65 @@
   color: $color-text;
 }
 
+.routeButton {
+  margin-top: $space-2;
+}
+
+.suggestions {
+  position: absolute;
+  z-index: 1200;
+  top: calc(100% + $space-1);
+  right: 0;
+  left: 0;
+  width: 100%;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: $space-1;
+  margin: 0;
+  list-style: none;
+  background: $color-card;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+  box-shadow: $shadow-card;
+}
+
+.fieldWrapper {
+  position: relative;
+  grid-column: 2;
+  min-width: 0;
+}
+
+.suggestions button {
+  width: 100%;
+  padding: $space-2;
+  text-align: left;
+  color: $color-text;
+  background: transparent;
+  border: 0;
+  border-radius: $radius-sm;
+  cursor: pointer;
+}
+
+.suggestions button:hover,
+.suggestions button:focus-visible {
+  background-color: $color-primary-soft;
+  outline: none;
+}
+
+.routeSummary,
+.routeError {
+  margin: 0;
+  font-size: $font-size-small;
+}
+
+.routeSummary {
+  color: $color-text-muted;
+}
+
+.routeError {
+  color: $color-danger;
+}
+
 // Marcadores e linha da linha do tempo à esquerda dos campos.
 .stops {
   display: grid;
@@ -55,7 +114,7 @@
 }
 
 .field {
-  grid-column: 2;
+  grid-column: auto;
 }
 
 .originMarker,

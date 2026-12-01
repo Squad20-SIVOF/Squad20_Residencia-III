@@ -1,21 +1,12 @@
 import { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
-  BusFront,
-  ChartNoAxesCombined,
   ChevronLeft,
   ChevronRight,
-  Fuel,
-  LayoutDashboard,
   Menu,
   Moon,
   Route,
   Sun,
-  TriangleAlert,
-  UserRound,
-  UserRoundCog,
-  UsersRound,
-  Wrench,
   X,
 } from 'lucide-react';
 import styles from './Sidebar.module.scss';
@@ -23,22 +14,12 @@ import { useTheme } from '@/hooks/useTheme';
 
 
 const NAV_ITEMS = [
-  { label: 'Início', Icon: LayoutDashboard, to: '/' },
-  { label: 'Veículos', Icon: BusFront, to: '/veiculos' },
-  { label: 'Motoristas', Icon: UsersRound, to: '/motoristas' },
-  { label: 'Abastecimentos', Icon: Fuel, to: '/abastecimento' },
-  { label: 'Manutenções', Icon: Wrench, to: '/manutencoes' },
   { label: 'Viagens', Icon: Route, to: '/viagens' },
-  { label: 'Relatórios', Icon: ChartNoAxesCombined, to: '/relatorios' },
-  { label: 'Perfil', Icon: UserRound, to: '/perfil' },
-  { label: 'Usuários e permissões', Icon: UserRoundCog, to: '/usuarios' },
 ] as const;
 
 export function Sidebar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(true);
-  const pendingNotifications = 2;//notificação fixa- mude o numero para testar//
-  const hasPendingNotifications = pendingNotifications > 0;
   const { isDark, toggleTheme } = useTheme();
 
   function handleCloseMenu() {
@@ -110,7 +91,7 @@ export function Sidebar() {
             <NavLink
               key={label}
               to={to}
-              end={to === '/'}
+              end
               title={isCollapsed ? label : undefined}
               onClick={handleCloseMenu}
               className={({ isActive }) =>
@@ -136,35 +117,6 @@ export function Sidebar() {
             <span>{isDark ? 'Modo claro' : 'Modo escuro'}</span>
           </button>
 
-        <button
-  className={`${styles.utilityItem} ${
-    hasPendingNotifications ? styles.hasNotifications : ''
-  }`}
-  type="button"
-  aria-label={`Notificações: ${pendingNotifications} pendentes`}
-  title={isCollapsed ? `Notificações: ${pendingNotifications}` : undefined}
->
-  <TriangleAlert size={17} aria-hidden="true" />
-
-    {hasPendingNotifications && (
-    <span className={styles.notificationCount}>
-      {pendingNotifications}
-    </span>
-  )}
-
-  <span className={styles.notificationLabel}>
-    Notificações
-  </span>
-
-</button>
-
-          <div className={styles.profile}>
-            <div className={styles.profileAvatar}>GF</div>
-            <div className={styles.profileText}>
-              <strong>Gestor de Frota</strong>
-              <button type="button">Sair</button>
-            </div>
-          </div>
         </div>
       </aside>
     </>

@@ -22,6 +22,9 @@ import driverTripRoutes from "./routes/driverTripRoutes";
 import tripRoutes from "./routes/tripRoutes";
 import deathController from "./controller/deathController";
 import { authorize } from "./middleware/authorization";
+import fornecedorRoutes from "./routes/fornecedorRoutes";
+import multaRoutes from "./routes/multaRoutes";
+import reportRoutes from "./routes/reportRoutes";
 
 export const app = express();
 
@@ -36,6 +39,9 @@ app.get("/health", (_req, res) => {
 app.use("/auth", authRoutes);
 
 app.use("/vehicles", authenticate, vehicleRoutes);
+app.use("/fornecedores", authenticate, fornecedorRoutes);
+app.use("/multas", authenticate, multaRoutes);
+app.use("/relatorios", authenticate, reportRoutes);
 app.use("/drivers", authenticate, driverRoutes);
 app.use("/maintance", authenticate, maintanceRoutes);
 app.use("/notification", authenticate, notifRoutes);

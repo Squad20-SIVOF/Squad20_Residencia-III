@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Button } from '@/components/Button'
+import { TextField } from '@/components/TextField'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import type { AsyncResult } from '@/hooks/useAsync'
@@ -16,9 +17,8 @@ import { ResourceColumn } from '../components/ResourceColumn'
 import { VehicleOption } from '../components/VehicleOption'
 import { useTripAssignment } from './hooks/useTripAssignment'
 import {
-  assignmentExampleDrivers,
-  assignmentExampleSpecs,
-  assignmentExampleVehicles,
+  svoAssignmentExampleDrivers,
+  svoAssignmentExampleVehicles,
 } from './data/assignmentExamples'
 import { saveAssignment } from './services/assignmentService'
 import {
@@ -82,14 +82,15 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
 
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [driverSearch, setDriverSearch] = useState('')
-  const [vehicleId, setVehicleId] = useState(() =>
-    example ? (assignmentExampleVehicles[0]?.id ?? null) : null,
+  const [vehicleId, setVehicleId] = useState<string | null>(
+    example ? (svoAssignmentExampleVehicles[0]?.id ?? null) : null,
   )
-  const [driverId, setDriverId] = useState(() =>
-    example ? (assignmentExampleDrivers[0]?.id ?? null) : null,
+  const [driverId, setDriverId] = useState<string | null>(
+    example ? (svoAssignmentExampleDrivers[0]?.id ?? null) : null,
   )
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [returnAt, setReturnAt] = useState('')
 
   const allVehicles = vehicles.status === 'success' ? vehicles.data : []
   const allDrivers = drivers.status === 'success' ? drivers.data : []
@@ -120,11 +121,12 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
     setSaveStatus('saving')
     setSaveError(null)
     try {
-      if (!example && !isSvo) {
+      if (!isSvo) {
         await saveAssignment({
           requestId: id,
           vehicleId: selectedVehicle.id,
           driverId: selectedDriver.id,
+          ...(returnAt ? { returnAt: new Date(returnAt).toISOString() } : {}),
         })
       }
       setSaveStatus('saved')
@@ -179,6 +181,15 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
       {request.status === 'success' && (
         <AssignmentSummary request={request.data} isSvo={isSvo} />
       )}
+      {!isSvo && (
+        <TextField
+          label="Retorno previsto (preencha se não informado na solicitação)"
+          type="datetime-local"
+          value={returnAt}
+          onChange={setReturnAt}
+          disabled={saveStatus !== 'idle'}
+        />
+      )}
 
       <div className={styles.columns}>
         <ResourceColumn
@@ -200,7 +211,6 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             <VehicleOption
               key={vehicle.id}
               vehicle={vehicle}
-              specifications={example ? assignmentExampleSpecs[vehicle.id] : undefined}
               isSelected={vehicle.id === vehicleId}
               onSelect={setVehicleId}
             />
@@ -245,8 +255,8 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             </Link>
           }
         >
-          Atribuição registrada (demonstrativo): {vehicleLabel} com {selectedDriver?.name}
-          . A seleção vale só nesta tela.
+          {isSvo ? 'Atribuição demonstrativa:' : 'Viagem agendada:'} {vehicleLabel} com{' '}
+          {selectedDriver?.name}.{isSvo && ' A seleção vale só nesta tela.'}
         </Alert>
       )}
 

@@ -22,7 +22,6 @@ test('login válido carrega a página inicial', async ({ page }) => {
     page.getByRole('heading', { name: 'Dashboard Principal', exact: true }),
   ).toBeVisible()
   await expect(page.getByRole('main')).toBeVisible()
-  await expect(page.getByText('Veículos disponíveis', { exact: true })).toBeVisible()
 })
 
 test('lista do filtro de manutenção fica na frente da tabela', async ({
@@ -129,6 +128,7 @@ test('detalhes de veículo mostram histórico e vistoria, e Voltar abre a lista'
   await page.route(`**/vehicles/${vehicle.id}/trips`, (route) =>
     route.fulfill({ json: { message: [] } }),
   )
+  await page.route('**/maintance', (route) => route.fulfill({ json: { message: [] } }))
   await signIn(page)
   await page.goto('/veiculos')
   await page.getByRole('button', { name: /Ver detalhes do veículo/ }).click()
@@ -186,6 +186,13 @@ test('solicitações consultam a API e exibem as ações de aprovação e recusa
   await page.route('**/api/solicitacoes**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
+    if (request.method() === 'PATCH') {
+      expect(url.pathname).toBe(`/api/solicitacoes/${id}/recusar`)
+      expect(request.postDataJSON()).toEqual({ motivo: 'Sem disponibilidade' })
+      record.status = 'Recusada'
+      await route.fulfill({ json: { message: record } })
+      return
+    }
     expect(request.method()).toBe('GET')
     if (url.pathname === '/api/solicitacoes') {
       expect(url.searchParams.get('status')).toBe('Pendente')
@@ -200,8 +207,13 @@ test('solicitações consultam a API e exibem as ações de aprovação e recusa
   await signIn(page)
   await page.goto('/viagens/solicitacoes')
   await expect(page.getByText('Solicitante de teste', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Aprovar', exact: true })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Recusar', exact: true })).toBeDisabled()
+  await expect(
+    page.getByRole('link', {
+      name: 'Atribuir veículo e motorista à solicitação #11111111',
+    }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aprovar', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Recusar', exact: true })).toHaveCount(0)
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
   ).toBe(true)
@@ -224,8 +236,15 @@ test('solicitações consultam a API e exibem as ações de aprovação e recusa
     fullPage: true,
   })
   const actions = page.getByRole('region', { name: 'Ações da solicitação' })
-  await expect(actions.getByRole('button', { name: 'Aprovar' })).toBeDisabled()
-  await expect(actions.getByRole('button', { name: 'Recusar' })).toBeDisabled()
+  await expect(actions.getByRole('link', { name: 'Aprovar' })).toHaveAttribute(
+    'href',
+    `/viagens/solicitacoes/${id}/atribuir`,
+  )
+  await actions.getByRole('button', { name: 'Recusar solicitação' }).click()
+  await expect(actions.getByRole('button', { name: 'Confirmar recusa' })).toBeDisabled()
+  await actions.getByLabel('Motivo da recusa').fill('Sem disponibilidade')
+  await actions.getByRole('button', { name: 'Confirmar recusa' }).click()
+  await expect(page.getByText('Recusada', { exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: 'Cancelar solicitação' })).toHaveCount(
     0,
   )

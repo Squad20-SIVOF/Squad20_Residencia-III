@@ -57,14 +57,14 @@ export const FEATURE_FLAG_REGISTRY: Record<FeatureApp, FeatureFlagDefinition[]> 
     {
       key: 'gestor_route_monitoring',
       label: 'Monitoramento de rotas',
-      description: 'Mapa e lista de deslocamentos demonstrativos.',
+      description: 'Mapa e lista de deslocamentos com dados da operação.',
       defaultValue: true,
       status: 'disponivel',
     },
     {
       key: 'gestor_route_details',
       label: 'Detalhes da rota',
-      description: 'Dados de solicitante, motorista e trajeto demonstrativos.',
+      description: 'Dados registrados da solicitação e do trajeto planejado.',
       defaultValue: true,
       status: 'disponivel',
     },
@@ -73,7 +73,7 @@ export const FEATURE_FLAG_REGISTRY: Record<FeatureApp, FeatureFlagDefinition[]> 
       label: 'Relatórios',
       description: 'Consultas e exportação de relatórios.',
       defaultValue: true,
-      status: 'em_desenvolvimento',
+      status: 'disponivel',
     },
     {
       key: 'gestor_usuarios',

@@ -67,23 +67,28 @@ export interface VehicleRequest extends RequestInput {
 export interface RequestTracking {
   requestId: string
   code: string
-  stage: TripStage
-  /** Quanto do trajeto até o ponto de embarque já foi percorrido (0 a 1). */
-  progress: number
-  remainingKm: number
-  etaMinutes: number
-  updatedAt: string // ISO 8601 da última posição recebida
+  status?: string
+  stage?: TripStage
+  /** Progresso só é informado quando houver telemetria de localização. */
+  progress?: number | null
+  remainingKm?: number | null
+  etaMinutes?: number | null
+  updatedAt: string // ISO 8601 do último evento de status
   origin: string
   destination: string
-  driver: { name: string; phone: string }
-  vehicle: { model: string; plate: string }
-  pickup: { address: string; instructions: string }
+  routePoints?: { lat: number; lng: number }[]
+  distanceMeters?: number | null
+  durationSeconds?: number | null
+  driver?: { name: string; phone: string | null }
+  vehicle?: { model: string; plate: string }
+  pickup?: { address: string; instructions: string }
 }
 
-// ---------- Formato da API (ainda não existe no backend) ----------
+// ---------- Formato persistido pela API ----------
 
 /** Corpo de POST /solicitacoes. */
 export interface RequestBody {
+  rota_id: string
   origem: string
   destino: string
   setor: string
@@ -96,7 +101,7 @@ export interface RequestBody {
 }
 
 /** Resposta de POST /solicitacoes. */
-export interface RequestResponse extends RequestBody {
+export interface RequestResponse extends Omit<RequestBody, 'rota_id'> {
   id: string
   codigo: number
   status: string
@@ -136,6 +141,7 @@ export interface TripAssignment {
   requestId: string
   vehicleId: string
   driverId: string
+  returnAt?: string
 }
 
 // ---------- Painel de Viagens ----------
@@ -151,23 +157,40 @@ export type TrackedTripStatus = (typeof TRACKED_TRIP_STATUSES)[number]
 /** Viagem exibida em "Viagens em acompanhamento"; abre em /viagens/:id. */
 export interface TrackedTrip {
   id: string
-  routeCode: string // ex.: "101"
+  routeCode: string
   plate: string
+  vehicleModel?: string
   driverName: string
+  driverAssigned?: boolean
   origin: string
   destination: string
   status: TrackedTripStatus
-  delayMinutes: number // só conta quando status = 'atrasada'
+  routePoints?: { lat: number; lng: number }[]
+  requesterName?: string
+  requesterSector?: string
+  category?: string
+  urgent?: boolean
+  requestedAt?: string | null
+  distanceMeters?: number | null
+  durationSeconds?: number | null
+  delayMinutes?: number
 }
 
-/** Resposta planejada de GET /viagens/acompanhamento (ainda não existe no backend). */
+/** Resposta de GET /viagens/acompanhamento. */
 export interface TrackedTripResponse {
   id: string
-  codigo_rota: number
-  placa: string
-  motorista_nome: string
-  origem: string
-  destino: string
   status: string
-  atraso_min: number | null
+  placa: string
+  modelo: string
+  motorista_nome: string | null
+  origem: string | null
+  destino: string | null
+  solicitante_nome: string | null
+  setor_nome: string | null
+  categoria: string | null
+  flag_urgencia: boolean | null
+  data_necessidade: string | null
+  geometria: { type: 'LineString'; coordinates: [number, number][] } | null
+  distancia_m: number | null
+  duracao_s: number | null
 }

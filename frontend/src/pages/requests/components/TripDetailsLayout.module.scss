@@ -2,7 +2,7 @@
 @use '@/styles/mixins' as *;
 @use '@/styles/dark';
 
-button.positive {
+:is(a, button).positive {
   color: $color-on-primary;
   background-color: light-dark(#2e7d32, dark.$success-fill);
 

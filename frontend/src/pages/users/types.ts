@@ -3,6 +3,8 @@ export interface User {
   nome: string
   email: string
   motorista_id?: string | null
+  setor_id?: string | null
+  setor_nome?: string | null
   perfis?: { id: string; nome: string }[]
   permissoes?: string[]
   permissoesHerdadas?: string[]

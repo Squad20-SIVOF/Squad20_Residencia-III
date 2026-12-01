@@ -1,5 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
-import { ArrowLeft, Car, Check, Pencil, X } from 'lucide-react'
+import { Car, Check, Pencil, X } from 'lucide-react'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { useParams } from 'react-router-dom'
 import { BackLink } from '@/components/BackLink/BackLink'
@@ -11,13 +11,17 @@ import { Card } from '@/components/Card'
 import { CheckboxField } from '@/components/CheckboxField'
 import { PageHeader } from '@/components/PageHeader'
 import { TextField } from '@/components/TextField'
+import { TextAreaField } from '@/components/TextAreaField'
+import { SelectField, type SelectOption } from '@/components/SelectField'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useCanAssignTrip } from '../../hooks/useCanAssignTrip'
 import { TripRoutePreview } from '../../components/TrackedTripMap'
-import type { GeoPoint } from '../../utils/routeGeometry'
 import {
+  cancelRequest,
+  rejectRequest,
   getRequestDetails,
   updateRequest,
   type RequestDetails,
@@ -25,29 +29,12 @@ import {
 import styles from './RequestDetailsPage.module.scss'
 import layout from '../../components/TripDetailsLayout.module.scss'
 
+const REQUEST_CATEGORY_OPTIONS: SelectOption<string>[] = [
+  { value: 'administrativa', label: 'Administrativa' },
+  { value: 'SVO', label: 'SVO' },
+]
+
 const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR')
-const EMPTY_ROUTE: GeoPoint[] = []
-
-function getRoutePoints(request: RequestDetails, destination: string | undefined) {
-  const points = request.trajeto
-  if (
-    !destination ||
-    !Array.isArray(points) ||
-    points.length < 2 ||
-    !points.every(
-      (point) =>
-        point &&
-        Number.isFinite(point.lat) &&
-        Math.abs(point.lat) <= 90 &&
-        Number.isFinite(point.lng) &&
-        Math.abs(point.lng) <= 180,
-    )
-  )
-    return EMPTY_ROUTE
-
-  return points
-}
-
 function localDateTime(value: string) {
   const date = new Date(value)
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
@@ -58,12 +45,23 @@ function localDateTime(value: string) {
 function RequestActions({
   request,
   reload,
+  canDecide,
 }: {
   request: RequestDetails
   reload: () => void
+  canDecide: boolean
 }) {
   const [editing, setEditing] = useState(false)
-  const [category, setCategory] = useState(request.categoria)
+  const [cancelling, setCancelling] = useState(false)
+  const [rejecting, setRejecting] = useState(false)
+  const [reason, setReason] = useState('')
+  const [category, setCategory] = useState(() =>
+    request.categoria.toLocaleLowerCase('pt-BR') === 'svo'
+      ? 'SVO'
+      : request.categoria.toLocaleLowerCase('pt-BR') === 'administrativa'
+        ? 'administrativa'
+        : '',
+  )
   const [neededAt, setNeededAt] = useState(localDateTime(request.data_necessidade))
   const [urgent, setUrgent] = useState(request.flag_urgencia)
   const [saving, setSaving] = useState(false)
@@ -75,11 +73,14 @@ function RequestActions({
     setSaving(true)
     setError('')
     try {
-      await updateRequest(request.id, {
-        categoria: category.trim(),
-        flag_urgencia: urgent,
-        data_necessidade: new Date(neededAt).toISOString(),
-      })
+      if (rejecting) await rejectRequest(request.id, reason)
+      else if (cancelling) await cancelRequest(request.id, reason)
+      else
+        await updateRequest(request.id, {
+          categoria: category.trim(),
+          flag_urgencia: urgent,
+          data_necessidade: new Date(neededAt).toISOString(),
+        })
       reload()
     } catch (cause) {
       setError(
@@ -91,33 +92,13 @@ function RequestActions({
   }
 
   return (
-    <Card title="Ações da solicitação" className={layout.wide}>
+    <Card className={layout.wide} title="Ações da solicitação">
       {error && (
         <p className={styles.error} role="alert">
           {error}
         </p>
       )}
       <div className={styles.actions}>
-        {request.status === 'Pendente' && (
-          <>
-            <Button
-              variant="secondary"
-              className={layout.positive}
-              iconStart={<Check size={16} />}
-              disabled
-            >
-              Aprovar
-            </Button>
-            <Button
-              variant="secondary"
-              className={layout.negative}
-              iconStart={<X size={16} />}
-              disabled
-            >
-              Recusar
-            </Button>
-          </>
-        )}
         {request.pode_editar && (
           <Button
             variant="secondary"
@@ -126,63 +107,132 @@ function RequestActions({
             disabled={saving}
             onClick={() => {
               setEditing(true)
+              setCancelling(false)
+              setRejecting(false)
               setError('')
             }}
           >
             Editar solicitação
           </Button>
         )}
+        {request.pode_cancelar && !canDecide && (
+          <Button
+            variant="danger"
+            disabled={saving}
+            onClick={() => {
+              setCancelling(true)
+              setEditing(false)
+              setRejecting(false)
+              setError('')
+            }}
+          >
+            Cancelar solicitação
+          </Button>
+        )}
+        {canDecide && request.status === 'Pendente' && (
+          <ButtonLink
+            to={'/viagens/solicitacoes/' + encodeURIComponent(request.id) + '/atribuir'}
+            variant="secondary"
+            className={layout.positive}
+            iconStart={<Check size={16} />}
+          >
+            Aprovar
+          </ButtonLink>
+        )}
+        {canDecide && request.status === 'Pendente' && (
+          <Button
+            variant="secondary"
+            className={layout.negative}
+            iconStart={<X size={16} />}
+            disabled={saving}
+            onClick={() => {
+              setRejecting(true)
+              setCancelling(false)
+              setEditing(false)
+              setError('')
+            }}
+          >
+            Recusar solicitação
+          </Button>
+        )}
       </div>
-      {editing && (
+      {(editing || cancelling || rejecting) && (
         <form className={styles.editForm} onSubmit={submit}>
-          <TextField
-            label="Categoria"
-            value={category}
-            onChange={setCategory}
-            required
-            maxLength={50}
-            disabled={saving}
-          />
-          <TextField
-            label="Data e horário de necessidade"
-            type="datetime-local"
-            value={neededAt}
-            onChange={setNeededAt}
-            required
-            disabled={saving}
-          />
-          <CheckboxField
-            label="Solicitação urgente"
-            variant="plain"
-            checked={urgent}
-            onChange={setUrgent}
-            disabled={saving}
-          />
+          {cancelling || rejecting ? (
+            <>
+              <p>
+                {rejecting
+                  ? 'Informe o motivo da recusa.'
+                  : 'Confirme o cancelamento informando o motivo. Viagens agendadas ou em deslocamento também serão canceladas.'}
+              </p>
+              <TextAreaField
+                label={rejecting ? 'Motivo da recusa' : 'Motivo do cancelamento'}
+                value={reason}
+                onChange={setReason}
+                required
+                maxLength={500}
+                disabled={saving}
+              />
+            </>
+          ) : (
+            <>
+              <SelectField
+                label="Categoria"
+                value={category}
+                options={REQUEST_CATEGORY_OPTIONS}
+                placeholder="Selecione..."
+                onChange={setCategory}
+                required
+                disabled={saving}
+              />
+              <TextField
+                label="Data e horário de necessidade"
+                type="datetime-local"
+                value={neededAt}
+                onChange={setNeededAt}
+                required
+                disabled={saving}
+              />
+              <CheckboxField
+                label="Solicitação urgente"
+                appearance="rounded"
+                variant="plain"
+                checked={urgent}
+                onChange={setUrgent}
+                disabled={saving}
+              />
+            </>
+          )}
           <div className={styles.actions}>
             <Button
               type="submit"
-              variant="secondary"
-              className={layout.positive}
-              iconStart={<Check size={16} />}
+              variant={cancelling || rejecting ? 'danger' : 'secondary'}
+              className={cancelling || rejecting ? undefined : layout.positive}
+              iconStart={cancelling || rejecting ? <X size={16} /> : <Check size={16} />}
               isLoading={saving}
-              disabled={!category.trim() || !neededAt}
+              disabled={
+                cancelling || rejecting ? !reason.trim() : !category.trim() || !neededAt
+              }
             >
-              Salvar alterações
+              {rejecting
+                ? 'Confirmar recusa'
+                : cancelling
+                  ? 'Confirmar cancelamento'
+                  : 'Salvar alterações'}
             </Button>
             <Button
               variant="secondary"
-              className={layout.neutral}
-              iconStart={<ArrowLeft size={16} />}
               disabled={saving}
-              onClick={() => setEditing(false)}
+              onClick={() => {
+                setEditing(false)
+                setCancelling(false)
+                setRejecting(false)
+              }}
             >
               Voltar sem salvar
             </Button>
           </div>
         </form>
-      )}
-      {request.status === 'Pendente' && (
-        <p className={styles.note}>Aprovação e recusa ainda indisponíveis.</p>
       )}
     </Card>
   )
@@ -191,6 +241,9 @@ function RequestActions({
 export function RequestDetailsPage() {
   useDocumentTitle('Detalhes da solicitação')
   const { id = '' } = useParams()
+  const user = useSessionUser()
+  const managesTrips = user?.permissoes.includes('viagens:gerenciar')
+  const sectorReader = user?.permissoes.includes('solicitacoes:ler-setor')
   const load = useCallback(() => getRequestDetails(id), [id])
   const result = useAsync(load)
   const assignmentPermission = useCanAssignTrip()
@@ -199,9 +252,10 @@ export function RequestDetailsPage() {
     return <PageSkeleton layout="requestDetails" label="Carregando solicitação" />
 
   const request = result.status === 'success' ? result.data : null
-  const origin = request?.origem?.trim()
-  const destination = request?.destino?.trim()
-  const points = request ? getRoutePoints(request, destination) : EMPTY_ROUTE
+  const origin = request?.rota?.origem_resolvida || request?.origem?.trim()
+  const destination = request?.rota?.destino_resolvido || request?.destino?.trim()
+  const points =
+    request?.rota?.geometria.coordinates.map(([lng, lat]) => ({ lat, lng })) ?? []
   const title = request
     ? `Detalhes da Solicitação #${request.id.slice(0, 8)}`
     : 'Detalhes da Solicitação'
@@ -213,8 +267,14 @@ export function RequestDetailsPage() {
         title={title}
         subtitle={request ? `Solicitada em ${dateTime(request.criado_em)}` : undefined}
         breadcrumb={
-          <BackLink to="/viagens/solicitacoes">
-            Voltar para solicitações pendentes
+          <BackLink
+            to={managesTrips ? '/viagens/solicitacoes' : '/viagens/minhas-solicitacoes'}
+          >
+            {managesTrips
+              ? 'Voltar para solicitações pendentes'
+              : sectorReader
+                ? 'Voltar para solicitações do setor'
+                : 'Voltar para minhas solicitações'}
           </BackLink>
         }
       />
@@ -248,6 +308,17 @@ export function RequestDetailsPage() {
             destination={destination || 'Não definido'}
             points={points}
             mapLabel="Mapa da solicitação"
+            remainingDistance={
+              request.rota
+                ? (request.rota.distancia_m / 1000).toLocaleString('pt-BR', {
+                    maximumFractionDigits: 1,
+                  }) +
+                  ' km · ' +
+                  Math.ceil(request.rota.duracao_s / 60) +
+                  ' min · ' +
+                  request.rota.provedor
+                : undefined
+            }
             className={layout.map}
             notice={
               !destination ? (
@@ -296,7 +367,8 @@ export function RequestDetailsPage() {
               title="Veículo atribuído"
               className={layout.assignment}
               action={
-                canAssign && (
+                canAssign &&
+                request.status === 'Pendente' && (
                   <ButtonLink
                     variant="secondary"
                     className={layout.assign}
@@ -331,6 +403,18 @@ export function RequestDetailsPage() {
                   <dt>Urgência</dt>
                   <dd>{request.flag_urgencia ? 'Urgente' : 'Normal'}</dd>
                 </div>
+                {request.data_retorno_prevista && (
+                  <div>
+                    <dt>Retorno previsto</dt>
+                    <dd>{dateTime(request.data_retorno_prevista)}</dd>
+                  </div>
+                )}
+                {request.motivo_recusa && (
+                  <div className={layout.fullField}>
+                    <dt>Recusa</dt>
+                    <dd>{request.motivo_recusa}</dd>
+                  </div>
+                )}
                 {request.motivo_cancelamento && (
                   <div className={`${layout.fullField} ${layout.callout}`}>
                     <dt>Cancelamento</dt>
@@ -359,8 +443,15 @@ export function RequestDetailsPage() {
                 </p>
               )}
             </Card>
-            {(request.status === 'Pendente' || request.pode_editar) && (
-              <RequestActions key={request.id} request={request} reload={result.reload} />
+            {((canAssign && request.status === 'Pendente') ||
+              request.pode_editar ||
+              (request.pode_cancelar && !canAssign)) && (
+              <RequestActions
+                key={request.id}
+                request={request}
+                reload={result.reload}
+                canDecide={canAssign}
+              />
             )}
           </section>
         </>

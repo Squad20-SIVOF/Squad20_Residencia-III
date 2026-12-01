@@ -10,7 +10,6 @@ import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { TrackedTripPreview } from '../components/TrackedTripMap'
 import { BackLink } from '@/components/BackLink/BackLink'
-import { DEMO_ROUTES } from './services/demoRoutes'
 import { listTrackedTrips } from './services/trackedTripService'
 import {
   getTrackedTripStatusLabel,
@@ -43,10 +42,8 @@ export function RouteDetailsPage() {
     result.status === 'success'
       ? result.data.find((item) => item.id === tripId)
       : undefined
-  const route = trip && DEMO_ROUTES[trip.id]
-  const details = route?.requestDetails
   const title = trip ? `Detalhes da Rota #${trip.routeCode}` : 'Detalhes da Rota'
-  const isAssigned = Boolean(trip?.driverName && trip.plate)
+  const isAssigned = Boolean(trip?.driverAssigned && trip.plate)
   useDocumentTitle(title)
 
   if (result.status === 'loading')
@@ -57,9 +54,9 @@ export function RouteDetailsPage() {
       <PageHeader
         title={title}
         subtitle={
-          details
-            ? `Solicitada às ${details.requestedTime} · Prioridade ${details.priority} · Dados demonstrativos`
-            : 'Dados demonstrativos da viagem.'
+          trip?.requestedAt
+            ? `Necessidade em ${new Date(trip.requestedAt).toLocaleString('pt-BR')}`
+            : 'Dados registrados para esta viagem.'
         }
         className={layout.header}
         breadcrumb={
@@ -95,30 +92,46 @@ export function RouteDetailsPage() {
               </Badge>
             )}
           </div>
-          <TrackedTripPreview trip={trip} route={route} className={layout.map} />
+          <TrackedTripPreview trip={trip} className={layout.map} />
           <section className={layout.cards} aria-label="Informações da viagem">
             <InfoCard
               title="Rota"
               rows={[
                 ['Origem', trip.origin],
                 ['Destino', trip.destination],
-                ['Paradas', details?.stops.join(', ') || 'Não informadas'],
+                [
+                  'Distância planejada',
+                  trip.distanceMeters == null
+                    ? 'Não informada'
+                    : `${(trip.distanceMeters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km`,
+                ],
+                [
+                  'Duração estimada',
+                  trip.durationSeconds == null
+                    ? 'Não informada'
+                    : `${Math.round(trip.durationSeconds / 60)} min`,
+                ],
               ]}
             />
             <InfoCard
               title="Solicitante"
               rows={[
-                ['Nome', route?.requesterName ?? 'Não informado'],
-                ['Setor', route?.requesterSector ?? 'Não informado'],
-                ['Contato', details?.requesterContact ?? 'Não informado'],
+                ['Nome', trip.requesterName ?? 'Não informado'],
+                ['Setor', trip.requesterSector ?? 'Não informado'],
+                ['Categoria', trip.category ?? 'Não informada'],
               ]}
             />
             <InfoCard
               title="Detalhes da Carga"
               rows={[
-                ['Tipo', details?.cargo.type ?? 'Não informado'],
-                ['Peso total', details?.cargo.weight ?? 'Não informado'],
-                ['Volumes', details?.cargo.volumes ?? 'Não informados'],
+                ['Prioridade', trip.urgent ? 'Urgente' : 'Normal'],
+                [
+                  'Solicitada para',
+                  trip.requestedAt
+                    ? new Date(trip.requestedAt).toLocaleString('pt-BR')
+                    : 'Não informado',
+                ],
+                ['Status', getTrackedTripStatusLabel(trip)],
               ]}
             />
             <article>
@@ -130,9 +143,7 @@ export function RouteDetailsPage() {
                   </span>
                   <span>
                     <CarFront size={16} aria-hidden="true" />
-                    {details?.vehicleModel
-                      ? `${details.vehicleModel} / ${trip.plate}`
-                      : trip.plate}
+                    {`${trip.vehicleModel ?? 'Veículo'} / ${trip.plate}`}
                   </span>
                 </div>
               ) : (

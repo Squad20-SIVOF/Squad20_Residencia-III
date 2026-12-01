@@ -12,17 +12,17 @@ import styles from './TripMonitoringPage.module.scss';
 export function TripMonitoringPage() {
   useDocumentTitle('Monitoramento de viagens');
   const { data: trips, isLoading, error, reload } = useTrips();
-  const [selectedId, setSelectedId] = useState(101);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { query, setQuery, filteredTrips } = useTripFilters(trips ?? []);
   const selectedTrip = trips?.find((trip) => trip.id === selectedId) ?? trips?.[0];
-  const activeTrips = trips?.filter((trip) => trip.tone !== 'yellow').length ?? 0;
+  const activeTrips = trips?.length ?? 0;
 
   return (
     <>
       <header className={styles.pageHeader}>
-        <a className={styles.backLink} href="/viagens"><ArrowLeft size={14} aria-hidden="true" /> Voltar para o Painel de Viagens</a>
+        <Link className={styles.backLink} to="/viagens"><ArrowLeft size={14} aria-hidden="true" /> Voltar para o Painel de Viagens</Link>
         <h1>Monitoramento de Viagens</h1>
-        <p>Acompanhe deslocamentos e ocorrências da frota em tempo real</p>
+        <p>Acompanhe o status das viagens e consulte os trajetos planejados</p>
       </header>
       {isLoading && <StateMessage title="Carregando viagens…" />}
       {error && <StateMessage title="Não foi possível carregar as viagens" description={error.message} action={{ label: 'Tentar novamente', onClick: () => void reload() }} />}
@@ -30,7 +30,7 @@ export function TripMonitoringPage() {
         <>
           <section className={styles.toolbar} aria-label="Filtros de viagens">
             <label className={styles.searchBox}><Search size={16} aria-hidden="true" /><span className={styles.visuallyHidden}>Buscar veículo, motorista ou rota</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar veículo, motorista ou rota…" /></label>
-            <span className={styles.activeCount}>{activeTrips} viagens ativas</span>
+            <span className={styles.activeCount}>{activeTrips} viagens em acompanhamento</span>
           </section>
           <section className={styles.monitorLayout}>
             <div className={styles.tripList} aria-label="Lista de viagens">
@@ -43,7 +43,7 @@ export function TripMonitoringPage() {
                 <div><strong>Destino-<MapPin size={13} aria-hidden="true" />{selectedTrip.to}</strong></div>
                 <div className={styles.remaining}><Navigation size={14} aria-hidden="true" />{selectedTrip.distance}</div>
               </div>
-              <p className={styles.mapFootnote}><ShieldCheck size={14} aria-hidden="true" /> Visualização demonstrativa · Dados simulados</p>
+              <p className={styles.mapFootnote}><ShieldCheck size={14} aria-hidden="true" /> Dados operacionais carregados do FrotaManager</p>
             </div>}
           </section>
         </>

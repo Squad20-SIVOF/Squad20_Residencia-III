@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Car, Check, Clock, Info, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -8,8 +8,6 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
-import { RecordDetailsDialog } from '@/components/RecordDetailsDialog/RecordDetailsDialog'
-import detailStyles from '@/components/RecordDetailsDialog/RecordDetailsDialog.module.scss'
 import { StateMessage } from '@/components/StateMessage'
 import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
@@ -21,7 +19,6 @@ import {
   svoAssignmentPath,
   svoDetailsPath,
 } from '@/pages/requests/atendimento-svo/services/svoApi'
-import { assignmentExamples } from '../../atribuicao/data/assignmentExamples'
 import { svoAssignmentExamples } from '../../atendimento-svo/data/svoExamples'
 import {
   formatPendingCount,
@@ -39,22 +36,9 @@ interface RequestCardData {
   neededAt?: string
   fields: [label: string, value: string][]
   searchValues?: string[]
-  detailsPath?: string
-  assignmentPath?: string
+  detailsPath: string
+  assignmentPath: string
 }
-
-const examples: RequestCardData[] = assignmentExamples.map((example) => ({
-  code: `#${example.code}`,
-  important: example.important,
-  schedule: example.schedule,
-  fields: [
-    ['Origem', example.origin ?? '—'],
-    ['Destino', example.destination ?? '—'],
-    ['Carga', example.category],
-    ['Setor', example.sector ?? '—'],
-  ],
-  assignmentPath: `/viagens/solicitacoes/${encodeURIComponent(example.id)}/atribuir`,
-}))
 
 const svoExamples: RequestCardData[] = svoAssignmentExamples.map((example) => ({
   code: `#${example.code}`,
@@ -70,32 +54,20 @@ const svoExamples: RequestCardData[] = svoAssignmentExamples.map((example) => ({
   assignmentPath: svoAssignmentPath(example.id),
 }))
 
-function RequestFields({
-  fields,
-  detailed = false,
-}: {
-  fields: RequestCardData['fields']
-  detailed?: boolean
-}) {
+function RequestFields({ fields }: { fields: RequestCardData['fields'] }) {
   return (
-    <dl className={detailed ? detailStyles.details : styles.fields}>
+    <dl className={styles.fields}>
       {fields.map(([label, value]) => (
         <div key={label}>
-          <dt className={detailed ? detailStyles.detailLabel : undefined}>{label}</dt>
-          <dd className={detailed ? detailStyles.detailValue : undefined}>{value}</dd>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
       ))}
     </dl>
   )
 }
 
-function RequestCard({
-  row,
-  onShowExample,
-}: {
-  row: RequestCardData
-  onShowExample: () => void
-}) {
+function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
   return (
     <article className={styles.card} data-important={row.important || undefined}>
       <header className={styles.cardHeader}>
@@ -116,54 +88,44 @@ function RequestCard({
       <RequestFields fields={row.fields} />
 
       <div className={styles.actions}>
-        <Button
-          variant="secondary"
-          className={layout.positive}
-          iconStart={<Check size={16} />}
-          disabled
-        >
-          Aprovar
-        </Button>
-        <Button
-          variant="secondary"
-          className={layout.negative}
-          iconStart={<X size={16} />}
-          disabled
-        >
-          Recusar
-        </Button>
-        {row.assignmentPath && (
-          <ButtonLink
-            variant="secondary"
-            className={layout.assign}
-            to={row.assignmentPath}
-            aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
-            iconStart={<Car size={16} />}
-          >
-            Atribuir
-          </ButtonLink>
+        {isSvo && (
+          <>
+            <Button
+              variant="secondary"
+              className={layout.positive}
+              iconStart={<Check size={16} />}
+              disabled
+            >
+              Aprovar
+            </Button>
+            <Button
+              variant="secondary"
+              className={layout.negative}
+              iconStart={<X size={16} />}
+              disabled
+            >
+              Recusar
+            </Button>
+          </>
         )}
-        {row.detailsPath ? (
-          <ButtonLink
-            variant="secondary"
-            to={row.detailsPath}
-            className={layout.neutral}
-            aria-label={`Ver detalhes da solicitação ${row.code}`}
-            iconStart={<Info size={16} />}
-          >
-            Ver detalhes
-          </ButtonLink>
-        ) : (
-          <Button
-            variant="secondary"
-            className={layout.neutral}
-            aria-label={`Ver detalhes da solicitação ${row.code}`}
-            iconStart={<Info size={16} />}
-            onClick={onShowExample}
-          >
-            Ver detalhes
-          </Button>
-        )}
+        <ButtonLink
+          variant="secondary"
+          className={layout.assign}
+          to={row.assignmentPath}
+          aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
+          iconStart={<Car size={16} />}
+        >
+          Atribuir
+        </ButtonLink>
+        <ButtonLink
+          variant="secondary"
+          to={row.detailsPath}
+          className={layout.neutral}
+          aria-label={`Ver detalhes da solicitação ${row.code}`}
+          iconStart={<Info size={16} />}
+        >
+          Ver detalhes
+        </ButtonLink>
       </div>
     </article>
   )
@@ -177,7 +139,6 @@ export default function SolicitacoesPendentesPage() {
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [showExamples, setShowExamples] = useState(() => params.get('exemplos') === '1')
-  const [openedExample, setOpenedExample] = useState<RequestCardData | null>(null)
   const load = useCallback(
     () =>
       type
@@ -190,11 +151,10 @@ export default function SolicitacoesPendentesPage() {
     return <PageSkeleton layout="pendingRequests" label="Carregando solicitações" />
 
   const data = result.status === 'success' ? result.data : null
-  const demoCards = type ? svoExamples : examples
-  const showingExamples = Boolean(data && (data.total === 0 || showExamples))
+  const showingExamples = Boolean(type && data && (data.total === 0 || showExamples))
   const pendingRows = data?.dados ?? []
   const cards: RequestCardData[] = showingExamples
-    ? demoCards
+    ? svoExamples
     : (type ? pendingRows : sortPendingRequests(pendingRows, 'importantes')).map(
         (row) => ({
           code: getRequestCode(row.id),
@@ -230,7 +190,7 @@ export default function SolicitacoesPendentesPage() {
       ].join(' '),
     ).includes(term),
   )
-  const total = showingExamples ? demoCards.length : (data?.total ?? 0)
+  const total = showingExamples ? svoExamples.length : (data?.total ?? 0)
   const currentPage = showingExamples ? 1 : (data?.pagina ?? 1)
   const totalPages = showingExamples
     ? 1
@@ -240,10 +200,6 @@ export default function SolicitacoesPendentesPage() {
   function goToPage(target: number) {
     setSearch('')
     setPage(target)
-  }
-
-  function closeExample() {
-    setOpenedExample(null)
   }
 
   return (
@@ -286,7 +242,7 @@ export default function SolicitacoesPendentesPage() {
                 onChange={setSearch}
               />
             </Toolbar>
-            {data.total > 0 && (
+            {type && data.total > 0 && (
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -308,18 +264,17 @@ export default function SolicitacoesPendentesPage() {
           {rows.length ? (
             <div className={styles.cards}>
               {rows.map((row) => (
-                <RequestCard
-                  key={row.detailsPath ?? row.code}
-                  row={row}
-                  onShowExample={() => setOpenedExample(row)}
-                />
+                <RequestCard key={row.detailsPath} row={row} isSvo={Boolean(type)} />
               ))}
             </div>
           ) : (
-            <StateMessage title="Nenhuma solicitação encontrada nesta página." />
-          )}
-          {!showingExamples && (
-            <p className={styles.note}>Aprovação e recusa ainda indisponíveis.</p>
+            <StateMessage
+              title={
+                total === 0
+                  ? 'Nenhuma solicitação pendente.'
+                  : 'Nenhuma solicitação encontrada nesta página.'
+              }
+            />
           )}
           <Pagination
             itemLabel="solicitações"
@@ -333,44 +288,6 @@ export default function SolicitacoesPendentesPage() {
             onNext={() => goToPage(currentPage + 1)}
           />
         </>
-      )}
-      {openedExample && (
-        <RecordDetailsDialog
-          title={`Detalhes da Solicitação ${openedExample.code}`}
-          description="Exemplo demonstrativo de solicitação."
-          titleAccessory={<Badge variant="warning">Pendente</Badge>}
-          onClose={closeExample}
-          primaryAction={
-            openedExample.assignmentPath && (
-              <ButtonLink to={openedExample.assignmentPath}>Atribuir</ButtonLink>
-            )
-          }
-        >
-          <section
-            className={`${detailStyles.detailService} ${styles.detailSection} ${styles.detailRoute}`}
-          >
-            <h3>Trajeto solicitado</h3>
-            <RequestFields fields={openedExample.fields.slice(0, 2)} detailed />
-          </section>
-          <section className={`${detailStyles.detailService} ${styles.detailSection}`}>
-            <h3>Informações da solicitação</h3>
-            <RequestFields fields={openedExample.fields.slice(2)} detailed />
-          </section>
-          <dl className={`${detailStyles.details} ${detailStyles.detailHighlight}`}>
-            <div>
-              <dt>Horário solicitado</dt>
-              <dd className={detailStyles.detailValue}>{openedExample.schedule}</dd>
-            </div>
-            <div>
-              <dt>Prioridade</dt>
-              <dd>
-                <Badge variant={openedExample.important ? 'danger' : 'neutral'}>
-                  {openedExample.important ? 'Importante' : 'Normal'}
-                </Badge>
-              </dd>
-            </div>
-          </dl>
-        </RecordDetailsDialog>
       )}
     </section>
   )

@@ -1,20 +1,75 @@
-import type { Trip } from '../types';
+import type { Coordinates, Trip, TripTone } from '../types'
 
-
-const MOCK_TRIPS: Trip[] = [
-  { SolNome:'João da Silva',SolSetor:'Logística',SolContato:'+55(11) 98888-7777/joao.silva@svo.gov',id: 101, plate: 'ABC-1D23', driver: 'João da Silva', from: 'Central SVO', to: 'Posto Sul', status: 'Em viagem', tone: 'blue', distance: '8,4 km restantes', updated: 'há 1 min', start: [-10.9472, -37.0731], end: [-10.966063, -37.053602], path: [[-10.9472,-37.0731],[-10.949712,-37.070704],[-10.951,-37.068],[-10.952997,-37.056928],[-10.955271,-37.053065],[-10.960415,-37.054782],[-10.965607,-37.053344],[-10.966126,-37.053328],[-10.966063,-37.053602]] },
-  { SolNome:'Helena Santos',SolSetor:'Logística',SolContato:'+55(11) 98587-7470/helena.santos@svo.gov',id: 102, plate: 'EFG-4H56', driver: 'Maria Oliveira', from: 'Terminal Norte', to: 'Base SVO', status: 'A caminho', tone: 'green', distance: '3,3 km restantes', updated: 'há 1 min', start: [-10.903321878744077,-37.050493287173275], end: [-10.925468780082777,-37.04931463882998], path: [[-10.903321878744077,-37.050493287173275],[-10.903471727766004,-37.048393427071005],[-10.905658347197226,-37.048257827791005],[-10.907558475085429,-37.0481785753092],[-10.909173249963375,-37.04797383973123],[-10.912758832560463,-37.04802591841251],[-10.912878020449403,-37.04786660331517],[-10.914973555367979,-37.04784700300609],[-10.917143027659677,-37.047353865187645],[-10.922569381108516,-37.04508702248261],[-10.925376163746614,-37.044057360284796],[-10.925436852894313,-37.04932136592457]] },
-  { SolNome:'Evandro Carneiro',SolSetor:'Logística',SolContato:'+55(11) 54089-4537/evandro.carneiro@svo.gov',id: 103, plate: 'IJK-7L89', driver: 'Carlos Souza', from: 'Almoxarifado', to: 'Hospital', status: 'Atrasado 12 min', tone: 'red', distance: '1,4 km restantes', updated: 'há 1 min', start: [-10.92841333506322,-37.07944186110185], end: [-10.913729034299452,-37.090590854837224], path: [[-10.928315568866362,-37.079455137359965],[-10.928184282779899,-37.07940298063167],[-10.927604479976806,-37.08061019699033],[-10.926478210012752,-37.08035447994339],[-10.925233240488875,-37.08041203999688],[-10.923323129965128,-37.0810192667963],[-10.92181886698461,-37.08219774121979],[-10.914568724736196,-37.08867716556899],[-10.914392710471766,-37.08870879913277],[-10.913999266444844,-37.08897241216422],[-10.913968205052115,-37.08909894641932],[-10.914159750255578,-37.089309836844485]] },
-  { SolNome:'Mariana Nascimento',SolSetor:'Logística',SolContato:'+55(11) 90530-4109/mariana.nascimento@svo.gov',id: 104, plate: 'MNO-0P12', driver: 'Pedro Santos', from: 'Base SVO', to: 'Posto Atalaia', status: 'Programada', tone: 'yellow', distance: '10,4 km restantes', updated: 'há 1 min', start: [-10.925468780082777,-37.04931463882998], end: [-10.985949766829204,-37.05307430739311], path: [[-10.925468780082777,-37.04931463882998],[-10.925379679148756,-37.04407520646801],[-10.927320867208687,-37.04334356251638],[-10.927813580883058,-37.04334502829259],[-10.92835520317862,-37.04363370278957],[-10.931068912486221,-37.047243563157444],[-10.932989064893002,-37.04912619861975],[-10.934516521219367,-37.050122305981944],[-10.935367812208346,-37.05039154271235],[-10.941002655678064,-37.05093848742897],[-10.947587013308441,-37.05117564528903],[-10.95269023486504,-37.052201003041176],[-10.954165853732514,-37.052541357290515],[-10.957466679177568,-37.05399374948961],[-10.960397295094214,-37.054924282845505],[-10.961620364845269,-37.054800410965896],[-10.964408478034448,-37.05360838289652],[-10.965502997315355,-37.05335231847295],[-10.970532483127132,-37.053844681878175],[-10.972380920978145,-37.05392608338845],[-10.978488213379677,-37.053593729347476],[-10.979869638588086,-37.053337523631114],[-10.980467147951611,-37.05304379612148],[-10.983211359083736,-37.05320064533275],[-10.984025864839348,-37.053067408110536],[-10.985746362357633,-37.05270769572642],[-10.985820678029185,-37.05308015432111],[-10.98586824004916,-37.05310437927035]] },
-];
-
-export async function getTrips(): Promise<Trip[]> {
-  return Promise.resolve(MOCK_TRIPS);
+interface TrackedTripResponse {
+  id: string
+  status: string
+  placa: string
+  modelo: string
+  motorista_nome: string | null
+  origem: string | null
+  destino: string | null
+  solicitante_nome: string | null
+  setor_nome: string | null
+  categoria: string | null
+  geometria: { type: 'LineString'; coordinates: [number, number][] } | null
+  distancia_m: number | null
+  duracao_s: number | null
 }
 
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')
+const SESSION_KEY = 'frotamanager:session'
 
-/** Busca uma viagem na mesma fonte usada pelo monitoramento. */
-export async function getTripById(id: number): Promise<Trip | undefined> {
-  const trips = await getTrips();
-  return trips.find((trip) => trip.id === id);
+function toTone(status: string): TripTone {
+  if (status === 'Em andamento') return 'blue'
+  if (status === 'Em deslocamento') return 'green'
+  return 'yellow'
+}
+
+function formatDistance(meters: number | null): string {
+  if (meters == null) return 'Distância não informada'
+  return `${(meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km planejados`
+}
+
+function toTrip(row: TrackedTripResponse): Trip {
+  const path: Coordinates[] = row.geometria?.coordinates.map(([longitude, latitude]) => [latitude, longitude]) ?? []
+  return {
+    id: row.id,
+    plate: row.placa,
+    driver: row.motorista_nome ?? 'Motorista não atribuído',
+    requester: row.solicitante_nome ?? 'Não informado',
+    sector: row.setor_nome ?? 'Não informado',
+    category: row.categoria ?? 'Não informada',
+    from: row.origem ?? 'Origem não informada',
+    to: row.destino ?? 'Destino não informado',
+    status: row.status,
+    tone: toTone(row.status),
+    distance: formatDistance(row.distancia_m),
+    updated: 'Dados consultados agora',
+    path,
+  }
+}
+
+/** Consulta viagens operacionais do backend. Requer sessão autenticada de gestor. */
+export async function getTrips(): Promise<Trip[]> {
+  const token = sessionStorage.getItem(SESSION_KEY)
+  const response = await fetch(`${API_URL}/viagens/acompanhamento`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    signal: AbortSignal.timeout(20_000),
+  })
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { message?: unknown } | null
+    const message = typeof body?.message === 'string' ? body.message : null
+    if (response.status === 401) throw new Error('Entre no FrotaManager para consultar as viagens.')
+    if (response.status === 403) throw new Error('Seu perfil não tem permissão para monitorar a frota.')
+    throw new Error(message ?? 'Não foi possível carregar as viagens do backend.')
+  }
+
+  const body = (await response.json()) as { message: TrackedTripResponse[] }
+  return body.message.map(toTrip)
+}
+
+export async function getTripById(id: string): Promise<Trip | undefined> {
+  const trips = await getTrips()
+  return trips.find((trip) => trip.id === id)
 }

@@ -4,6 +4,7 @@ import type { Vehicle, VehicleDetails, VehicleResponse, VehicleStatus } from '..
 
 const toVehicle = (row: VehicleResponse): Vehicle => ({
   id: row.id,
+  supplierId: row.fornecedor_id ?? null,
   identification: row.identificacao || '—',
   brand: row.marca ?? '',
   ...(row.foto !== undefined && { photo: row.foto }),

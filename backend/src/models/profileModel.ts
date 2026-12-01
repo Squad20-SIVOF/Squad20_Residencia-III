@@ -66,6 +66,20 @@ const update = (id: string, input: ProfileInput) =>
         "O perfil Administrador deve manter as permissões de gestão de perfis",
       );
     }
+    if (input.permissoes.includes("solicitacoes:ler-setor")) {
+      const unassigned = await client.query(
+        `SELECT 1 FROM usuarios_perfis up
+         JOIN usuarios u ON u.id = up.usuario_id
+         WHERE up.perfil_id = $1 AND u.ativo AND u.deletado_em IS NULL
+           AND u.setor_id IS NULL LIMIT 1`,
+        [id],
+      );
+      if (unassigned.rows.length)
+        throw new ProfileError(
+          409,
+          "Vincule um setor a todos os usuários do perfil antes de ativar a leitura por setor",
+        );
+    }
     return (
       await client.query(
         `UPDATE perfis SET nome = $2, descricao = $3, permissoes = $4 WHERE id = $1 RETURNING ${columns}`,
@@ -89,12 +103,20 @@ const assign = (userId: string, profileId: string, removing = false) =>
     const profile = await findProfile(client, profileId);
     const user = (
       await client.query(
-        "SELECT ativo, deletado_em FROM usuarios WHERE id = $1 FOR UPDATE",
+        "SELECT ativo, deletado_em, setor_id FROM usuarios WHERE id = $1 FOR UPDATE",
         [userId],
       )
     ).rows[0];
     if (!user) throw new ProfileError(404, "Usuário não encontrado");
     if (!removing) {
+      if (
+        profile.permissoes?.includes("solicitacoes:ler-setor") &&
+        !user.setor_id
+      )
+        throw new ProfileError(
+          409,
+          "Vincule um setor ao usuário antes de atribuir este perfil",
+        );
       await client.query(
         "INSERT INTO usuarios_perfis (usuario_id, perfil_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
         [userId, profileId],

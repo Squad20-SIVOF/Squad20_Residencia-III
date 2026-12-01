@@ -9,12 +9,52 @@ import {
 } from '@/features/feature-flags/featureFlags'
 import { api } from '@/service/api'
 import type { RequestRecord } from '../services/requestApi'
+import type { TrackedTripResponse } from '../types'
 import { TripsPanelPage } from './TripsPanelPage'
 
 vi.mock('@/service/api', () => ({ api: vi.fn<typeof api>() }))
 
 const URGENT_ID = '22222222-2222-4222-8222-222222222222'
 const REGULAR_ID = '11111111-1111-4111-8111-111111111111'
+const TRIP_IDS = [
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+] as const
+
+function trackedTrip(id: string, status: string, index: number): TrackedTripResponse {
+  return {
+    id,
+    status,
+    placa: `ABC${index + 1}D23`,
+    modelo: 'Van',
+    motorista_nome: `Motorista ${index + 1}`,
+    origem: `Aracaju, SE · Origem ${index + 1}`,
+    destino: `Nossa Senhora do Socorro, SE · Destino ${index + 1}`,
+    solicitante_nome: 'Maria Real',
+    setor_nome: 'Operacional',
+    categoria: 'Transporte de equipe',
+    flag_urgencia: false,
+    data_necessidade: '2026-12-01T09:00:00Z',
+    geometria: {
+      type: 'LineString',
+      coordinates: [
+        [-37.0731 + index * 0.001, -10.9472],
+        [-37.1224 + index * 0.001, -10.8467],
+      ],
+    },
+    distancia_m: 12400,
+    duracao_s: 1800,
+  }
+}
+
+const trackedTrips = [
+  trackedTrip(TRIP_IDS[0], 'Em andamento', 0),
+  trackedTrip(TRIP_IDS[1], 'Em deslocamento', 1),
+  trackedTrip(TRIP_IDS[2], 'Agendada', 2),
+  trackedTrip(TRIP_IDS[3], 'Agendada', 3),
+]
 
 function record(overrides: Partial<RequestRecord>): RequestRecord {
   return {
@@ -50,20 +90,23 @@ beforeEach(() => {
   ]
   total = 2
   vi.mocked(api).mockImplementation(async (path) => {
-    const isSvo = path.startsWith('/svo/atendimentos?')
-    const dados = isSvo
-      ? rows
-          .filter(({ categoria }) => categoria === 'SVO')
-          .map((row) => ({
-            ...row,
-            endereco_ocorrencia: 'Rua de teste',
-            prioridade: 'Urgente',
-            status: 'Registrada',
-          }))
-      : rows
-    return {
-      message: { dados, total: isSvo ? dados.length : total, pagina: 1, limite: 20 },
-    } as never
+    if (path === '/viagens/acompanhamento') return { message: trackedTrips } as never
+    if (path === '/solicitacoes?status=Pendente&pagina=1&limite=20')
+      return { message: { dados: rows, total, pagina: 1, limite: 20 } } as never
+    if (path.startsWith('/svo/atendimentos?')) {
+      const dados = rows
+        .filter(({ categoria }) => categoria === 'SVO')
+        .map((row) => ({
+          ...row,
+          endereco_ocorrencia: 'Rua de teste',
+          prioridade: 'Urgente',
+          status: 'Registrada',
+        }))
+      return {
+        message: { dados, total: dados.length, pagina: 1, limite: 20 },
+      } as never
+    }
+    throw new Error(`Rota inesperada: ${path}`)
   })
 })
 
@@ -256,7 +299,9 @@ test('erro na API oferece "Tentar novamente" e recarrega a lista', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Permissão insuficiente')
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
   expect(await pendingTable()).toBeInTheDocument()
-  expect(api).toHaveBeenCalledTimes(3)
+  expect(
+    vi.mocked(api).mock.calls.filter(([path]) => path.startsWith('/solicitacoes?')),
+  ).toHaveLength(2)
 })
 
 test('sem pendentes mostra o estado vazio', async () => {
@@ -301,29 +346,32 @@ test('mostra as pendências SVO em um card próprio, com link para a lista filtr
   expect(api).toHaveBeenCalledWith('/svo/atendimentos?pagina=1&limite=20')
 })
 
-test('as viagens em acompanhamento levam ao acompanhamento da rota', async () => {
+test('carrega viagens reais e leva aos detalhes usando IDs e trajetos da API', async () => {
   const user = userEvent.setup()
   renderPanel()
 
   expect(await screen.findByText('4 viagens')).toBeInTheDocument()
   const list = screen.getByRole('list')
   expect(within(list).getAllByRole('link')).toHaveLength(4)
-  for (const status of ['Em viagem', 'A caminho', 'Atraso 12 min', 'Programada'])
+  for (const status of ['Em viagem', 'A caminho'])
     expect(within(list).getByText(status)).toBeInTheDocument()
-  expect(within(list).getByText('ABC-1D23 · João da Silva')).toBeInTheDocument()
+  expect(within(list).getAllByText('Programada')).toHaveLength(2)
+  expect(within(list).getByText('ABC1D23 · Motorista 1')).toBeInTheDocument()
 
   const trip = within(list).getByRole('link', {
-    name: /^Acompanhar Rota #101, Em viagem/,
+    name: /^Acompanhar Rota #AAAAAAAA, Em viagem/,
   })
-  expect(trip).toHaveAttribute('href', '/viagens/monitoramento/demo-rota-101')
+  expect(trip).toHaveAttribute('href', `/viagens/monitoramento/${TRIP_IDS[0]}`)
   await user.click(trip)
-  expect(currentPath()).toHaveTextContent('/viagens/monitoramento/demo-rota-101')
+  expect(currentPath()).toHaveTextContent(`/viagens/monitoramento/${TRIP_IDS[0]}`)
 })
 
 test('abre o monitoramento pelo cartão quando os detalhes estão desativados', async () => {
   saveDevFeatureFlags({ gestor_route_details: false })
   renderPanel()
 
-  const trip = await screen.findByRole('link', { name: /^Acompanhar Rota #101/ })
+  const trip = await screen.findByRole('link', {
+    name: /^Acompanhar Rota #AAAAAAAA/,
+  })
   expect(trip).toHaveAttribute('href', '/viagens/monitoramento')
 })
