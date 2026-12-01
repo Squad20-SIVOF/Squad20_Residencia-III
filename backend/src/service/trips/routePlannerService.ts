@@ -263,12 +263,12 @@ const searchAddresses = (body: unknown, userId?: string) =>
     const url = new URL("https://photon.komoot.io/api/");
     url.searchParams.set("q", `${input.query}, Sergipe, Brasil`);
     url.searchParams.set("limit", "8");
-    url.searchParams.set("lang", "pt");
+    url.searchParams.set("lang", "default");
     url.searchParams.set("bbox", "-38.2383,-11.5624,-36.3959,-9.515");
     const results = await fetchJson<PhotonResponse>(url, "sugestões de endereço");
     const matches = results.features.filter((f) => {
       const [longitude, latitude] = f.geometry.coordinates;
-      return isInsideSergipe(latitude, longitude) && /sergipe/i.test(JSON.stringify(f.properties));
+      return isInsideSergipe(latitude, longitude);
     });
     const addresses = [...new Set(matches.map((f) => {
       const p = f.properties;
