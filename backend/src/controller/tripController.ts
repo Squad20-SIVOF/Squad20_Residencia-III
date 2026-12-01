@@ -7,11 +7,14 @@ const handle = createHandler("Não foi possível alterar o status da viagem", {
   noStore: true,
   logError: false,
 });
+const handleRoutePlan = createHandler("Não foi possível planejar a rota", {
+  noStore: true,
+});
 export default {
   transition: handle((req: AuthenticatedRequest) =>
     service.transition(idFrom(req), req.body, req.user?.id),
   ),
-  planRoute: handle((req: AuthenticatedRequest) =>
+  planRoute: handleRoutePlan((req: AuthenticatedRequest) =>
     routePlanner.plan(req.body, req.user?.id),
   ),
 };
