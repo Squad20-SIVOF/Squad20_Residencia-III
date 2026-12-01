@@ -15,7 +15,6 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { normalizeText } from '@/utils/format'
 import { TrackedTripPreview } from './components/TrackedTripMap'
 import { BackLink } from '@/components/BackLink/BackLink'
-import { DEMO_ROUTES } from './services/demoRoutes'
 import { listTrackedTrips } from './services/trackedTripService'
 import {
   formatTripCount,
@@ -50,13 +49,12 @@ export function RouteMonitoringPage() {
     currentPage * TABLE_PAGE_SIZE,
   )
   const selectedTrip = pageTrips.find((trip) => trip.id === selectedId) ?? pageTrips[0]
-  const route = selectedTrip && DEMO_ROUTES[selectedTrip.id]
 
   return (
     <div className={styles.page}>
       <PageHeader
         title="Monitoramento de Viagens"
-        subtitle="Acompanhe deslocamentos e ocorrências da frota com dados demonstrativos."
+        subtitle="Acompanhe o status das viagens e consulte as rotas planejadas."
         className={styles.header}
         breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
       />
@@ -145,11 +143,7 @@ export function RouteMonitoringPage() {
                   onNext={() => setPage(currentPage + 1)}
                 />
               </div>
-              <TrackedTripPreview
-                trip={selectedTrip}
-                route={route}
-                className={styles.map}
-              />
+              <TrackedTripPreview trip={selectedTrip} className={styles.map} />
             </section>
           ) : (
             <StateMessage title="Nenhuma viagem encontrada" />

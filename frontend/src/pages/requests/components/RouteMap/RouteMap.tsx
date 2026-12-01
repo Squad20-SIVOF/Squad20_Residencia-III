@@ -4,7 +4,6 @@ import 'leaflet/dist/leaflet.css'
 import { classNames } from '@/utils/classNames'
 import {
   ARACAJU_CENTER,
-  DEMO_ROUTE,
   getPointAlongRoute,
   type GeoPoint,
 } from '../../utils/routeGeometry'
@@ -67,7 +66,7 @@ function addMarker(map: L.Map, point: GeoPoint, html: string): L.Marker {
 
 /** Mapa real (Leaflet + OpenStreetMap); a altura é definida pelo pai via `className`. */
 export function RouteMap({
-  points = DEMO_ROUTE,
+  points = [],
   label,
   variant = 'detailed',
   progress,

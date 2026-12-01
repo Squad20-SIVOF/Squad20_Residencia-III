@@ -21,7 +21,7 @@ export interface VehicleResponse {
   ativo: boolean
 }
 
-/** Campos que ainda não existem no backend (mockados por enquanto). */
+/** Subconjunto usado pelos fixtures dos testes de serviços de veículo. */
 export interface VehicleExtraInfoResponse {
   identificacao: string
   quilometragem: number

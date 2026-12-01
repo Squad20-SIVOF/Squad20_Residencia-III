@@ -30,25 +30,29 @@ export function UtilizationCard({ utilization, className }: UtilizationCardProps
       className={className}
     >
       <p className={styles.subtitle}>
-        Meta diária: {plural(dailyGoal, 'viagem', 'viagens')} · média: {average}
+        {dailyGoal == null
+          ? `Média diária: ${average}`
+          : `Meta diária: ${plural(dailyGoal, 'viagem', 'viagens')} · média: ${average}`}
       </p>
 
       <dl className={styles.summary}>
         <div>
-          <dt>Média semanal</dt>
+          <dt>Média diária</dt>
           <dd className={styles.summaryValue}>{average}</dd>
         </div>
-        <div className={styles.variation}>
-          <dt>Variação</dt>
-          <dd
-            className={classNames(
-              styles.summaryValue,
-              variationPercent >= 0 ? styles.positive : styles.negative,
-            )}
-          >
-            {formatVariation(variationPercent)}
-          </dd>
-        </div>
+        {variationPercent != null && (
+          <div className={styles.variation}>
+            <dt>Variação</dt>
+            <dd
+              className={classNames(
+                styles.summaryValue,
+                variationPercent >= 0 ? styles.positive : styles.negative,
+              )}
+            >
+              {formatVariation(variationPercent)}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <figure className={styles.chart} aria-labelledby={captionId}>
@@ -115,9 +119,6 @@ export function UtilizationCard({ utilization, className }: UtilizationCardProps
           Dias anteriores
         </li>
       </ul>
-      <p className={styles.note}>
-        Dados demonstrativos: o histórico diário de viagens ainda não vem da API.
-      </p>
     </Card>
   )
 }

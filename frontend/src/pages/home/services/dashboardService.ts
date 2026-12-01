@@ -4,7 +4,7 @@ import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import { getAlertSummary } from '@/service/alertService'
 import { currentUser } from '@/service/authService'
 import type { DashboardData, DashboardSection } from '../types'
-import { getAvailableVsYesterday, getWeeklyTrips } from './dashboardDemoService'
+import { getWeeklyTrips } from './tripHistoryService'
 
 /** Permissões exigidas pelo backend para cada fonte de dados. */
 export const DASHBOARD_PERMISSIONS = {
@@ -33,15 +33,13 @@ export async function getDashboardData(): Promise<DashboardData> {
   const can = (permission: string) => user.permissoes.includes(permission)
   const canReadMaintenance = can(DASHBOARD_PERMISSIONS.maintenance)
 
-  const [vehicles, alerts, maintenances, trips, weeklyTrips, availableVsYesterday] =
-    await Promise.all([
-      loadSection(can(DASHBOARD_PERMISSIONS.vehicles), getVehicles),
-      loadSection(canReadMaintenance, getAlertSummary),
-      loadSection(canReadMaintenance, () => maintenanceService.list()),
-      listTrackedTrips(),
-      getWeeklyTrips(),
-      getAvailableVsYesterday(),
-    ])
+  const [vehicles, alerts, maintenances, trips, weeklyTrips] = await Promise.all([
+    loadSection(can(DASHBOARD_PERMISSIONS.vehicles), getVehicles),
+    loadSection(canReadMaintenance, getAlertSummary),
+    loadSection(canReadMaintenance, () => maintenanceService.list()),
+    listTrackedTrips(),
+    getWeeklyTrips(),
+  ])
 
   const sections = [vehicles, alerts, maintenances]
   const allowed = sections.filter((section) => section.status !== 'forbidden')
@@ -49,5 +47,5 @@ export async function getDashboardData(): Promise<DashboardData> {
     throw new Error('Não foi possível carregar os dados do dashboard.')
   }
 
-  return { vehicles, alerts, maintenances, trips, weeklyTrips, availableVsYesterday }
+  return { vehicles, alerts, maintenances, trips, weeklyTrips }
 }

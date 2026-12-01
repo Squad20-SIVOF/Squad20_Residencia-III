@@ -27,7 +27,6 @@ import {
   buildNextActions,
   buildUtilization,
   countOpenAlerts,
-  formatSignedNumber,
   plural,
   summarizeFleet,
   summarizeScheduledMaintenances,
@@ -104,8 +103,7 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
       ...(fleet
         ? {
             total: fleet.active,
-            hint: formatSignedNumber(data.availableVsYesterday),
-            detail: 'vs. ontem',
+            detail: 'Disponíveis agora',
           }
         : { detail: 'Não foi possível carregar' }),
     })
@@ -115,8 +113,7 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
     variant: 'info',
     label: 'Viagens em andamento',
     value: trips.inProgress,
-    hint: plural(trips.delayed, 'atrasada', 'atrasadas'),
-    detail: `${trips.onTime} dentro do prazo`,
+    detail: `${trips.scheduled} agendadas`,
   })
   if (alerts.status !== 'forbidden') {
     cards.push({
@@ -190,8 +187,8 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
       </div>
 
       <p className={styles.note}>
-        Viagens, histórico de 7 dias e variação “vs. ontem” usam dados demonstrativos até
-        a API disponibilizar essas informações.
+        O histórico considera as viagens finalizadas registradas no sistema. A posição em
+        tempo real depende da integração com rastreadores GPS.
       </p>
     </>
   )

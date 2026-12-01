@@ -90,7 +90,7 @@ export function getTrackedTripStatusLabel(trip: TrackedTrip): string {
     case 'a_caminho':
       return 'A caminho'
     case 'atrasada':
-      return trip.delayMinutes > 0 ? `Atraso ${trip.delayMinutes} min` : 'Atrasada'
+      return 'Atrasada'
     case 'programada':
       return 'Programada'
   }

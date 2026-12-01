@@ -73,4 +73,56 @@ export const transitionInTransaction = async (
 
 const transition = (id: string, input: TripTransition, scope: TripScope) =>
   transaction((client) => transitionInTransaction(client, id, input, scope));
-export default { transition };
+
+const listMonitoring = async (userId: string) =>
+  transaction(async (client) => {
+    const scope = await authorizeTripActor(client, userId);
+    if (!scope.manager)
+      throw new DomainError(403, "Somente gestores podem acompanhar a frota");
+    const { rows } = await client.query(
+      `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
+        c.placa, c.modelo, m.nome AS motorista_nome,
+        s.origem, s.destino, s.categoria, s.flag_urgencia,
+        s.data_necessidade, u.nome AS solicitante_nome,
+        COALESCE(se.nome, s.setor) AS setor_nome,
+        r.geometria, r.distancia_m, r.duracao_s
+       FROM viagens v
+       JOIN veiculos c ON c.id = v.veiculo_id AND c.deletado_em IS NULL
+       LEFT JOIN motoristas m ON m.id = v.motorista_id AND m.deletado_em IS NULL
+       LEFT JOIN solicitacoes s ON s.id = v.solicitacao_id
+       LEFT JOIN usuarios u ON u.id = s.solicitante_id
+       LEFT JOIN setores se ON se.id = u.setor_id
+       LEFT JOIN solicitacao_rotas r ON r.solicitacao_id = s.id
+       WHERE v.status IN ('Agendada', 'Em deslocamento', 'Em andamento')
+       ORDER BY CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 ELSE 2 END,
+         COALESCE(s.data_necessidade, v.criado_em) ASC, v.id`,
+    );
+    return rows;
+  });
+
+const weeklyHistory = async (userId: string, days = 7) =>
+  transaction(async (client) => {
+    const scope = await authorizeTripActor(client, userId);
+    if (!scope.manager)
+      throw new DomainError(403, "Somente gestores podem consultar o painel");
+    const { rows } = await client.query(
+      `WITH calendar AS (
+         SELECT generate_series(CURRENT_DATE - ($1::int - 1), CURRENT_DATE, '1 day')::date AS dia
+       ), completed AS (
+         SELECT data_fim::date AS dia, COUNT(*)::int AS total
+         FROM viagens WHERE status = 'Finalizada' AND data_fim >= CURRENT_DATE - ($1::int - 1)
+         GROUP BY data_fim::date
+       )
+       SELECT to_char(c.dia, 'YYYY-MM-DD') AS data, COALESCE(x.total, 0)::int AS viagens
+       FROM calendar c LEFT JOIN completed x ON x.dia = c.dia ORDER BY c.dia`,
+      [days],
+    );
+    const previous = await client.query<{ total: number }>(
+      `SELECT COUNT(*)::int AS total FROM viagens
+       WHERE status = 'Finalizada' AND data_fim >= CURRENT_DATE - ($1::int * 2 - 1)
+         AND data_fim < CURRENT_DATE - ($1::int - 1)`,
+      [days],
+    );
+    return { dias: rows, semana_anterior: previous.rows[0]?.total ?? 0 };
+  });
+export default { transition, listMonitoring, weeklyHistory };

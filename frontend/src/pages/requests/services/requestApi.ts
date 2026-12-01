@@ -11,6 +11,7 @@ export interface RequestRecord {
   data_necessidade: string
   criado_em: string
   status: string
+  atualizado_em?: string
   motivo_cancelamento?: string | null
   origem?: string | null
   destino?: string | null
