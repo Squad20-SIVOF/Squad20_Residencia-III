@@ -89,7 +89,10 @@ const create = (input: RequestCreate, userId: string) =>
     const { rows } = await client.query(
       `INSERT INTO solicitacoes
     (solicitante_id,categoria,origem,destino,setor,data_necessidade,data_retorno_prevista,numero_passageiros,veiculo_preferencial_id,motivo,flag_urgencia)
-    VALUES ($1,'administrativa',$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    SELECT $1,'administrativa',$2,$3,$4,$5,$6,$7,$8,$9,$10
+    WHERE EXISTS (SELECT 1 FROM setores WHERE nome=$4)
+      AND EXISTS (SELECT 1 FROM categorias_solicitacao WHERE codigo='administrativa' AND ativo)
+    RETURNING *`,
       [
         userId,
         input.origem,
@@ -103,6 +106,8 @@ const create = (input: RequestCreate, userId: string) =>
         input.flag_urgencia,
       ],
     );
+    if (!rows[0])
+      throw new DomainError(400, "Selecione um setor solicitante disponível");
     await history(client, rows[0].id, null, "Pendente", userId);
     if (route) {
       await client.query(

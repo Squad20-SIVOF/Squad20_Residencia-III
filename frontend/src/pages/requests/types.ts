@@ -1,10 +1,19 @@
-export const REQUEST_SECTORS = [
-  'Administrativo',
-  'Assistencial',
-  'Operacional',
-  'SVO',
-] as const
-export type RequestSector = (typeof REQUEST_SECTORS)[number]
+export type RequestSector = string
+
+export interface RequestCategoryOption {
+  codigo: string
+  nome: string
+}
+
+export interface RequestSectorOption {
+  id: string
+  nome: string
+}
+
+export interface RequestOptions {
+  categorias: RequestCategoryOption[]
+  setores: RequestSectorOption[]
+}
 
 export const REQUEST_STATUSES = [
   'aguardando_aprovacao',
