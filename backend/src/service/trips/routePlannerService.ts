@@ -3,6 +3,7 @@ import { userIdSchema } from "../../auth/identity";
 import profiles from "../../models/profileModel";
 import { DomainError, execute, parse } from "../../utils/serviceUtils";
 import { routePlanSchema } from "../../middleware/validations/schemas/routeSchema";
+import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
 type OsrmResponse = {
@@ -97,6 +98,8 @@ const geocode = async (address: string) => {
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("limit", "1");
   url.searchParams.set("countrycodes", "br");
+  url.searchParams.set("viewbox", "-38.2383,-9.515,-36.3959,-11.5624");
+  url.searchParams.set("bounded", "1");
   url.searchParams.set("addressdetails", "1");
   const results = await fetchJson<GeocodingResult[]>(url, "geocodificação");
   const result = results[0];
@@ -108,6 +111,11 @@ const geocode = async (address: string) => {
     throw new DomainError(
       502,
       "O serviço de geocodificação retornou coordenadas inválidas",
+    );
+  if (!isInsideSergipe(latitude, longitude))
+    throw new DomainError(
+      422,
+      `Endereço fora de Sergipe: ${address}. Informe um endereço dentro do estado.`,
     );
   const location = {
     latitude,
@@ -150,6 +158,15 @@ const calculate = async (
     route.duration <= 0
   )
     throw new DomainError(502, "O serviço de rotas retornou medidas inválidas");
+  if (
+    route.geometry.coordinates.some(
+      ([longitude, latitude]) => !isInsideSergipe(latitude, longitude),
+    )
+  )
+    throw new DomainError(
+      422,
+      "A rota calculada sai dos limites de Sergipe. Informe origem e destino dentro do estado.",
+    );
   return route;
 };
 

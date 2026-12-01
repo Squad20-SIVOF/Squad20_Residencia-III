@@ -16,6 +16,10 @@ const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const INITIAL_ZOOM = 13
 const MAX_ZOOM = 19
+const SERGIPE_BOUNDS: L.LatLngBoundsExpression = [
+  [-11.5624, -38.2383],
+  [-9.515, -36.3959],
+]
 /** Folga, em px, entre a rota e a borda do mapa ao enquadrar o trajeto. */
 const FIT_PADDING_PX = 32
 
@@ -84,6 +88,8 @@ export function RouteMap({
       center: toLatLng(ARACAJU_CENTER),
       zoom: INITIAL_ZOOM,
       zoomControl: false,
+      maxBounds: SERGIPE_BOUNDS,
+      maxBoundsViscosity: 1,
       // Roda do mouse e arrasto de um dedo ficam com a página: o mapa não prende o
       // scroll. No celular ele se move com pinça (dois dedos) e pelos botões de zoom.
       scrollWheelZoom: false,
