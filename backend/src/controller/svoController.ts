@@ -18,4 +18,7 @@ export default {
   ),
   list: handle((req) => service.list(req.query)),
   get: handle((req) => service.get(idFrom(req))),
+  getDocument: handle((req) =>
+    service.getDocument(idFrom(req), idFrom(req, "tipo")),
+  ),
 };

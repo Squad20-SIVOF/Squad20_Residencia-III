@@ -19,12 +19,12 @@ import { DriverFuelPage } from './pages/DriverFuelPage'
 import { DriverHomePage } from './pages/DriverHomePage'
 import { DriverProfilePage } from './pages/DriverProfilePage'
 import { DriverTripsPage } from './pages/DriverTripsPage'
-import { useFeatureFlag } from './features/useFeatureFlags'
-import { isDevFeatureFlagsEnabled } from './features/featureFlags'
-import { FeatureFlagRoute } from '@/components/FeatureFlagRoute'
+import { useFeatureFlag } from '../../features/feature-flags/useFeatureFlags'
+import { isDevFeatureFlagsEnabled } from '../../features/feature-flags/featureFlags'
+import { FeatureFlagRoute } from '@/features/feature-flags/FeatureFlagRoute'
 
 const DevFeatureFlagsPage = lazy(() =>
-  import('./pages/dev/DevFeatureFlagsPage').then((module) => ({
+  import('../../features/feature-flags/DevFeatureFlagsPage').then((module) => ({
     default: module.DevFeatureFlagsPage,
   })),
 )

@@ -45,6 +45,73 @@ describe("registro e triagem SVO", () => {
       userId,
     );
   });
+  it("encaminha as respostas do formulário para gravação e rejeita campos extras", async () => {
+    const respostas_formulario = {
+      campos: {
+        vinculo: "Filha",
+        dataObito: "2026-06-10",
+        horaObito: "08:30",
+        circunstancias: "Resposta de teste",
+        logradouro: "Rua de Teste",
+        cidade: "Aracaju",
+        uf: "SE",
+      },
+      localizacao: { lat: -10.9, lng: -37.07 },
+      documentos: [{ tipo: "Guia de encaminhamento ao SVO", nome: "guia.pdf" }],
+    };
+    expect(
+      (await service.create({ ...input, respostas_formulario }, userId)).status,
+    ).toBe(201);
+    expect(model.create).toHaveBeenCalledWith(
+      expect.objectContaining({ respostas_formulario }),
+      userId,
+    );
+    expect(
+      (
+        await service.create(
+          {
+            ...input,
+            respostas_formulario: {
+              ...respostas_formulario,
+              campos: { ...respostas_formulario.campos, status: "Aprovada" },
+            },
+          },
+          userId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(model.create).toHaveBeenCalledTimes(1);
+    const arquivo = {
+      tipo: "Guia de encaminhamento ao SVO",
+      conteudo: Buffer.from("%PDF-1.7\n").toString("base64"),
+    };
+    expect(
+      (
+        await service.create(
+          { ...input, respostas_formulario, arquivos: [arquivo] },
+          userId,
+        )
+      ).status,
+    ).toBe(201);
+    expect(model.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ respostas_formulario }),
+      userId,
+      [{ ...arquivo, mime: "application/pdf" }],
+    );
+    const arquivoInvalido = {
+      ...arquivo,
+      conteudo: Buffer.from("texto").toString("base64"),
+    };
+    expect(
+      (
+        await service.create(
+          { ...input, respostas_formulario, arquivos: [arquivoInvalido] },
+          userId,
+        )
+      ).status,
+    ).toBe(400);
+    expect(model.create).toHaveBeenCalledTimes(2);
+  });
   it.each([
     { falecido_nome: "" },
     { solicitante_nome: " " },

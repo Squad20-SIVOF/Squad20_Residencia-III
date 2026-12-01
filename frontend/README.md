@@ -46,9 +46,11 @@ Sem internet ele mostra um aviso/`offline.html`. O service worker só é registr
 ```
 src/
   entries/      # pontos de entrada: gestor.tsx e motorista.tsx
-  apps/motorista/  # app do motorista (layout, páginas, PWA)
+  apps/motorista/ # interface e fluxos do SIVOF Driver
   components/   # componentes reutilizáveis
-  pages/        # telas (cada uma com seu .module.scss e .test.tsx)
+  features/     # funcionalidades compartilhadas, como as flags dos dois apps
+  pages/        # módulos do SIVOF Manager
+    requests/   # viagens: painel, solicitações, atendimento SVO, atribuição e monitoramento
   styles/       # estilos globais
   test/         # setup do Vitest
 e2e/            # testes Playwright
@@ -60,7 +62,7 @@ e2e/            # testes Playwright
 
 ## Como adicionar sua tela
 
-1. Crie a pasta em `src/pages/NomeDaTela/` com `index.tsx`, `NomeDaTela.module.scss` e `NomeDaTela.test.tsx`.
+1. Coloque a tela no módulo correspondente em `src/pages/`. Quando o módulo tiver várias telas, use uma subpasta por fluxo e mantenha o estilo e o teste ao lado da tela.
 2. Renderize a tela a partir do `src/App.tsx`.
 3. Rode `npm run check` antes de abrir o PR.
 

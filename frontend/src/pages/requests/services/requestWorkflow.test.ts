@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 import { api } from '@/service/api'
 import { createRequest } from './requestService'
-import { saveAssignment } from './assignmentService'
+import { saveAssignment } from '../atribuicao/services/assignmentService'
 import { rejectRequest } from './requestApi'
 
 vi.mock('@/service/api', () => ({ api: vi.fn<typeof api>() }))

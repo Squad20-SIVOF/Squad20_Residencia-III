@@ -54,9 +54,12 @@ export async function listPendingRequests(
   page: number,
   limit = 20,
 ): Promise<RequestPage> {
-  const result = await api<{ message: RequestPage }>(
-    `/solicitacoes?status=Pendente&pagina=${page}&limite=${limit}`,
-  )
+  const filters = new URLSearchParams({
+    status: 'Pendente',
+    pagina: String(page),
+    limite: String(limit),
+  })
+  const result = await api<{ message: RequestPage }>(`/solicitacoes?${filters}`)
   return result.message
 }
 /** Solicitações da conta atual; o backend aplica o escopo de proprietário. */

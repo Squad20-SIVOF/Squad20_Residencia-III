@@ -1,13 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
-import {
-  CalendarDays,
-  Check,
-  CircleCheck,
-  Info,
-  Mail,
-  Phone,
-  ShieldAlert,
-} from 'lucide-react'
+import { Check, CircleCheck, Info, Mail, Phone, ShieldAlert } from 'lucide-react'
 import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
 import { DriverVehiclesField } from '../DriverVehiclesField/DriverVehiclesField'
 import { DRIVER_FLEETS } from '../../types'
@@ -188,10 +180,10 @@ export function DriverForm({ initial, onSubmit, onCancel }: DriverFormProps) {
                     onChange={(value) => setField('cnhCategory', value)}
                     errorMessage={errors.cnhCategory}
                   />
-                  <FieldWithIcon
+                  <TextField
                     id={fieldId('cnhExpiry')}
-                    icon={<CalendarDays size={16} />}
                     label="Validade *"
+                    calendarFormat="br"
                     inputMode="numeric"
                     placeholder="dd/mm/aaaa"
                     value={values.cnhExpiry}

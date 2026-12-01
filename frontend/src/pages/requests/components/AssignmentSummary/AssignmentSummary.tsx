@@ -4,6 +4,7 @@ import styles from './AssignmentSummary.module.scss'
 
 export interface AssignmentSummaryProps {
   request: AssignmentRequestSummary
+  isSvo?: boolean
 }
 
 const EMPTY = '—'
@@ -14,7 +15,7 @@ function formatRoute({ origin, destination }: AssignmentRequestSummary): string 
 }
 
 /** Resumo da solicitação que receberá o veículo e o motorista. */
-export function AssignmentSummary({ request }: AssignmentSummaryProps) {
+export function AssignmentSummary({ request, isSvo = false }: AssignmentSummaryProps) {
   const titleId = useId()
 
   return (
@@ -24,20 +25,24 @@ export function AssignmentSummary({ request }: AssignmentSummaryProps) {
           Solicitação #{request.code} · {request.sector ?? EMPTY}
         </h2>
         <p className={styles.route}>
-          <span className={styles.hidden}>Trajeto: </span>
-          {formatRoute(request)}
+          <span className={styles.hidden}>
+            {isSvo ? 'Endereço da remoção: ' : 'Trajeto: '}
+          </span>
+          {isSvo ? (request.origin ?? EMPTY) : formatRoute(request)}
         </p>
       </div>
-      <div className={styles.extra}>
-        <p className={styles.cargo}>
-          <span className={styles.hidden}>Carga / categoria: </span>
-          {request.cargo ?? EMPTY}
-        </p>
-        <p className={styles.stops}>
-          <span>Paradas: </span>
-          {request.stops?.length ? request.stops.join(', ') : EMPTY}
-        </p>
-      </div>
+      {!isSvo && (
+        <div className={styles.extra}>
+          <p className={styles.cargo}>
+            <span className={styles.hidden}>Carga / categoria: </span>
+            {request.cargo ?? EMPTY}
+          </p>
+          <p className={styles.stops}>
+            <span>Paradas: </span>
+            {request.stops?.length ? request.stops.join(', ') : EMPTY}
+          </p>
+        </div>
+      )}
     </section>
   )
 }

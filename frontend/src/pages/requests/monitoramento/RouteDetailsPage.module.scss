@@ -1,0 +1,32 @@
+@use '@/styles/tokens' as *;
+
+.assignment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-1 0.75rem;
+  padding: 0.55rem 0.65rem;
+  color: $color-success;
+  background: $color-success-soft;
+  border-radius: $radius-sm;
+  font-size: $font-size-small;
+  font-weight: 600;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+.unassigned {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}

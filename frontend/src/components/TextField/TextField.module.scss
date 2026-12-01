@@ -40,6 +40,21 @@
   background-color: color-mix(in srgb, $color-error 2%, transparent);
 }
 
+.calendarInput {
+  position: relative;
+  min-width: 0;
+
+  > input {
+    min-height: var(--select-height, #{$touch-target});
+    padding-block: $space-1;
+    padding-inline-end: calc(#{$field-icon-size} + #{$space-3} + #{$space-2} + 1px);
+
+    &::-webkit-calendar-picker-indicator {
+      display: none;
+    }
+  }
+}
+
 .errorMessage {
   font-size: $font-size-small;
   line-height: $line-height-small;

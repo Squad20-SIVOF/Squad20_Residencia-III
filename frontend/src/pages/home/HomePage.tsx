@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
+import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
 import { LoadingState } from '@/components/LoadingState/LoadingState'

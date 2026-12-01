@@ -10,6 +10,7 @@ import { PageSkeleton, SectionSkeleton } from '@/components/PageSkeleton/PageSke
 import { StateMessage } from '@/components/StateMessage'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
+import { TextField } from '@/components/TextField'
 import {
   fuelService,
   monthRange,
@@ -258,16 +259,15 @@ function FuelForm({
                   onChange={(value) => setField('motorista_id', value)}
                 />
               </div>
-              <div className={styles.formGroup}>
-                <label htmlFor="data">Data e horário *</label>
-                <input
-                  id="data"
-                  type="datetime-local"
-                  required
-                  value={form.data_abastecimento}
-                  onChange={(e) => setField('data_abastecimento', e.target.value)}
-                />
-              </div>
+              <TextField
+                className={styles.formGroup}
+                id="data"
+                label="Data e horário *"
+                type="datetime-local"
+                required
+                value={form.data_abastecimento}
+                onChange={(value) => setField('data_abastecimento', value)}
+              />
             </div>
           </section>
 

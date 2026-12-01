@@ -8,7 +8,12 @@ import profileModel from "../models/profileModel";
 
 jest.mock("../models/svoModel", () => ({
   __esModule: true,
-  default: { create: jest.fn(), list: jest.fn(), get: jest.fn() },
+  default: {
+    create: jest.fn(),
+    list: jest.fn(),
+    get: jest.fn(),
+    getDocument: jest.fn(),
+  },
 }));
 jest.mock("../models/profileModel", () => ({
   __esModule: true,
@@ -119,5 +124,23 @@ describe("acesso e privacidade das rotas SVO", () => {
     } finally {
       log.mockRestore();
     }
+  });
+  it("protege o acesso ao arquivo e entrega o conteúdo sem cache", async () => {
+    const tipo = "Guia de encaminhamento ao SVO";
+    const documentUrl = `${url}/${userId}/documentos/${encodeURIComponent(tipo)}`;
+    expect((await fetch(documentUrl)).status).toBe(401);
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:registrar"]);
+    expect((await fetch(documentUrl, { headers })).status).toBe(403);
+    expect(model.getDocument).not.toHaveBeenCalled();
+
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect((await fetch(documentUrl, { headers })).status).toBe(404);
+    const file = { mime: "application/pdf", conteudo: "JVBERi0xLjcK" };
+    jest.mocked(model.getDocument).mockResolvedValue(file);
+    const response = await fetch(documentUrl, { headers });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ message: file });
+    expect(model.getDocument).toHaveBeenLastCalledWith(userId, tipo);
   });
 });

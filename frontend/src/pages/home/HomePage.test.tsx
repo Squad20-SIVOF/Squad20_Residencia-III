@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { maintenanceService } from '@/pages/manutencoes/services/maintenanceService'
 import type { Maintenance } from '@/pages/manutencoes/types/maintenance'
-import { listTrackedTrips } from '@/pages/requests/services/trackedTripService'
+import { listTrackedTrips } from '@/pages/requests/monitoramento/services/trackedTripService'
 import type { TrackedTrip } from '@/pages/requests/types'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import type { Vehicle } from '@/pages/vehicles/types'
@@ -25,7 +25,7 @@ vi.mock('@/pages/vehicles/services/vehicleService', () => ({
 vi.mock('@/pages/manutencoes/services/maintenanceService', () => ({
   maintenanceService: { list: vi.fn<typeof maintenanceService.list>() },
 }))
-vi.mock('@/pages/requests/services/trackedTripService', () => ({
+vi.mock('@/pages/requests/monitoramento/services/trackedTripService', () => ({
   listTrackedTrips: vi.fn<typeof listTrackedTrips>(),
 }))
 vi.mock('./services/tripHistoryService', () => ({
@@ -164,13 +164,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 18, 10, 0)) // quarta-feira
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   mockUser(ALL_PERMISSIONS)
-  vi.mocked(getVehicles).mockResolvedValue([
-    vehicle('a', 'ativo'),
-    vehicle('b', 'ativo'),
-    vehicle('c', 'ativo'),
-    vehicle('d', 'manutencao'),
-    vehicle('e', 'inativo'),
-  ])
+  vi.mocked(getVehicles).mockResolvedValue(dashboardVehicles)
   vi.mocked(getAlertSummary).mockResolvedValue(ALERTS)
   vi.mocked(getWeeklyTrips).mockResolvedValue(WEEKLY_TRIPS)
   vi.mocked(maintenanceService.list).mockResolvedValue([
@@ -190,7 +184,21 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const dashboardVehicles = [
+  vehicle('a', 'ativo'),
+  vehicle('b', 'ativo'),
+  vehicle('c', 'ativo'),
+  vehicle('d', 'manutencao'),
+  vehicle('e', 'inativo'),
+]
+
 test('mostra o carregamento e depois os números calculados a partir dos dados', async () => {
+  let resolveVehicles!: (vehicles: Vehicle[]) => void
+  vi.mocked(getVehicles).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveVehicles = resolve
+    }),
+  )
   renderHome()
   expect(
     await screen.findByRole('status', { name: 'Carregando dashboard' }),
@@ -203,6 +211,7 @@ test('mostra o carregamento e depois os números calculados a partir dos dados',
     screen.queryByRole('region', { name: 'Indicadores principais' }),
   ).not.toBeInTheDocument()
 
+  resolveVehicles(dashboardVehicles)
   const fleetToday = await screen.findByRole('link', { name: /Frota ativa hoje/ })
   expect(
     screen.queryByRole('status', { name: 'Carregando dashboard' }),

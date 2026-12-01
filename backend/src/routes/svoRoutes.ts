@@ -6,4 +6,9 @@ const router = Router();
 router.post("/atendimentos", authorize("svo:registrar"), controller.create);
 router.get("/atendimentos", authorize("svo:ler"), controller.list);
 router.get("/atendimentos/:id", authorize("svo:ler"), controller.get);
+router.get(
+  "/atendimentos/:id/documentos/:tipo",
+  authorize("svo:ler"),
+  controller.getDocument,
+);
 export default router;

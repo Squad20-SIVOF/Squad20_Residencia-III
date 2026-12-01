@@ -1,7 +1,9 @@
+import type { ReactNode } from 'react'
 import { Navigation } from 'lucide-react'
 import { StateMessage } from '@/components/StateMessage'
 import { classNames } from '@/utils/classNames'
 import type { TrackedTrip } from '../types'
+import type { GeoPoint } from '../utils/routeGeometry'
 import { RouteMap } from './RouteMap'
 import styles from './TrackedTripMap.module.scss'
 
@@ -10,47 +12,81 @@ interface TrackedTripPreviewProps {
   className?: string | undefined
 }
 
-export function TrackedTripPreview({ trip, className }: TrackedTripPreviewProps) {
-  const points = trip.routePoints ?? []
+export function TripRoutePreview({
+  origin,
+  destination,
+  points,
+  mapLabel,
+  className,
+  notice,
+  badge,
+  remainingDistance,
+}: {
+  origin: string
+  destination: string
+  points: GeoPoint[] | undefined
+  mapLabel: string
+  className?: string | undefined
+  notice?: ReactNode
+  badge?: string
+  remainingDistance?: string
+}) {
   return (
     <section className={styles.preview} aria-label="Prévia do trajeto">
-      {points.length >= 2 ? (
+      {notice}
+      {points ? (
         <div className={styles.panel}>
           <RouteMap
-            label={`Mapa da rota #${trip.routeCode}`}
+            label={mapLabel}
             points={points}
             className={classNames(styles.map, className)}
           >
-            <output className={styles.mapBadge}>
-              Rota #{trip.routeCode} · rota planejada
-            </output>
+            {badge && <output className={styles.mapBadge}>{badge}</output>}
           </RouteMap>
         </div>
       ) : (
-        <StateMessage title="Trajeto não informado para esta viagem" />
+        <StateMessage title="Trajeto indisponível" />
       )}
       <dl className={styles.summary}>
         <div>
           <dt>Origem</dt>
-          <dd>{trip.origin}</dd>
+          <dd>{origin}</dd>
         </div>
         <div>
           <dt>Destino</dt>
-          <dd>{trip.destination}</dd>
+          <dd>{destination}</dd>
         </div>
-        {trip.distanceMeters != null && (
+        {remainingDistance && (
           <div className={styles.distance}>
-            <dt className={styles.visuallyHidden}>Distância restante</dt>
+            <dt className={styles.visuallyHidden}>Distância do trajeto</dt>
             <dd>
               <Navigation size={14} aria-hidden="true" />
-              {new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(
-                trip.distanceMeters / 1000,
-              )}{' '}
-              km planejados
+              {remainingDistance}
             </dd>
           </div>
         )}
       </dl>
     </section>
+  )
+}
+
+export function TrackedTripPreview({ trip, className }: TrackedTripPreviewProps) {
+  const points = trip.routePoints ?? []
+  const distance =
+    trip.distanceMeters == null
+      ? undefined
+      : new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(
+          trip.distanceMeters / 1000,
+        ) + ' km planejados'
+  return (
+    <TripRoutePreview
+      origin={trip.origin}
+      destination={trip.destination}
+      points={points.length >= 2 ? points : undefined}
+      mapLabel={'Mapa da rota #' + trip.routeCode}
+      className={className}
+      badge={'Rota #' + trip.routeCode + ' · rota planejada'}
+      remainingDistance={distance}
+    />
   )
 }

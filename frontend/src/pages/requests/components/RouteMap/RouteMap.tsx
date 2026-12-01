@@ -41,6 +41,7 @@ export interface RouteMapProps {
   /** Selos e cards exibidos por cima do mapa. */
   children?: ReactNode
   className?: string
+  onLocationSelect?: (point: GeoPoint) => void
 }
 
 function toLatLng({ lat, lng }: GeoPoint): L.LatLngTuple {
@@ -72,6 +73,7 @@ export function RouteMap({
   progress,
   children,
   className,
+  onLocationSelect,
 }: RouteMapProps) {
   const mapElement = useRef<HTMLElement>(null)
   const vehicleMarker = useRef<L.Marker | null>(null)
@@ -84,7 +86,9 @@ export function RouteMap({
     if (!element) return
 
     const map = L.map(element, {
-      center: toLatLng(ARACAJU_CENTER),
+      center: toLatLng(
+        points.length === 1 ? (points[0] ?? ARACAJU_CENTER) : ARACAJU_CENTER,
+      ),
       zoom: INITIAL_ZOOM,
       zoomControl: false,
       maxBounds: SERGIPE_BOUNDS,
@@ -112,49 +116,60 @@ export function RouteMap({
       .on(tileEvents)
       .addTo(map)
 
-    const latLngs = points.map(toLatLng)
+    const origin = points[0]
+    const destination = points[points.length - 1]
     const lineOptions = { interactive: false }
-    const route =
-      latLngs.length >= 2
-        ? isMinimal
-          ? L.polyline(latLngs, { ...lineOptions, className: styles.routeOutline })
-          : L.polyline(latLngs, {
-              ...lineOptions,
-              className: isTracking ? styles.routeTracking : styles.route,
-            })
-        : null
-    route?.addTo(map)
-    if (isMinimal && route) {
-      // Contorno: traço azul largo com o miolo na cor do fundo por cima.
-      L.polyline(latLngs, { ...lineOptions, className: styles.routeOutlineInner }).addTo(
-        map,
-      )
+    if (points.length >= 2) {
+      const latLngs = points.map(toLatLng)
+      const route = L.polyline(latLngs, {
+        ...lineOptions,
+        className: isMinimal
+          ? styles.routeOutline
+          : isTracking
+            ? styles.routeTracking
+            : styles.route,
+      }).addTo(map)
+      if (isMinimal) {
+        L.polyline(latLngs, {
+          ...lineOptions,
+          className: styles.routeOutlineInner,
+        }).addTo(map)
+      }
+      map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
     }
 
-    const origin = points[0] ?? ARACAJU_CENTER
-    const destination = points[points.length - 1] ?? origin
-    if (isMinimal && route) {
-      addMarker(map, origin, `<span class="${styles.endOutline}"></span>`)
-      addMarker(map, destination, `<span class="${styles.endOutline}"></span>`)
-    } else if (!isMinimal && route) {
-      addMarker(map, origin, `<span class="${styles.originMarker}"></span>`)
+    if (origin) {
+      const originStyle = isMinimal ? styles.endOutline : styles.originMarker
+      addMarker(map, origin, `<span class="${originStyle}"></span>`)
+    }
+    if (destination && points.length >= 2) {
       addMarker(
         map,
         destination,
-        isTracking
-          ? `<span class="${styles.pin}"><span class="${styles.pinCenter}"></span></span>`
-          : `<span class="${styles.destinationMarker}"></span>`,
+        isMinimal
+          ? `<span class="${styles.endOutline}"></span>`
+          : isTracking
+            ? `<span class="${styles.pin}"><span class="${styles.pinCenter}"></span></span>`
+            : `<span class="${styles.destinationMarker}"></span>`,
       )
     }
     vehicleMarker.current =
-      isTracking && route
+      isTracking && origin
         ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
         : null
 
-    if (route) {
-      map.fitBounds(route.getBounds(), { padding: [FIT_PADDING_PX, FIT_PADDING_PX] })
-    } else {
-      map.setView(toLatLng(ARACAJU_CENTER), INITIAL_ZOOM)
+    function selectMapCenter(event: KeyboardEvent) {
+      if (event.key !== 'Enter' || event.target !== element) return
+      event.preventDefault()
+      const { lat, lng } = map.getCenter().wrap()
+      onLocationSelect?.({ lat, lng })
+    }
+    if (onLocationSelect) {
+      map.on('click', (event: L.LeafletMouseEvent) => {
+        const { lat, lng } = event.latlng.wrap()
+        onLocationSelect({ lat, lng })
+      })
+      element.addEventListener('keydown', selectMapCenter)
     }
 
     // O mapa precisa remedir os blocos quando o container muda de tamanho (giro do
@@ -170,9 +185,10 @@ export function RouteMap({
       else window.removeEventListener('resize', handleResize)
       vehicleMarker.current = null
       tiles.off(tileEvents)
+      element.removeEventListener('keydown', selectMapCenter)
       map.remove()
     }
-  }, [isMinimal, isTracking, points])
+  }, [isMinimal, isTracking, onLocationSelect, points])
 
   // Roda depois do efeito acima (mesma ordem de declaração), então o marcador do
   // veículo já existe; mover o veículo não recria o mapa.

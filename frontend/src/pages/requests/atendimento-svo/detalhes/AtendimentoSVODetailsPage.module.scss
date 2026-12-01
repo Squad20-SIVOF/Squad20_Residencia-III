@@ -1,0 +1,107 @@
+@use '@/styles/tokens' as *;
+
+.demoBadge {
+  margin-inline-start: $space-2;
+}
+
+.documentLink {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1;
+  max-width: 100%;
+  min-height: 2rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: $color-primary;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+
+  svg {
+    flex: none;
+  }
+
+  &:hover span {
+    text-decoration: underline;
+  }
+}
+
+.documentPreview {
+  overflow-wrap: anywhere;
+}
+
+.pdfPreview {
+  display: block;
+  width: 100%;
+  height: min(60dvh, 35rem);
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-card;
+}
+
+.imagePreview {
+  display: block;
+  max-width: 100%;
+  max-height: 60dvh;
+  margin-inline: auto;
+  object-fit: contain;
+}
+
+.previewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $space-3;
+  margin-block-start: $space-3;
+
+  a {
+    color: $color-primary;
+    font-size: $font-size-small;
+  }
+}
+
+.exampleDocument {
+  display: grid;
+  gap: $space-3;
+  padding: $space-4;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background-color: $color-card;
+
+  p,
+  dl,
+  dd {
+    margin: 0;
+  }
+
+  dl {
+    display: grid;
+    gap: $space-2;
+  }
+
+  dt,
+  p {
+    color: $color-text-muted;
+    font-size: $font-size-small;
+  }
+}
+
+.cards {
+  p {
+    margin: 0;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+    overflow-wrap: anywhere;
+  }
+
+  .narrative dd {
+    white-space: pre-wrap;
+  }
+}
+
+.assignment {
+  align-self: start;
+}
