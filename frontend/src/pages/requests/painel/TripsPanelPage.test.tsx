@@ -322,7 +322,16 @@ test('mostra no máximo 5 solicitações no Painel', async () => {
 
 test('erro na API oferece "Tentar novamente" e recarrega a lista', async () => {
   const user = userEvent.setup()
-  vi.mocked(api).mockRejectedValueOnce(new Error('Permissão insuficiente'))
+  const respond = vi.mocked(api).getMockImplementation()
+  if (!respond) throw new Error('Resposta padrão da API ausente')
+  let failPending = true
+  vi.mocked(api).mockImplementation((path, options) => {
+    if (failPending && path.startsWith('/solicitacoes?')) {
+      failPending = false
+      return Promise.reject(new Error('Permissão insuficiente'))
+    }
+    return respond(path, options)
+  })
   renderPanel()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Permissão insuficiente')

@@ -137,7 +137,9 @@ test('o botão atualizar busca de novo o status persistido sem simular telemetri
   await user.click(screen.getByRole('button', { name: 'Atualizar status' }))
 
   expect(getRequestTracking).toHaveBeenCalledTimes(2)
-  expect(screen.getByText(/O sistema ainda não recebe localização GPS/)).toBeVisible()
+  expect(
+    screen.getByText('O mapa e as estimativas mostram somente o trajeto planejado.'),
+  ).toBeVisible()
 })
 
 vi.mock('@/components/RequireAuth/RequireAuth', async () => {
