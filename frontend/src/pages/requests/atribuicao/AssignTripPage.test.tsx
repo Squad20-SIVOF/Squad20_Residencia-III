@@ -179,6 +179,10 @@ test('abre os detalhes e a atribuição pelo exemplo SVO e volta à lista', asyn
   const user = userEvent.setup()
   renderAt('/viagens/solicitacoes?tipo=SVO')
 
+  expect(
+    await screen.findByRole('heading', { name: 'Solicitações SVO Pendentes' }),
+  ).toBeVisible()
+  expect(await screen.findByText('Demonstração')).toBeVisible()
   await user.click(
     await screen.findByRole('link', {
       name: 'Ver detalhes da solicitação #SVO-01',
@@ -255,8 +259,8 @@ test('mostra o resumo da solicitação real e os recursos disponíveis', async (
     await screen.findByRole('heading', { name: 'Solicitação #11111111 · Operacional' }),
   ).toBeInTheDocument()
   expect(screen.getByText('Transporte de equipe')).toBeInTheDocument()
-  // Trajeto e paradas ainda não vêm da API.
-  expect(screen.getAllByText('—')).toHaveLength(2)
+  // Origem, destino e veículo preferencial não vieram nesta solicitação de teste.
+  expect(screen.getAllByText('—')).toHaveLength(3)
 
   expect(
     await within(vehicleColumn()).findByText(fullText('2 disponíveis')),

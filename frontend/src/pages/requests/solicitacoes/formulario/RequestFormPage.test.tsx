@@ -1,5 +1,5 @@
 import { chooseOption } from '@/test/chooseOption'
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -20,6 +20,21 @@ function renderAt(path: string) {
       <CurrentPath />
     </MemoryRouter>,
   )
+}
+
+function fillVehicleAvailabilityWindow(passengers = '1') {
+  fireEvent.change(screen.getByLabelText('Data da solicitação'), {
+    target: { value: '31/12/2099' },
+  })
+  fireEvent.change(screen.getByLabelText('Horário de saída'), {
+    target: { value: '08:30' },
+  })
+  fireEvent.change(screen.getByLabelText('Horário retorno previsto'), {
+    target: { value: '12:00' },
+  })
+  fireEvent.change(screen.getByLabelText('Nº de passageiros'), {
+    target: { value: passengers },
+  })
 }
 
 test('renderiza o formulário de solicitação no item Viagens', async () => {
@@ -48,7 +63,10 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
     screen.getByRole('link', { name: 'Ver solicitações pendentes' }),
   ).toHaveAttribute('href', '/viagens/solicitacoes')
   // Só veículos disponíveis entram como preferência.
-  await userEvent.click(screen.getByLabelText('Veículo preferencial'))
+  fillVehicleAvailabilityWindow()
+  const preferredVehicle = screen.getByLabelText('Veículo preferencial')
+  await waitFor(() => expect(preferredVehicle).toBeEnabled())
+  await user.click(preferredVehicle)
   expect(
     await screen.findByRole('option', { name: /Fiat Fiorino · ABC-1D23/ }),
   ).toBeInTheDocument()
@@ -85,7 +103,7 @@ test('exige calcular uma rota antes de enviar a solicitação', async () => {
   expect(await screen.findByRole('button', { name: 'Enviar Solicitação' })).toBeDisabled()
 })
 
-test('limita os passageiros à lotação do veículo escolhido', async () => {
+test('oculta veículos cuja lotação não comporta os passageiros informados', async () => {
   const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
@@ -94,21 +112,12 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
     await screen.findByLabelText('Setor solicitante'),
     'Administrativo',
   )
-  await chooseOption(
-    user,
-    await screen.findByLabelText('Veículo preferencial'),
-    /Fiat Fiorino/,
-  )
-  await user.type(screen.getByLabelText('Nº de passageiros'), '5')
-  await user.type(screen.getByLabelText('Origem'), 'Aracaju, Sergipe')
-  await user.type(screen.getByLabelText('Destino'), 'Shopping Jardins, Aracaju')
-  await user.click(screen.getByRole('button', { name: 'Calcular rota real' }))
-  await screen.findByText(/km ·/)
-  await user.click(screen.getByRole('button', { name: 'Enviar Solicitação' }))
-
-  expect(
-    screen.getByText('O veículo escolhido leva no máximo 2 passageiros.'),
-  ).toBeInTheDocument()
+  fillVehicleAvailabilityWindow('5')
+  const preferredVehicle = await screen.findByLabelText('Veículo preferencial')
+  await waitFor(() => expect(preferredVehicle).toBeEnabled())
+  await user.click(preferredVehicle)
+  expect(screen.queryByRole('option', { name: /Fiat Fiorino/ })).not.toBeInTheDocument()
+  expect(screen.getByRole('option', { name: /Fiat Ducato/ })).toBeInTheDocument()
 })
 
 const SENT_MESSAGE = 'Solicitação enviada! Aguardando aprovação do gestor.'
