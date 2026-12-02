@@ -3,6 +3,7 @@ import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Info } from 'lucide-react'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Badge } from '@/components/Badge'
+import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
 import { PageHeader } from '@/components/PageHeader'
@@ -10,12 +11,11 @@ import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { StateMessage } from '@/components/StateMessage'
 import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
-import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { normalizeText } from '@/utils/format'
 import { TrackedTripPreview } from '../components/TrackedTripMap'
 import { BackLink } from '@/components/BackLink/BackLink'
-import { listTrackedTrips } from './services/trackedTripService'
+import { useTrackedTrips } from './hooks/useTrackedTrips'
 import {
   formatTripCount,
   getTrackedTripStatusLabel,
@@ -26,7 +26,7 @@ import styles from './RouteMonitoringPage.module.scss'
 export function RouteMonitoringPage() {
   useDocumentTitle('Monitoramento de viagens')
   const detailsEnabled = useFeatureFlag('gestor_route_details')
-  const result = useAsync(listTrackedTrips)
+  const result = useTrackedTrips()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
@@ -54,10 +54,15 @@ export function RouteMonitoringPage() {
     <div className={styles.page}>
       <PageHeader
         title="Monitoramento de Viagens"
-        subtitle="Acompanhe o status das viagens e consulte as rotas planejadas."
+        subtitle="Acompanhe o status, a rota planejada e a localização compartilhada pelo motorista."
         className={styles.header}
         breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
       />
+      {result.refreshFailed && (
+        <Alert variant="warning">
+          Não foi possível atualizar as viagens. O mapa mostra os últimos dados recebidos.
+        </Alert>
+      )}
       {result.status === 'error' && (
         <StateMessage
           variant="error"
@@ -143,7 +148,11 @@ export function RouteMonitoringPage() {
                   onNext={() => setPage(currentPage + 1)}
                 />
               </div>
-              <TrackedTripPreview trip={selectedTrip} className={styles.map} />
+              <TrackedTripPreview
+                trip={selectedTrip}
+                checkedAt={result.checkedAt}
+                className={styles.map}
+              />
             </section>
           ) : (
             <StateMessage title="Nenhuma viagem encontrada" />

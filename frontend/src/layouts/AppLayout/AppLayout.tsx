@@ -10,6 +10,10 @@ import {
   type NotificationOutletContext,
 } from '@/pages/notifications/notificationFeed'
 import { useReadNotifications } from '@/pages/notifications/useReadNotifications'
+import {
+  canManageRequests,
+  canManageSvo,
+} from '@/pages/requests/utils/requestPermissions'
 import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
@@ -23,6 +27,7 @@ interface NavItem {
   permission?: string
   anyPermission?: string[]
   excludePermission?: string
+  hasAccess?: (permissions: string[]) => boolean
 }
 
 export type AppLayoutContext = NotificationOutletContext & { user: SessionUser | null }
@@ -76,7 +81,14 @@ const NAV_ITEMS: NavItem[] = [
     to: '/viagens/solicitacoes',
     label: 'Fila de solicitações',
     icon: 'trips',
-    permission: 'viagens:gerenciar',
+    hasAccess: canManageRequests,
+  },
+  {
+    to: '/viagens/solicitacoes?tipo=SVO',
+    label: 'Fila SVO',
+    icon: 'trips',
+    hasAccess: (permissions) =>
+      canManageSvo(permissions) && !canManageRequests(permissions),
   },
   {
     to: '/viagens/atendimento-svo',
@@ -102,7 +114,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Minhas solicitações',
     icon: 'trips',
     anyPermission: ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'],
-    excludePermission: 'viagens:gerenciar',
+    hasAccess: (permissions) => !canManageRequests(permissions),
   },
   { to: '/perfil', label: 'Perfil', icon: 'profile' },
   {
@@ -260,7 +272,10 @@ export function AppLayout({ children }: AppLayoutProps) {
             <ul className={styles.navList}>
               {NAV_ITEMS.filter(
                 (item) =>
-                  (item.to !== '/viagens/atendimento-svo' || tripsEnabled) &&
+                  (tripsEnabled ||
+                    (item.to !== '/viagens/atendimento-svo' &&
+                      !item.to.startsWith('/viagens/solicitacoes'))) &&
+                  (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
                   (!item.excludePermission ||
                     !user?.permissoes.includes(item.excludePermission)) &&

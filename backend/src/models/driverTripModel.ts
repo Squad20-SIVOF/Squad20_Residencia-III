@@ -7,6 +7,7 @@ import { transitionInTransaction } from "./tripModel";
 import { lockSvoAttendanceForTrip } from "./svoTripLock";
 import type {
   DriverTripCapture,
+  DriverTripLocation,
   DriverTripQuery,
 } from "../middleware/validations/schemas/driverTripSchema";
 
@@ -184,4 +185,39 @@ const capture = (
     );
     return get(userId, id, client);
   });
-export default { list, get, summary, capture };
+
+const updateLocation = (
+  userId: string,
+  id: string,
+  input: DriverTripLocation,
+) =>
+  transaction(async (client) => {
+    await authorizeTripActor(client, userId, true);
+    await lockSvoAttendanceForTrip(client, id);
+    const { rows } = await client.query<{ status: string }>(
+      `SELECT v.status
+       FROM viagens v JOIN usuarios u ON u.motorista_id=v.motorista_id
+       WHERE u.id=$1 AND v.id=$2 FOR UPDATE OF v`,
+      [userId, id],
+    );
+    if (!rows[0])
+      throw new DomainError(404, "Viagem não encontrada para sua conta");
+    if (!["Em deslocamento", "Em andamento"].includes(rows[0].status))
+      throw new DomainError(
+        409,
+        "Só é possível compartilhar a localização durante a viagem",
+      );
+
+    const { rowCount } = await client.query(
+      `INSERT INTO viagens_localizacoes (viagem_id,latitude,longitude,precisao_m,medido_em)
+       VALUES ($1,$2,$3,$4,$5)
+       ON CONFLICT (viagem_id) DO UPDATE SET
+         latitude=EXCLUDED.latitude, longitude=EXCLUDED.longitude,
+         precisao_m=EXCLUDED.precisao_m, medido_em=EXCLUDED.medido_em
+       WHERE viagens_localizacoes.medido_em < EXCLUDED.medido_em`,
+      [id, input.latitude, input.longitude, input.precisao_m, input.medido_em],
+    );
+    return { atualizada: rowCount === 1 };
+  });
+
+export default { list, get, summary, capture, updateLocation };

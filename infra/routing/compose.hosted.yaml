@@ -1,0 +1,31 @@
+services:
+  nominatim:
+    image: mediagis/nominatim:5.3.3
+    container_name: !reset null
+    ports: !reset []
+    volumes:
+      - ./data/hosted:/data:ro
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    container_name: !reset null
+    ports: !reset []
+    command: osrm-routed --algorithm mld --threads 1 --verbosity WARNING /data/sergipe.osrm
+    volumes:
+      - ./data/hosted:/data:ro
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      ROUTING_HOST: ${ROUTING_HOST:?Informe o dominio publico do gateway}
+      ROUTING_SERVICE_TOKEN: ${ROUTING_SERVICE_TOKEN:?Informe o token privado do gateway}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+
+volumes:
+  caddy-data:

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { LocateFixed } from 'lucide-react'
+import { Button } from '@/components/Button'
 import { classNames } from '@/utils/classNames'
 import {
   ARACAJU_CENTER,
@@ -15,7 +17,8 @@ const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const INITIAL_ZOOM = 13
 const MAX_ZOOM = 19
-const SERGIPE_BOUNDS: L.LatLngBoundsExpression = [
+const EMPTY_POINTS: GeoPoint[] = []
+const SERGIPE_BOUNDS: [L.LatLngTuple, L.LatLngTuple] = [
   [-11.5624, -38.2383],
   [-9.515, -36.3959],
 ]
@@ -38,6 +41,8 @@ export interface RouteMapProps {
   variant?: RouteMapVariant
   /** Fração do trajeto já percorrida (0 a 1). Sem ela, o mapa mostra só a rota. */
   progress?: number | undefined
+  /** Posição medida pelo aparelho, independente do trajeto planejado. */
+  livePosition?: GeoPoint | undefined
   /** Selos e cards exibidos por cima do mapa. */
   children?: ReactNode
   className?: string
@@ -46,6 +51,18 @@ export interface RouteMapProps {
 
 function toLatLng({ lat, lng }: GeoPoint): L.LatLngTuple {
   return [lat, lng]
+}
+
+function showVehiclePosition(map: L.Map, lat: number, lng: number, zoom: number) {
+  const [[south, west], [north, east]] = SERGIPE_BOUNDS
+  if (lat < south || lat > north || lng < west || lng > east) {
+    // Um GPS real pode sair do recorte viário. Mantém espaço para mostrar o ponto.
+    map.setMaxBounds([
+      [Math.min(south, lat - 0.02), Math.min(west, lng - 0.02)],
+      [Math.max(north, lat + 0.02), Math.max(east, lng + 0.02)],
+    ])
+  }
+  map.setView([lat, lng], zoom)
 }
 
 /**
@@ -67,27 +84,42 @@ function addMarker(map: L.Map, point: GeoPoint, html: string): L.Marker {
 
 /** Mapa real (Leaflet + OpenStreetMap); a altura é definida pelo pai via `className`. */
 export function RouteMap({
-  points = [],
+  points = EMPTY_POINTS,
   label,
   variant = 'detailed',
   progress,
+  livePosition,
   children,
   className,
   onLocationSelect,
 }: RouteMapProps) {
   const mapElement = useRef<HTMLElement>(null)
+  const mapInstance = useRef<L.Map | null>(null)
   const vehicleMarker = useRef<L.Marker | null>(null)
+  const liveMarker = useRef<L.Marker | null>(null)
   const [loadingTiles, setLoadingTiles] = useState(false)
   const isTracking = progress !== undefined
   const isMinimal = variant === 'minimal'
+  const liveLat = livePosition?.lat
+  const liveLng = livePosition?.lng
+  const mapSettings = useMemo(
+    () => ({ isMinimal, isTracking, onLocationSelect, points }),
+    [isMinimal, isTracking, onLocationSelect, points],
+  )
 
   useEffect(() => {
     const element = mapElement.current
     if (!element) return
+    const {
+      isMinimal: minimalRoute,
+      isTracking: simulatedProgress,
+      onLocationSelect: selectLocation,
+      points: routePoints,
+    } = mapSettings
 
     const map = L.map(element, {
       center: toLatLng(
-        points.length === 1 ? (points[0] ?? ARACAJU_CENTER) : ARACAJU_CENTER,
+        routePoints.length === 1 ? (routePoints[0] ?? ARACAJU_CENTER) : ARACAJU_CENTER,
       ),
       zoom: INITIAL_ZOOM,
       zoomControl: false,
@@ -98,6 +130,7 @@ export function RouteMap({
       scrollWheelZoom: false,
       dragging: !L.Browser.mobile,
     })
+    mapInstance.current = map
     L.control
       .zoom({
         position: 'bottomright',
@@ -116,20 +149,20 @@ export function RouteMap({
       .on(tileEvents)
       .addTo(map)
 
-    const origin = points[0]
-    const destination = points[points.length - 1]
+    const origin = routePoints[0]
+    const destination = routePoints[routePoints.length - 1]
     const lineOptions = { interactive: false }
-    if (points.length >= 2) {
-      const latLngs = points.map(toLatLng)
+    if (routePoints.length >= 2) {
+      const latLngs = routePoints.map(toLatLng)
       const route = L.polyline(latLngs, {
         ...lineOptions,
-        className: isMinimal
+        className: minimalRoute
           ? styles.routeOutline
-          : isTracking
+          : simulatedProgress
             ? styles.routeTracking
             : styles.route,
       }).addTo(map)
-      if (isMinimal) {
+      if (minimalRoute) {
         L.polyline(latLngs, {
           ...lineOptions,
           className: styles.routeOutlineInner,
@@ -139,22 +172,22 @@ export function RouteMap({
     }
 
     if (origin) {
-      const originStyle = isMinimal ? styles.endOutline : styles.originMarker
+      const originStyle = minimalRoute ? styles.endOutline : styles.originMarker
       addMarker(map, origin, `<span class="${originStyle}"></span>`)
     }
-    if (destination && points.length >= 2) {
+    if (destination && routePoints.length >= 2) {
       addMarker(
         map,
         destination,
-        isMinimal
+        minimalRoute
           ? `<span class="${styles.endOutline}"></span>`
-          : isTracking
+          : simulatedProgress
             ? `<span class="${styles.pin}"><span class="${styles.pinCenter}"></span></span>`
             : `<span class="${styles.destinationMarker}"></span>`,
       )
     }
     vehicleMarker.current =
-      isTracking && origin
+      simulatedProgress && origin
         ? addMarker(map, origin, `<span class="${styles.vehicle}">${CAR_SVG}</span>`)
         : null
 
@@ -162,12 +195,12 @@ export function RouteMap({
       if (event.key !== 'Enter' || event.target !== element) return
       event.preventDefault()
       const { lat, lng } = map.getCenter().wrap()
-      onLocationSelect?.({ lat, lng })
+      selectLocation?.({ lat, lng })
     }
-    if (onLocationSelect) {
+    if (selectLocation) {
       map.on('click', (event: L.LeafletMouseEvent) => {
         const { lat, lng } = event.latlng.wrap()
-        onLocationSelect({ lat, lng })
+        selectLocation({ lat, lng })
       })
       element.addEventListener('keydown', selectMapCenter)
     }
@@ -184,11 +217,13 @@ export function RouteMap({
       if (observer) observer.disconnect()
       else window.removeEventListener('resize', handleResize)
       vehicleMarker.current = null
+      liveMarker.current = null
+      mapInstance.current = null
       tiles.off(tileEvents)
       element.removeEventListener('keydown', selectMapCenter)
       map.remove()
     }
-  }, [isMinimal, isTracking, onLocationSelect, points])
+  }, [mapSettings])
 
   // Roda depois do efeito acima (mesma ordem de declaração), então o marcador do
   // veículo já existe; mover o veículo não recria o mapa.
@@ -198,10 +233,48 @@ export function RouteMap({
     if (position) vehicleMarker.current?.setLatLng(toLatLng(position))
   }, [progress, points])
 
+  useEffect(() => {
+    const map = mapInstance.current
+    if (!map) return
+    if (liveLat === undefined || liveLng === undefined) {
+      liveMarker.current?.remove()
+      liveMarker.current = null
+      return
+    }
+    const position = { lat: liveLat, lng: liveLng }
+    if (liveMarker.current) {
+      liveMarker.current.setLatLng(toLatLng(position))
+    } else {
+      liveMarker.current = addMarker(
+        map,
+        position,
+        `<span class="${styles.vehicle}">${CAR_SVG}</span>`,
+      )
+      if (mapSettings.points.length < 2)
+        showVehiclePosition(map, liveLat, liveLng, INITIAL_ZOOM)
+    }
+  }, [liveLat, liveLng, mapSettings])
+
+  function centerOnVehicle() {
+    if (liveLat === undefined || liveLng === undefined) return
+    const map = mapInstance.current
+    if (map) showVehiclePosition(map, liveLat, liveLng, map.getZoom())
+  }
+
   return (
     <div className={classNames(styles.map, isMinimal && styles.minimal, className)}>
       <section ref={mapElement} className={styles.canvas} aria-label={label} />
       {loadingTiles && <output className={styles.loading}>Carregando mapa…</output>}
+      {livePosition && (
+        <Button
+          className={styles.centerVehicle}
+          variant="secondary"
+          iconStart={<LocateFixed size={16} aria-hidden="true" />}
+          onClick={centerOnVehicle}
+        >
+          Centralizar GPS
+        </Button>
+      )}
       {children}
     </div>
   )

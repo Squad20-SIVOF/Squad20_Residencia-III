@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Car, Eye } from 'lucide-react'
-import { useOutletContext, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
@@ -13,8 +13,8 @@ import { StateMessage } from '@/components/StateMessage'
 import { TextAreaField } from '@/components/TextAreaField'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
-import { useCanAssignTrip } from '@/pages/requests/hooks/useCanAssignTrip'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
+import { canManageSvo } from '@/pages/requests/utils/requestPermissions'
 import layout from '@/pages/requests/components/TripDetailsLayout.module.scss'
 import { TripRoutePreview } from '@/pages/requests/components/TrackedTripMap'
 import { svoAssignmentExamples } from '../data/svoExamples'
@@ -49,12 +49,9 @@ export function AtendimentoSVODetailsPage() {
     [example, id],
   )
   const result = useAsync(load)
-  const permission = useCanAssignTrip()
-  const canManage = permission.status === 'success' && permission.data
-  const canRegister =
-    useOutletContext<AppLayoutContext | null>()?.user?.permissoes.includes(
-      'svo:registrar',
-    )
+  const permissions = useSessionUser()?.permissoes ?? []
+  const canManage = canManageSvo(permissions)
+  const canRegister = permissions.includes('svo:registrar')
   const attendance = result.status === 'success' ? result.data : null
   const responses = attendance?.respostas_formulario
   const location = responses?.localizacao ?? example?.location
@@ -251,7 +248,7 @@ export function AtendimentoSVODetailsPage() {
               title="Veículo atribuído"
               className={`${layout.assignment} ${styles.assignment}`}
               action={
-                example || (canManage && status === 'Registrada') ? (
+                canManage && (example || status === 'Registrada') ? (
                   <ButtonLink
                     variant={example ? 'primary-outline' : 'success'}
                     to={svoAssignmentPath(id)}

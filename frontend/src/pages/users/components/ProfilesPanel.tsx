@@ -27,6 +27,7 @@ const PERMISSION_GROUPS = [
       ['solicitacoes:criar', 'Criar solicitações'],
       ['solicitacoes:ler-proprias', 'Consultar solicitações próprias'],
       ['solicitacoes:ler-setor', 'Consultar solicitações do próprio setor'],
+      ['solicitacoes:gerenciar', 'Gerenciar solicitações institucionais'],
       ['viagens:ler-proprias', 'Consultar viagens próprias'],
       ['viagens:gerenciar', 'Gerenciar viagens'],
       ['viagens:atualizar-proprias', 'Atualizar viagens próprias'],

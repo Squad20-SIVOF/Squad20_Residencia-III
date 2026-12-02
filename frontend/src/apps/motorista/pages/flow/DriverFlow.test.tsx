@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
@@ -104,6 +104,55 @@ test('foto e leitura reais são confirmadas antes do início e da finalização'
   )
   expect(await screen.findByText('Finalizada')).toBeVisible()
   expect(screen.getByText('Percorrido: 10 km')).toBeInTheDocument()
+})
+test('só envia GPS após o motorista compartilhar e encerra a leitura ao parar', async () => {
+  trip.status = 'Em deslocamento'
+  const original = Object.getOwnPropertyDescriptor(navigator, 'geolocation')
+  let receive: PositionCallback | undefined
+  const watchPosition = vi
+    .fn<Geolocation['watchPosition']>()
+    .mockImplementation((callback) => {
+      receive = callback
+      return 17
+    })
+  const clearWatch = vi.fn<Geolocation['clearWatch']>()
+  vi.stubGlobal('isSecureContext', true)
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { watchPosition, clearWatch },
+  })
+
+  try {
+    mount(`/viagens/${id}`)
+    const button = await screen.findByRole('button', { name: 'Compartilhar localização' })
+    expect(watchPosition).not.toHaveBeenCalled()
+    await userEvent.click(button)
+    expect(watchPosition).toHaveBeenCalledTimes(1)
+
+    const timestamp = Date.now()
+    const coords = { latitude: -10.91, longitude: -37.05, accuracy: 12 }
+    await act(async () => receive?.({ timestamp, coords } as GeolocationPosition))
+    expect(api).toHaveBeenCalledWith(
+      `/motorista/viagens/${id}/localizacao`,
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          precisao_m: coords.accuracy,
+          medido_em: new Date(timestamp).toISOString(),
+        }),
+      }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Parar compartilhamento' }))
+    expect(clearWatch).toHaveBeenCalledWith(17)
+    expect(screen.getByText('Compartilhamento encerrado.')).toBeVisible()
+  } finally {
+    vi.unstubAllGlobals()
+    if (original) Object.defineProperty(navigator, 'geolocation', original)
+    else Reflect.deleteProperty(navigator, 'geolocation')
+  }
 })
 test('falha de envio preserva foto e leitura para tentar novamente', async () => {
   fail = true

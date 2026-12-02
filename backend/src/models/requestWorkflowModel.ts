@@ -132,7 +132,7 @@ const manager = async (client: PoolClient, userId: string) => {
   if (!actor.manager || !(await requests.isManager(userId, client)))
     throw new DomainError(
       403,
-      "Somente Gestor de Frota ou Administrador pode decidir solicitações",
+      "Sem permissão para decidir solicitações institucionais",
     );
 };
 

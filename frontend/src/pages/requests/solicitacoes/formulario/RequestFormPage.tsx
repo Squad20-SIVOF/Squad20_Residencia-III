@@ -19,6 +19,7 @@ import {
 import { createRequest, getRequestOptions } from '../../services/requestService'
 import { planRoute, type RoutePlan } from '../../services/routeService'
 import type { GeoPoint } from '../../utils/routeGeometry'
+import { canManageRequests } from '../../utils/requestPermissions'
 import type { RequestInput } from '../../types'
 import styles from './RequestFormPage.module.scss'
 
@@ -33,18 +34,22 @@ export function RequestFormPage() {
   const user = useSessionUser()
   const canSelectVehicle = user?.permissoes.includes('veiculos:ler') ?? false
   const canManageTrips = user?.permissoes.includes('viagens:gerenciar') ?? false
+  const managesRequests = canManageRequests(user?.permissoes ?? [])
   const canReadOwnRequests =
-    user?.permissoes.includes('solicitacoes:ler-proprias') ?? false
-  const requestHistoryPath =
-    !canManageTrips && canReadOwnRequests
+    user?.permissoes.some((permission) =>
+      ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'].includes(permission),
+    ) ?? false
+  const requestHistoryPath = managesRequests
+    ? '/viagens/solicitacoes'
+    : canReadOwnRequests
       ? '/viagens/minhas-solicitacoes'
-      : '/viagens/solicitacoes'
-  const backPath = canManageTrips ? '/viagens' : requestHistoryPath
+      : null
+  const backPath = canManageTrips ? '/viagens' : (requestHistoryPath ?? '/perfil')
   const backLabel = canManageTrips
     ? 'Voltar para o Painel de Viagens'
     : canReadOwnRequests
       ? 'Voltar ao histórico das minhas solicitações'
-      : 'Voltar para as solicitações pendentes'
+      : 'Voltar para o perfil'
   const [isSent, setIsSent] = useState(false)
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null)
   const [isPlanningRoute, setIsPlanningRoute] = useState(false)
@@ -88,7 +93,7 @@ export function RequestFormPage() {
   }
 
   useEffect(() => {
-    if (!isSent) return
+    if (!isSent || !requestHistoryPath) return
     const timer = setTimeout(() => navigate(requestHistoryPath), REDIRECT_DELAY_MS)
     return () => clearTimeout(timer)
   }, [isSent, navigate, requestHistoryPath])
@@ -111,9 +116,13 @@ export function RequestFormPage() {
         breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
         subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
       />
-      <Link to={requestHistoryPath}>
-        {canManageTrips ? 'Ver solicitações pendentes' : 'Acompanhar minhas solicitações'}
-      </Link>
+      {requestHistoryPath && (
+        <Link to={requestHistoryPath}>
+          {managesRequests
+            ? 'Ver solicitações pendentes'
+            : 'Acompanhar minhas solicitações'}
+        </Link>
+      )}
 
       <RouteCard
         className={styles.route}

@@ -7,7 +7,7 @@ O backend integra com duas instâncias configuradas por ambiente:
 - `GEOCODING_BASE_URL`: Nominatim, para resolver os endereços informados em coordenadas.
 - `ROUTING_ENGINE_URL`: OSRM, para calcular o caminho pela malha viária e devolver geometria, distância e duração estimada.
 
-O código não usa endpoints públicos por padrão. Para desenvolvimento local, as URLs no `.env.example` supõem que as instâncias estejam acessíveis em `127.0.0.1`. Em produção, configure endereços internos da infraestrutura do projeto e mantenha os serviços fora do acesso público direto.
+O `.env.example` permite geocodificação pública para desenvolvimento local. Na hospedagem própria, o Nominatim também fornece as sugestões de endereços e o backend usa o token do gateway somente por HTTPS. As variáveis e a preparação da malha de Sergipe estão no [setup de roteamento](../infra/routing/README.md).
 
 Os dois projetos são open source e os dados OpenStreetMap são disponibilizados sob ODbL. A licença do software não inclui hospedagem: Nominatim e OSRM precisam de CPU, memória, disco, importação inicial de um recorte `.osm.pbf` e atualização periódica dos dados. Para reduzir o trabalho inicial, use um extrato regional que cubra todas as cidades atendidas pela frota.
 
@@ -15,12 +15,12 @@ O OSRM mantém imagens Docker oficiais e documenta a preparação de dados com `
 
 ## Fluxo implementado
 
-1. A pessoa informa origem e destino e aciona **Calcular rota real**; não há busca automática a cada tecla.
+1. A pessoa informa origem e destino, pode selecionar sugestões e aciona **Calcular rota real**.
 2. O backend resolve os endereços no Nominatim próprio e solicita a rota ao OSRM próprio.
 3. A prévia guarda geometria e métricas com validade de 20 minutos. A tela mostra os endereços que o geocoder resolveu para conferência.
 4. Ao enviar a solicitação, a rota é associada à solicitação e o evento `RotaSolicitacaoPlanejada` é inserido em `outbox_events`, na mesma transação. Se qualquer gravação falhar, a associação e o evento são revertidos juntos.
 
-O evento não inclui os endereços nem as coordenadas. A geometria permanece na tabela `solicitacao_rotas` para apresentação do mapa. A tabela de outbox já existente registra as mudanças; a entrega desses eventos a consumidores assíncronos e o acompanhamento GPS contínuo são etapas posteriores.
+O evento não inclui os endereços nem as coordenadas. A geometria permanece em `solicitacao_rotas`. O GPS do motorista é enviado à API do SIVOF e fica separado do cálculo de rotas. A entrega dos eventos da outbox a consumidores assíncronos continua pendente.
 
 ## Aplicação
 

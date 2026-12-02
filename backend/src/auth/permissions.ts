@@ -23,6 +23,7 @@ export const PERMISSIONS = [
   "svo:registrar",
   "svo:ler",
   "solicitacoes:criar",
+  "solicitacoes:gerenciar",
   "solicitacoes:ler-proprias",
   "solicitacoes:ler-setor",
   "viagens:ler-proprias",

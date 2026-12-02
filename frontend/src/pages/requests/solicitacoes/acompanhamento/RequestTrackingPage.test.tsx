@@ -78,15 +78,20 @@ test('abre para o solicitante e mostra o status real da viagem e a rota planejad
   expect(screen.getByText('Hospital de Urgência de Sergipe')).toBeVisible()
   expect(screen.getByText('2,3 km')).toBeVisible()
   expect(screen.getByText('6 min')).toBeVisible()
-  expect(screen.getByText(/O sistema ainda não recebe localização GPS/)).toBeVisible()
+  expect(
+    screen.getByText(/O mapa e as estimativas mostram somente o trajeto planejado/),
+  ).toBeVisible()
 })
 
-test('ter acesso às viagens do motorista não autoriza o acompanhamento de solicitações', async () => {
+test.each([
+  ['Motorista', ['viagens:ler-proprias']],
+  ['Gestor SVO', ['viagens:gerenciar', 'svo:ler']],
+])('%s sem escopo institucional não acompanha solicitações', async (nome, permissoes) => {
   vi.mocked(currentUser).mockResolvedValue({
     id: 'motorista',
-    nome: 'Motorista',
+    nome,
     email: 'motorista@example.com',
-    permissoes: ['viagens:ler-proprias'],
+    permissoes,
   })
   renderAt('/viagens/11111111-1111-4111-8111-111111111111')
 
@@ -132,7 +137,9 @@ test('o botão atualizar busca de novo o status persistido sem simular telemetri
   await user.click(screen.getByRole('button', { name: 'Atualizar status' }))
 
   expect(getRequestTracking).toHaveBeenCalledTimes(2)
-  expect(screen.getByText(/O sistema ainda não recebe localização GPS/)).toBeVisible()
+  expect(
+    screen.getByText('O mapa e as estimativas mostram somente o trajeto planejado.'),
+  ).toBeVisible()
 })
 
 vi.mock('@/components/RequireAuth/RequireAuth', async () => {

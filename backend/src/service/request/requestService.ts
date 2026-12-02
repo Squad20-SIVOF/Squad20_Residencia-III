@@ -74,7 +74,7 @@ const cancel = (id: string, body: unknown, userId?: string) =>
     if (!scope.manager)
       throw new RequestError(
         403,
-        "Somente Gestor de Frota ou Administrador pode cancelar",
+        "Sem permissão para cancelar solicitações institucionais",
       );
     return model.cancel(
       parse(requestIdSchema, id),

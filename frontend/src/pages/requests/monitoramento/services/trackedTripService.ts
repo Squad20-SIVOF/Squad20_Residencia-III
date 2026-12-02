@@ -23,6 +23,7 @@ function toTrackedTrip(row: TrackedTripResponse): TrackedTrip {
     destination: row.destino ?? 'Destino não informado',
     status: toStatus(row.status),
     routePoints: row.geometria?.coordinates.map(([lng, lat]) => ({ lat, lng })) ?? [],
+    location: row.localizacao ?? null,
     requesterName: row.solicitante_nome ?? 'Não informado',
     requesterSector: row.setor_nome ?? 'Não informado',
     category: row.categoria ?? 'Não informada',

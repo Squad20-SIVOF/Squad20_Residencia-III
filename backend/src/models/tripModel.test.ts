@@ -16,7 +16,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   status = "Agendada";
   failure = undefined;
-  permissions = ["viagens:gerenciar"];
+  permissions = ["viagens:gerenciar", "solicitacoes:gerenciar"];
   query = jest.fn(async (sql: string, values?: unknown[]) => {
     if (failure && sql.includes(failure)) throw new Error("Falha simulada");
     if (sql.trim().startsWith("SELECT 1 FROM usuarios u"))

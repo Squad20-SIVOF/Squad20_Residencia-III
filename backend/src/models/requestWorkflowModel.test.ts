@@ -37,7 +37,11 @@ beforeEach(() => {
   (pool.connect as jest.Mock).mockResolvedValue({ query, release });
   jest
     .mocked(profiles.permissions)
-    .mockResolvedValue(["solicitacoes:criar", "viagens:gerenciar"]);
+    .mockResolvedValue([
+      "solicitacoes:criar",
+      "solicitacoes:gerenciar",
+      "viagens:gerenciar",
+    ]);
   jest.mocked(requests.isManager).mockResolvedValue(true);
   query.mockImplementation(async (sql: string) => {
     if (sql.includes("FROM usuarios"))

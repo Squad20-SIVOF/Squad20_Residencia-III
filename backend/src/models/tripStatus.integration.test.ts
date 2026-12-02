@@ -1,6 +1,7 @@
 import { registerDriverTripCases } from "./driverTrip.integration-cases";
 import { registerRequestWorkflowCases } from "./requestWorkflow.integration-cases";
 import { registerSvoWorkflowCases } from "./svoWorkflow.integration-cases";
+import { registerTripLocationCases } from "./tripLocation.integration-cases";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { Pool } from "pg";
@@ -666,5 +667,13 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     driver: driverId,
     driverUser,
     vehicle: vehicleId,
+  });
+  registerTripLocationCases({
+    pool: () => pool,
+    base: () => new URL(base).origin,
+    manager,
+    driver: driverUser,
+    other: otherUser,
+    trip: tripId,
   });
 });

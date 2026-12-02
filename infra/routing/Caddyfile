@@ -1,0 +1,42 @@
+{
+	admin off
+	persist_config off
+	log default {
+		exclude http.log.access http.log.error http.handlers.reverse_proxy
+	}
+}
+
+{$ROUTING_HOST} {
+	header Cache-Control "no-store"
+
+	@authorized `{header.Authorization} == "Bearer " + {env.ROUTING_SERVICE_TOKEN}`
+	handle @authorized {
+		@geocoding {
+			method GET
+			path /geocoding/search
+		}
+		handle @geocoding {
+			uri strip_prefix /geocoding
+			reverse_proxy nominatim:8080 {
+				header_up -Authorization
+			}
+		}
+
+		@routing {
+			method GET
+			path /routing/route/v1/driving/*
+		}
+		handle @routing {
+			uri strip_prefix /routing
+			reverse_proxy osrm:5000 {
+				header_up -Authorization
+			}
+		}
+
+		respond 404
+	}
+
+	handle {
+		respond 401
+	}
+}

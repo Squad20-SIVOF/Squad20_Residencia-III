@@ -8,6 +8,9 @@ interface Context {
 }
 
 export function registerRequestWorkflowCases(ctx: Context) {
+  const departure = Date.now() + 86_400_000;
+  const scheduledTime = (hoursAfterDeparture: number) =>
+    new Date(departure + hoursAfterDeparture * 3_600_000).toISOString();
   const prepare = async () => {
     await ctx
       .pool()
@@ -27,10 +30,7 @@ export function registerRequestWorkflowCases(ctx: Context) {
         ctx.vehicle,
       ]);
   };
-  const create = async (
-    start = "2027-01-04T08:00:00-03:00",
-    end = "2027-01-04T12:00:00-03:00",
-  ) => {
+  const create = async (start = scheduledTime(0), end = scheduledTime(4)) => {
     const sector = (
       await ctx
         .pool()
@@ -90,10 +90,7 @@ export function registerRequestWorkflowCases(ctx: Context) {
   it("permite janelas adjacentes e libera reserva cancelada", async () => {
     await prepare();
     await approve((await create()).id);
-    await approve(
-      (await create("2027-01-04T12:00:00-03:00", "2027-01-04T13:00:00-03:00"))
-        .id,
-    );
+    await approve((await create(scheduledTime(4), scheduledTime(5))).id);
     await ctx
       .pool()
       .query("UPDATE viagens SET status='Cancelada' WHERE status='Agendada'");
