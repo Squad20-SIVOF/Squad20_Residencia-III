@@ -101,12 +101,14 @@ test('mostra o destino e traça somente as coordenadas da solicitação', async 
   const preview = within(await screen.findByRole('region', { name: 'Prévia do trajeto' }))
   expect(preview.getByText('Unidade Sul')).toBeVisible()
   expect(screen.queryByText('O destino da solicitação não foi definido.')).toBeNull()
-  expect(L.polyline).toHaveBeenCalledWith(
-    [
-      [-10.93, -37.06],
-      [-10.95, -37.08],
-    ],
-    expect.any(Object),
+  await waitFor(() =>
+    expect(L.polyline).toHaveBeenCalledWith(
+      [
+        [-10.93, -37.06],
+        [-10.95, -37.08],
+      ],
+      expect.any(Object),
+    ),
   )
 })
 
