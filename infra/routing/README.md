@@ -1,4 +1,50 @@
-# Setup local de roteamento
+# Roteamento de Sergipe
+
+## Hospedagem em uma VM Linux
+
+O gateway HTTPS serve Nominatim e OSRM com o recorte de Sergipe. As portas dos serviços ficam dentro da rede Docker. O mapa e o GPS do motorista continuam passando pelo frontend e pela API do projeto.
+
+1. Use uma VM `amd64` ou `arm64` com Docker Engine e Compose v2.24.4 ou mais recente. Reserve 6 GB de RAM e espaço para a importação. No OCI, a família `VM.Standard.A1.Flex` tem até 2 OCPUs e 12 GB de RAM dentro do Always Free, sujeito à capacidade na região da conta e à retomada de VMs ociosas. As imagens escolhidas têm versões para as duas arquiteturas. [Oracle Always Free](https://docs.oracle.com/pt-br/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Imagens do OSRM](https://github.com/project-osrm/osrm-backend/pkgs/container/osrm-backend) · [Imagens do Nominatim](https://hub.docker.com/r/mediagis/nominatim/tags)
+2. Aponte um hostname público para o IP da VM e libere TCP 80 e 443 no firewall e na rede do provedor. O Caddy solicita e renova o certificado pelo domínio. [HTTPS automático do Caddy](https://caddyserver.com/docs/automatic-https)
+3. Na raiz do checkout da VM, troque `rotas.seudominio.org` pelo seu hostname e rode:
+
+   ```bash
+   (
+     umask 077
+     set -o noclobber
+     printf 'ROUTING_HOST=%s\nROUTING_SERVICE_TOKEN=%s\n' \
+       'rotas.seudominio.org' "$(openssl rand -hex 32)" > infra/routing/.env
+   )
+   bash infra/routing/setup-hosted.sh
+   ```
+
+O script baixa o mapa da Geofabrik e a malha do IBGE, recorta Sergipe e prepara a rede de automóveis. Publica o dataset somente após a preparação terminar e verifica os arquivos antes de reutilizá-los. Os dados e o token da VM ficam fora do Git. O Nominatim importa o recorte no primeiro início e mantém o banco em volume persistente.
+
+Após a importação, valide o hostname e os dois serviços com endereços públicos de exemplo:
+
+```bash
+source infra/routing/.env
+curl -sS -o /dev/null -w '%{http_code}\n' "https://$ROUTING_HOST/geocoding/search"
+# Esperado: 401 sem o token.
+printf 'Authorization: Bearer %s\n' "$ROUTING_SERVICE_TOKEN" | \
+  curl -fsS -H @- --get "https://$ROUTING_HOST/geocoding/search" \
+  --data-urlencode 'q=Aracaju, Sergipe' --data 'format=jsonv2&limit=1'
+printf 'Authorization: Bearer %s\n' "$ROUTING_SERVICE_TOKEN" | \
+  curl -fsS -H @- \
+  "https://$ROUTING_HOST/routing/route/v1/driving/-37.0628,-10.9091;-37.0545,-10.9111?overview=false"
+```
+
+No ambiente privado do backend no Render, configure `GEOCODING_BASE_URL=https://rotas.seudominio.org/geocoding`, `ROUTING_ENGINE_URL=https://rotas.seudominio.org/routing` e `ROUTING_SERVICE_TOKEN` com o mesmo segredo da VM. Em seguida, calcule uma rota pelo fluxo **Solicitar veículo**. O gateway aceita somente as duas operações de consulta e remove o cabeçalho de autorização antes de encaminhar aos motores.
+
+Para consultar os serviços ou acompanhar a importação:
+
+```bash
+docker compose --project-name sivof-routing-hosted --profile local-geocoder \
+  --env-file infra/routing/.env -f infra/routing/compose.yaml \
+  -f infra/routing/compose.hosted.yaml logs --tail 50 nominatim caddy osrm
+```
+
+## Setup local
 
 O modo de teste pode usar as APIs públicas do Nominatim e do OSRM, sem executar containers. Assim, evita importar os dados do mapa localmente. As APIs são gratuitas, têm capacidade limitada, podem enviar endereços e coordenadas a serviços externos e não oferecem garantia de disponibilidade. O backend limita cada integração pública a uma chamada por segundo e mantém cache em memória para geocodificação. Use apenas para desenvolvimento e testes; não dependa dos servidores de demonstração em produção. Confira as [regras do Nominatim](https://operations.osmfoundation.org/policies/nominatim/) e as [regras do servidor de demonstração OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server).
 
