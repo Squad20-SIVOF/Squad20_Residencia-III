@@ -93,7 +93,11 @@ export function RequestFormPage() {
     return () => clearTimeout(timer)
   }, [isSent, navigate, requestHistoryPath])
 
-  if (!user || vehiclesRequest.status === 'loading' || optionsRequest.status === 'loading')
+  if (
+    !user ||
+    vehiclesRequest.status === 'loading' ||
+    optionsRequest.status === 'loading'
+  )
     return (
       <PageSkeleton layout="requestForm" label="Carregando dados da solicitação..." />
     )

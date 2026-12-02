@@ -5,7 +5,6 @@ import type {
   RequestInput,
   RequestOptions,
   RequestResponse,
-  RequestSector,
   RequestStatus,
   RequestTracking,
   VehicleRequest,

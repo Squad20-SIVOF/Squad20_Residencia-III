@@ -43,10 +43,10 @@ export function RequestForm({
   className,
 }: RequestFormProps) {
   const { values, errors, setField } = form
-  const sectorOptions: SelectOption<string>[] = [
-    { value: '', label: 'Selecione...' },
-    ...sectors.map((sector) => ({ value: sector.id, label: sector.nome })),
-  ]
+  const sectorOptions: SelectOption<string>[] = sectors.map((sector) => ({
+    value: sector.id,
+    label: sector.nome,
+  }))
   const vehicleOptions: SelectOption<string>[] = [
     ...vehicles.map((vehicle) => ({
       value: vehicle.id,
