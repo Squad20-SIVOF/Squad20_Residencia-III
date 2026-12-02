@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Car, Check, Clock, Info, X } from 'lucide-react'
+import { Car, Clock, Info } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
@@ -87,23 +87,13 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
       <RequestFields fields={row.fields} />
 
       <div className={styles.actions}>
-        {isSvo && (
-          <>
-            <Button variant="success" iconStart={<Check size={16} />} disabled>
-              Aprovar
-            </Button>
-            <Button variant="danger-outline" iconStart={<X size={16} />} disabled>
-              Recusar
-            </Button>
-          </>
-        )}
         <ButtonLink
-          variant="primary-outline"
+          variant={isSvo ? 'success' : 'primary-outline'}
           to={row.assignmentPath}
           aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
           iconStart={<Car size={16} />}
         >
-          Atribuir
+          {isSvo ? 'Aprovar e atribuir' : 'Atribuir'}
         </ButtonLink>
         <ButtonLink
           variant="secondary"

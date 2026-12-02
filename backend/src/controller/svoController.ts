@@ -16,6 +16,15 @@ export default {
   create: handle((req: AuthenticatedRequest) =>
     service.create(req.body, req.user?.id),
   ),
+  approve: handle((req: AuthenticatedRequest) =>
+    service.approve(idFrom(req), req.body, req.user?.id),
+  ),
+  reject: handle((req: AuthenticatedRequest) =>
+    service.reject(idFrom(req), req.body, req.user?.id),
+  ),
+  cancel: handle((req: AuthenticatedRequest) =>
+    service.cancel(idFrom(req), req.body, req.user?.id),
+  ),
   list: handle((req) => service.list(req.query)),
   get: handle((req) => service.get(idFrom(req))),
   getDocument: handle((req) =>

@@ -10,6 +10,9 @@ jest.mock("../models/svoModel", () => ({
   __esModule: true,
   default: {
     create: jest.fn(),
+    approve: jest.fn(),
+    reject: jest.fn(),
+    cancel: jest.fn(),
     list: jest.fn(),
     get: jest.fn(),
     getDocument: jest.fn(),
@@ -81,6 +84,36 @@ describe("acesso e privacidade das rotas SVO", () => {
       ).status,
     ).toBe(403);
     expect(model.create).not.toHaveBeenCalled();
+  });
+  it("exige permissão de gestão de viagens para decidir e cancelar atendimentos", async () => {
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect(
+      (
+        await fetch(`${url}/${userId}/aprovar`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ veiculo_id: userId, motorista_id: userId }),
+        })
+      ).status,
+    ).toBe(403);
+
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.approve)
+      .mockResolvedValue({ id: userId, status: "Agendada" });
+    const response = await fetch(`${url}/${userId}/aprovar`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ veiculo_id: userId, motorista_id: userId }),
+    });
+    expect(response.status).toBe(200);
+    expect(model.approve).toHaveBeenCalledWith(
+      userId,
+      { veiculo_id: userId, motorista_id: userId },
+      userId,
+    );
   });
   it("ler não concede permissão para registrar", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);

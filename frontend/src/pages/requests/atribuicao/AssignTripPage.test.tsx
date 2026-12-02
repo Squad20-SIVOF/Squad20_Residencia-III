@@ -109,6 +109,8 @@ beforeEach(() => {
       return { message: { dados: [], total: 0, pagina: 1, limite: 5 } } as never
     if (path === `/svo/atendimentos/${id}`)
       return { message: { id, endereco_ocorrencia: 'Rua de Teste, 120' } } as never
+    if (path === `/svo/atendimentos/${id}/aprovar`)
+      return { message: { id, status: 'Agendada' } } as never
     if (path === `/solicitacoes/${id}`)
       return {
         message: {
@@ -212,8 +214,12 @@ test('mostra apenas recursos elegíveis para SVO e simula a atribuição sem gra
   await user.click(screen.getByRole('radio', { name: 'João da Silva' }))
   await user.click(confirmButton())
 
-  expect(screen.getByText(/A seleção vale só nesta tela/)).toBeVisible()
+  expect(screen.getByText(/Viagem agendada/)).toBeVisible()
   expect(api).toHaveBeenCalledWith(`/svo/atendimentos/${id}`)
+  expect(api).toHaveBeenCalledWith(`/svo/atendimentos/${id}/aprovar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ veiculo_id: 'v1', motorista_id: 'd1' }),
+  })
   expect(saveAssignment).not.toHaveBeenCalled()
 })
 

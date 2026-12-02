@@ -1,6 +1,8 @@
 import model from "../../models/svoModel";
 import {
   svoAttendanceSchema,
+  svoApprovalSchema,
+  svoDecisionSchema,
   svoDocumentTypeSchema,
   svoIdSchema,
   svoMaxDocumentBytes,
@@ -91,6 +93,56 @@ const get = async (id: string) => {
     ? { status: 200, message: attendance }
     : { status: 404, message: "Atendimento SVO não encontrado" };
 };
+const approve = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoApprovalSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return {
+      status: 400,
+      message: "Informe um atendimento, veículo e motorista válidos",
+    };
+  return {
+    status: 200,
+    message: await model.approve(attendance.data, input.data, identity.data),
+  };
+};
+const reject = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoDecisionSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return { status: 400, message: "Informe um motivo válido para recusar" };
+  return {
+    status: 200,
+    message: await model.reject(
+      attendance.data,
+      input.data.motivo,
+      identity.data,
+    ),
+  };
+};
+const cancel = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoDecisionSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return { status: 400, message: "Informe um motivo válido para cancelar" };
+  return {
+    status: 200,
+    message: await model.cancel(
+      attendance.data,
+      input.data.motivo,
+      identity.data,
+    ),
+  };
+};
 const getDocument = async (id: string, tipo: string) => {
   const attendance = svoIdSchema.safeParse(id);
   const documentType = svoDocumentTypeSchema.safeParse(tipo);
@@ -104,4 +156,4 @@ const getDocument = async (id: string, tipo: string) => {
     ? { status: 200, message: document }
     : { status: 404, message: "Arquivo não encontrado neste atendimento" };
 };
-export default { create, list, get, getDocument };
+export default { create, approve, reject, cancel, list, get, getDocument };

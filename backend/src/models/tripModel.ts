@@ -9,6 +9,7 @@ import { appendEvent } from "./outboxModel";
 export type TripScope = { userId: string; manager: boolean; ownOnly?: boolean };
 type TripRow = {
   id: string;
+  atendimento_svo_id: string | null;
   status: string;
   data_inicio: Date | null;
   data_fim: Date | null;
@@ -24,9 +25,17 @@ export const transitionInTransaction = async (
 ) => {
   // O escopo calculado antes de BEGIN não autoriza a gravação.
   scope = await authorizeTripActor(client, scope.userId, scope.ownOnly);
+  const linkedAttendance = await client.query<{
+    atendimento_svo_id: string | null;
+  }>("SELECT atendimento_svo_id FROM viagens WHERE id=$1", [id]);
+  if (linkedAttendance.rows[0]?.atendimento_svo_id)
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended($1, 8194))",
+      [linkedAttendance.rows[0].atendimento_svo_id],
+    );
   const trip = (
     await client.query<TripRow>(
-      `SELECT v.id, v.status, v.data_inicio, v.data_fim, v.atualizado_em
+      `SELECT v.id, v.atendimento_svo_id, v.status, v.data_inicio, v.data_fim, v.atualizado_em
        FROM viagens v
        WHERE v.id = $1 AND ($2::boolean OR EXISTS (
          SELECT 1 FROM usuarios u JOIN motoristas m ON m.id = u.motorista_id
@@ -58,6 +67,38 @@ export const transitionInTransaction = async (
      VALUES ($1, $2, $3, $4, $5)`,
     [id, trip.status, input.status, scope.userId, input.motivo ?? null],
   );
+  if (trip.atendimento_svo_id) {
+    await client.query("UPDATE atendimentos_svo SET status=$2 WHERE id=$1", [
+      trip.atendimento_svo_id,
+      input.status,
+    ]);
+    await client.query(
+      `INSERT INTO historico_status_atendimento_svo
+       (atendimento_id,status_anterior,status_novo,usuario_id,motivo)
+       VALUES ($1,$2,$3,$4,$5)`,
+      [
+        trip.atendimento_svo_id,
+        trip.status,
+        input.status,
+        scope.userId,
+        input.motivo ?? null,
+      ],
+    );
+    await appendEvent(
+      client,
+      "AtendimentoSVO",
+      trip.atendimento_svo_id,
+      "StatusAtendimentoSVOAlterado",
+      {
+        atendimento_svo_id: trip.atendimento_svo_id,
+        viagem_id: id,
+        usuario_id: scope.userId,
+        status_anterior: trip.status,
+        status_novo: input.status,
+        motivo: input.motivo ?? null,
+      },
+    );
+  }
   // Agendada é somente o estado inicial: nunca é destino de uma transição.
   const event = TRIP_EVENTS[input.status as keyof typeof TRIP_EVENTS];
   await appendEvent(client, "Viagem", id, event, {
@@ -82,14 +123,19 @@ const listMonitoring = async (userId: string) =>
     const { rows } = await client.query(
       `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
         c.placa, c.modelo, m.nome AS motorista_nome,
-        s.origem, s.destino, s.categoria, s.flag_urgencia,
-        s.data_necessidade, u.nome AS solicitante_nome,
-        COALESCE(se.nome, s.setor) AS setor_nome,
+        COALESCE(s.origem, a.endereco_ocorrencia) AS origem,
+        COALESCE(s.destino, 'Não definido') AS destino,
+        COALESCE(s.categoria, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS categoria,
+        COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
+        COALESCE(s.data_necessidade, a.criado_em) AS data_necessidade,
+        COALESCE(u.nome, a.solicitante_nome) AS solicitante_nome,
+         COALESCE(se.nome, s.setor, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
         r.geometria, r.distancia_m, r.duracao_s
        FROM viagens v
        JOIN veiculos c ON c.id = v.veiculo_id AND c.deletado_em IS NULL
        LEFT JOIN motoristas m ON m.id = v.motorista_id AND m.deletado_em IS NULL
        LEFT JOIN solicitacoes s ON s.id = v.solicitacao_id
+       LEFT JOIN atendimentos_svo a ON a.id = v.atendimento_svo_id
        LEFT JOIN usuarios u ON u.id = s.solicitante_id
        LEFT JOIN setores se ON se.id = u.setor_id
        LEFT JOIN solicitacao_rotas r ON r.solicitacao_id = s.id

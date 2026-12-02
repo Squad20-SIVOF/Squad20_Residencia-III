@@ -20,6 +20,10 @@ import {
   svoAssignmentExampleDrivers,
   svoAssignmentExampleVehicles,
 } from './data/assignmentExamples'
+import {
+  approveSvoAttendance,
+  svoDetailsPath,
+} from '@/pages/requests/atendimento-svo/services/svoApi'
 import { saveAssignment } from './services/assignmentService'
 import {
   formatPlate,
@@ -73,11 +77,15 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   const pendingPath = isSvo
     ? `/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`
     : '/viagens/solicitacoes?exemplos=1'
-  const returnPath =
-    example || isSvo ? pendingPath : `/viagens/solicitacoes/${encodeURIComponent(id)}`
-  const returnLabel =
-    example || isSvo
-      ? 'Voltar para as solicitações pendentes'
+  const returnPath = example
+    ? pendingPath
+    : isSvo
+      ? svoDetailsPath(id)
+      : `/viagens/solicitacoes/${encodeURIComponent(id)}`
+  const returnLabel = example
+    ? 'Voltar para as solicitações pendentes'
+    : isSvo
+      ? 'Voltar para os detalhes do atendimento'
       : 'Voltar para os detalhes da solicitação'
 
   const [vehicleSearch, setVehicleSearch] = useState('')
@@ -121,7 +129,14 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
     setSaveStatus('saving')
     setSaveError(null)
     try {
-      if (!isSvo) {
+      if (example) {
+        // Exemplos permanecem isolados e nunca escrevem dados no backend.
+      } else if (isSvo) {
+        await approveSvoAttendance(id, {
+          veiculo_id: selectedVehicle.id,
+          motorista_id: selectedDriver.id,
+        })
+      } else {
         await saveAssignment({
           requestId: id,
           vehicleId: selectedVehicle.id,
@@ -162,11 +177,6 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
         <Alert variant="info">
           Demonstração com veículos e motoristas de exemplo. Nenhuma atribuição será
           gravada.
-        </Alert>
-      )}
-      {isSvo && !example && (
-        <Alert variant="info">
-          A seleção é uma demonstração e fica apenas nesta tela.
         </Alert>
       )}
 
@@ -249,14 +259,16 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
           variant="success"
           action={
             <Link to={returnPath} className={styles.noticeLink}>
-              {example || isSvo
+              {example
                 ? 'Ver solicitações pendentes'
-                : 'Ver detalhes da solicitação'}
+                : isSvo
+                  ? 'Ver detalhes do atendimento'
+                  : 'Ver detalhes da solicitação'}
             </Link>
           }
         >
-          {isSvo ? 'Atribuição demonstrativa:' : 'Viagem agendada:'} {vehicleLabel} com{' '}
-          {selectedDriver?.name}.{isSvo && ' A seleção vale só nesta tela.'}
+          {example ? 'Demonstração de atribuição:' : 'Viagem agendada:'} {vehicleLabel}{' '}
+          com {selectedDriver?.name}.
         </Alert>
       )}
 

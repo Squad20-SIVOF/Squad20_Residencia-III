@@ -51,6 +51,8 @@ export function MobileTripPage() {
         {trip.data_necessidade && (
           <p>Necessidade: {new Date(trip.data_necessidade).toLocaleString('pt-BR')}</p>
         )}
+        {trip.origem && <p>Local de atendimento: {trip.origem}</p>}
+        {trip.destino && <p>Destino: {trip.destino}</p>}
         <p className={styles.muted}>
           Rota e localização em tempo real não foram informadas para esta viagem.
         </p>

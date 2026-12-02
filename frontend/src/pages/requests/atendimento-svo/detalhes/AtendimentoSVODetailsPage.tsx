@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Car, Eye } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
@@ -10,13 +10,20 @@ import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { StateMessage } from '@/components/StateMessage'
+import { TextAreaField } from '@/components/TextAreaField'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useCanAssignTrip } from '@/pages/requests/hooks/useCanAssignTrip'
 import layout from '@/pages/requests/components/TripDetailsLayout.module.scss'
 import { TripRoutePreview } from '@/pages/requests/components/TrackedTripMap'
 import { svoAssignmentExamples } from '../data/svoExamples'
 import { formatDate } from '@/utils/format'
-import { getSvoAttendance, svoAssignmentPath } from '../services/svoApi'
+import {
+  cancelSvoAttendance,
+  getSvoAttendance,
+  rejectSvoAttendance,
+  svoAssignmentPath,
+} from '../services/svoApi'
 import { steps } from '../formulario/svoFormFields'
 import { SvoDocumentPreview } from './SvoDocumentPreview'
 import styles from './AtendimentoSVODetailsPage.module.scss'
@@ -31,12 +38,18 @@ export function AtendimentoSVODetailsPage() {
     type: string
     name: string
   } | null>(null)
+  const [decision, setDecision] = useState<'reject' | 'cancel' | null>(null)
+  const [reason, setReason] = useState('')
+  const [savingDecision, setSavingDecision] = useState(false)
+  const [decisionError, setDecisionError] = useState('')
   const example = svoAssignmentExamples.find((item) => item.id === id)
   const load = useCallback(
     () => (example ? Promise.resolve(null) : getSvoAttendance(id)),
     [example, id],
   )
   const result = useAsync(load)
+  const permission = useCanAssignTrip()
+  const canManage = permission.status === 'success' && permission.data
   const attendance = result.status === 'success' ? result.data : null
   const responses = attendance?.respostas_formulario
   const location = responses?.localizacao ?? example?.location
@@ -57,6 +70,28 @@ export function AtendimentoSVODetailsPage() {
     ? `Detalhes do Atendimento SVO #${code}`
     : 'Detalhes do Atendimento SVO'
   useDocumentTitle(title)
+
+  async function submitDecision(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!decision || savingDecision || reason.trim().length < 3) return
+    setSavingDecision(true)
+    setDecisionError('')
+    try {
+      if (decision === 'reject') await rejectSvoAttendance(id, reason.trim())
+      else await cancelSvoAttendance(id, reason.trim())
+      setDecision(null)
+      setReason('')
+      result.reload()
+    } catch (cause) {
+      setDecisionError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível atualizar o atendimento.',
+      )
+    } finally {
+      setSavingDecision(false)
+    }
+  }
 
   if (result.status === 'loading')
     return <PageSkeleton layout="requestDetails" label="Carregando atendimento SVO" />
@@ -205,17 +240,137 @@ export function AtendimentoSVODetailsPage() {
               title="Veículo atribuído"
               className={`${layout.assignment} ${styles.assignment}`}
               action={
-                <ButtonLink
-                  variant="primary-outline"
-                  to={svoAssignmentPath(id)}
-                  aria-label="Atribuir veículo e motorista"
-                  iconStart={<Car size={16} />}
-                >
-                  Atribuir
-                </ButtonLink>
+                example || (canManage && status === 'Registrada') ? (
+                  <ButtonLink
+                    variant={example ? 'primary-outline' : 'success'}
+                    to={svoAssignmentPath(id)}
+                    aria-label={
+                      example
+                        ? 'Atribuir veículo e motorista'
+                        : 'Aprovar atendimento e atribuir veículo e motorista'
+                    }
+                    iconStart={<Car size={16} />}
+                  >
+                    {example ? 'Atribuir' : 'Aprovar e atribuir'}
+                  </ButtonLink>
+                ) : undefined
               }
             >
-              <p className={layout.callout}>Veículo e motorista não informados.</p>
+              {attendance?.placa || attendance?.motorista_nome ? (
+                <dl className={layout.details}>
+                  <div>
+                    <dt>Veículo</dt>
+                    <dd>
+                      {attendance.modelo} · {attendance.placa}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Motorista</dt>
+                    <dd>{attendance.motorista_nome}</dd>
+                  </div>
+                  <div>
+                    <dt>Status da viagem</dt>
+                    <dd>{attendance.viagem_status}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className={layout.callout}>Veículo e motorista não informados.</p>
+              )}
+              {attendance?.motivo_recusa && (
+                <p className={layout.callout}>
+                  Motivo da recusa: {attendance.motivo_recusa}
+                </p>
+              )}
+              {canManage &&
+                !example &&
+                !['Finalizada', 'Cancelada', 'Recusada'].includes(status ?? '') && (
+                  <div className={styles.assignmentActions}>
+                    {status === 'Registrada' && !example && (
+                      <Button
+                        variant="danger-outline"
+                        disabled={savingDecision}
+                        onClick={() => {
+                          setDecision('reject')
+                          setReason('')
+                          setDecisionError('')
+                        }}
+                      >
+                        Recusar atendimento
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      disabled={savingDecision}
+                      onClick={() => {
+                        setDecision('cancel')
+                        setReason('')
+                        setDecisionError('')
+                      }}
+                    >
+                      Cancelar atendimento
+                    </Button>
+                  </div>
+                )}
+              {decision && (
+                <form className={styles.decisionForm} onSubmit={submitDecision}>
+                  <p>
+                    {decision === 'reject'
+                      ? 'Informe o motivo da recusa.'
+                      : 'Informe o motivo do cancelamento. A viagem vinculada também será cancelada.'}
+                  </p>
+                  <TextAreaField
+                    label={
+                      decision === 'reject'
+                        ? 'Motivo da recusa'
+                        : 'Motivo do cancelamento'
+                    }
+                    value={reason}
+                    onChange={setReason}
+                    maxLength={500}
+                    required
+                    disabled={savingDecision}
+                  />
+                  {decisionError && <p role="alert">{decisionError}</p>}
+                  <div className={styles.assignmentActions}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={savingDecision}
+                      onClick={() => setDecision(null)}
+                    >
+                      Voltar
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="danger"
+                      isLoading={savingDecision}
+                      disabled={reason.trim().length < 3}
+                    >
+                      Confirmar {decision === 'reject' ? 'recusa' : 'cancelamento'}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </Card>
+            <Card title="Histórico do atendimento" className={layout.wide}>
+              {attendance?.historico?.length ? (
+                <ol className={styles.history}>
+                  {attendance.historico.map((entry) => (
+                    <li key={entry.id}>
+                      <strong>
+                        {entry.status_anterior ? `${entry.status_anterior} → ` : ''}
+                        {entry.status_novo}
+                      </strong>
+                      <time dateTime={entry.criado_em}>
+                        {new Date(entry.criado_em).toLocaleString('pt-BR')}
+                      </time>
+                      {entry.motivo && <p>{entry.motivo}</p>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p>Nenhuma mudança de status registrada.</p>
+              )}
             </Card>
           </section>
         </>

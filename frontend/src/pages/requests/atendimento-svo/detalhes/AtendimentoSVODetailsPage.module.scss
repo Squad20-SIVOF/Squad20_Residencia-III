@@ -105,3 +105,49 @@
 .assignment {
   align-self: start;
 }
+
+.assignmentActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-3;
+  margin-block-start: $space-3;
+}
+
+.decisionForm {
+  display: grid;
+  gap: $space-3;
+  margin-block-start: $space-3;
+  padding-block-start: $space-3;
+  border-block-start: 1px solid $color-border;
+}
+
+.history {
+  display: grid;
+  gap: $space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: $font-size-small;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-1 $space-2;
+    padding: $space-2;
+    background: $color-surface;
+    border-radius: $radius-md;
+  }
+
+  time,
+  p {
+    color: $color-text-muted;
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

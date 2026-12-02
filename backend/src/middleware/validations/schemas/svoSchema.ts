@@ -103,5 +103,17 @@ export const svoQuerySchema = z
   })
   .strict();
 
+export const svoApprovalSchema = z
+  .object({
+    veiculo_id: z.uuid(),
+    motorista_id: z.uuid(),
+  })
+  .strict();
+
+export const svoDecisionSchema = z
+  .object({ motivo: z.string().trim().min(3).max(500) })
+  .strict();
+
 export type SvoAttendanceInput = z.infer<typeof svoAttendanceSchema>;
 export type SvoQuery = z.infer<typeof svoQuerySchema>;
+export type SvoApproval = z.infer<typeof svoApprovalSchema>;
