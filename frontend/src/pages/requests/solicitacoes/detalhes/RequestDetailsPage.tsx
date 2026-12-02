@@ -46,6 +46,12 @@ function minimumDateTime() {
   return localDateTime(minimum)
 }
 
+function canCancelRequest(request: RequestDetails) {
+  return (
+    request.pode_cancelar && ['Pendente', 'Aprovada', 'Agendada'].includes(request.status)
+  )
+}
+
 function RequestActions({
   request,
   reload,
@@ -165,7 +171,7 @@ function RequestActions({
             Editar
           </Button>
         )}
-        {request.pode_cancelar && canDecide && (
+        {canCancelRequest(request) && canDecide && (
           <Button
             variant="danger"
             disabled={saving}
@@ -520,7 +526,7 @@ export function RequestDetailsPage() {
               )}
             </Card>
             {((managesRequests &&
-              (request.status === 'Pendente' || request.pode_cancelar)) ||
+              (request.status === 'Pendente' || canCancelRequest(request))) ||
               request.pode_editar) && (
               <RequestActions
                 key={request.id}
