@@ -1,5 +1,6 @@
 import vehicleModel from "../../models/vehicleModel";
 import vehicleSchema, {
+  vehicleAvailabilityQuerySchema,
   vehicleIdSchema,
 } from "../../middleware/validations/schemas/vehicleSchema";
 import { checkVehicleAvailability } from "./vehicleAvailability";
@@ -46,6 +47,29 @@ const getAllVehicles = async () =>
       checkVehicleAvailability(vehicle),
     ),
   );
+
+const getAvailableForPeriod = async (query: unknown) => {
+  const validation = vehicleAvailabilityQuerySchema.safeParse(query);
+  if (!validation.success)
+    return error(
+      validation.error.issues[0]?.message ?? "Período inválido",
+      400,
+    );
+  if (new Date(validation.data.saida).getTime() <= Date.now())
+    return error(
+      "A saída deve estar no futuro para consultar disponibilidade",
+      400,
+    );
+  return success(
+    (
+      await vehicleModel.getAvailableForPeriod(
+        validation.data.saida,
+        validation.data.retorno,
+        validation.data.passageiros,
+      )
+    ).map(checkVehicleAvailability),
+  );
+};
 
 const getVehicleById = async (id: string) => {
   if (invalidId(id)) return error("Invalid vehicle ID", 400);
@@ -97,6 +121,7 @@ const deleteVehicle = async (id: string) => {
 
 export = {
   getAllVehicles,
+  getAvailableForPeriod,
   getVehicleTrips,
   getVehicleById,
   getLastNotifKM,

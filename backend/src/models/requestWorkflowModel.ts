@@ -74,9 +74,30 @@ const create = (input: RequestCreate, userId: string) =>
     )
       throw new DomainError(400, "O retorno deve ser posterior à saída");
     if (input.veiculo_preferencial_id) {
+      if (!input.data_retorno_prevista)
+        throw new DomainError(
+          400,
+          "Informe o retorno previsto para consultar a disponibilidade do veículo preferencial",
+        );
       const vehicle = await client.query<{ capacidade_maxima: number }>(
-        "SELECT capacidade_maxima FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
-        [input.veiculo_preferencial_id],
+        `SELECT capacidade_maxima FROM veiculos v
+         WHERE v.id=$1 AND v.ativo AND v.deletado_em IS NULL
+           AND v.status IN ('ativo', 'Disponível')
+           AND v.frota IS DISTINCT FROM 'SVO'
+           AND NOT COALESCE(v.exclusivo_svo, FALSE)
+           AND NOT EXISTS (
+             SELECT 1 FROM viagens t
+             WHERE t.veiculo_id=v.id AND t.saida_prevista IS NOT NULL
+               AND t.status NOT IN ('Cancelada', 'Finalizada')
+               AND tstzrange(t.saida_prevista,t.retorno_previsto,'[)') &&
+                   tstzrange($2::timestamptz,$3::timestamptz,'[)')
+           )
+         FOR SHARE OF v`,
+        [
+          input.veiculo_preferencial_id,
+          input.data_necessidade,
+          input.data_retorno_prevista,
+        ],
       );
       if (!vehicle.rows.length)
         throw new DomainError(400, "Veículo preferencial indisponível");

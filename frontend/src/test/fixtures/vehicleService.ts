@@ -440,6 +440,23 @@ export async function getVehicles(): Promise<Vehicle[]> {
   return response.map(toVehicle)
 }
 
+/** Retorna somente veículos ativos, fora do SVO e com capacidade para o pedido. */
+export async function getAvailableRequestVehicles({
+  passengers,
+}: {
+  departureAt: string
+  returnAt: string
+  passengers: number
+}): Promise<Vehicle[]> {
+  return (await getVehicles()).filter(
+    (vehicle) =>
+      vehicle.status === 'ativo' &&
+      vehicle.fleet !== 'SVO' &&
+      !vehicle.exclusiveSvo &&
+      vehicle.maxCapacity >= passengers,
+  )
+}
+
 /** GET /vehicle/:id + viagens, manutenções e vistoria (ainda mockados). */
 export async function getVehicleDetails(id: string): Promise<VehicleDetails> {
   const response = await respondWith(

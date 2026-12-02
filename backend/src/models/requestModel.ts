@@ -109,6 +109,28 @@ const get = async (id: string, scope: RequestScope) => {
     `SELECT s.*, u.nome AS solicitante_nome,
        COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome) AS setor_nome,
        (SELECT jsonb_build_object(
+         'id', preferred.id,
+         'marca', preferred.marca,
+         'modelo', preferred.modelo,
+         'placa', preferred.placa,
+         'capacidade_maxima', preferred.capacidade_maxima,
+         'disponivel', preferred.ativo AND preferred.deletado_em IS NULL
+           AND preferred.status IN ('ativo', 'Disponível')
+           AND preferred.frota IS DISTINCT FROM 'SVO'
+           AND NOT COALESCE(preferred.exclusivo_svo, FALSE)
+           AND s.data_retorno_prevista IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM viagens reserved
+             WHERE reserved.veiculo_id = preferred.id
+               AND reserved.solicitacao_id IS DISTINCT FROM s.id
+               AND reserved.saida_prevista IS NOT NULL
+               AND reserved.status NOT IN ('Cancelada', 'Finalizada')
+               AND tstzrange(reserved.saida_prevista,reserved.retorno_previsto,'[)') &&
+                   tstzrange(s.data_necessidade,s.data_retorno_prevista,'[)')
+           )
+       ) FROM veiculos preferred WHERE preferred.id = s.veiculo_preferencial_id)
+         AS veiculo_preferencial,
+       (SELECT jsonb_build_object(
          'origem_resolvida', r.origem_resolvida,
          'destino_resolvido', r.destino_resolvido,
          'geometria', r.geometria,

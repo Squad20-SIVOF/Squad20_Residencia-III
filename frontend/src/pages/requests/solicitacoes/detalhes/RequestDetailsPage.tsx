@@ -491,6 +491,48 @@ export function RequestDetailsPage() {
                     <dd>{dateTime(request.data_retorno_prevista)}</dd>
                   </div>
                 )}
+                {request.veiculo_preferencial && (
+                  <div className={layout.fullField}>
+                    <dt>Veículo preferencial</dt>
+                    <dd>
+                      {[
+                        request.veiculo_preferencial.marca,
+                        request.veiculo_preferencial.modelo,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') + ` · ${request.veiculo_preferencial.placa}`}
+                    </dd>
+                    <dd>
+                      {request.numero_passageiros ?? 0} passageiros · capacidade{' '}
+                      {request.veiculo_preferencial.capacidade_maxima} ·{' '}
+                      {Math.max(
+                        0,
+                        request.veiculo_preferencial.capacidade_maxima -
+                          (request.numero_passageiros ?? 0),
+                      )}{' '}
+                      lugares livres após este grupo
+                    </dd>
+                    <Badge
+                      variant={
+                        request.veiculo_preferencial.disponivel ? 'success' : 'warning'
+                      }
+                    >
+                      {request.veiculo_preferencial.disponivel
+                        ? 'Disponível na última consulta'
+                        : 'Indisponível na última consulta'}
+                    </Badge>
+                    <p className={styles.note}>
+                      A preferência não reserva o veículo. A disponibilidade é confirmada
+                      novamente no agendamento.
+                    </p>
+                  </div>
+                )}
+                {!request.veiculo_preferencial_id && (
+                  <div>
+                    <dt>Veículo preferencial</dt>
+                    <dd>Sem preferência informada</dd>
+                  </div>
+                )}
                 {request.motivo_recusa && (
                   <div className={layout.fullField}>
                     <dt>Recusa</dt>

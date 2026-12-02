@@ -41,6 +41,16 @@ export function AssignmentSummary({ request, isSvo = false }: AssignmentSummaryP
             <span>Paradas: </span>
             {request.stops?.length ? request.stops.join(', ') : EMPTY}
           </p>
+          <p className={styles.stops}>
+            <span>Passageiros: </span>
+            {request.passengers ?? EMPTY}
+          </p>
+          <p className={styles.stops}>
+            <span>Preferência: </span>
+            {request.preferredVehicle
+              ? `${request.preferredVehicle.model} · ${request.preferredVehicle.plate} · capacidade ${request.preferredVehicle.capacity} (${Math.max(0, request.preferredVehicle.capacity - (request.passengers ?? 0))} lugares após o grupo) · ${request.preferredVehicle.available ? 'disponível' : 'indisponível'}`
+              : 'Nenhuma informada'}
+          </p>
         </div>
       )}
     </section>

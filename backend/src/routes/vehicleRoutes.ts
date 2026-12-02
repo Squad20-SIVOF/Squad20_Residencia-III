@@ -6,6 +6,11 @@ const router = Router();
 
 router.get("/", authorize("veiculos:ler"), vehicleController.getAllVehicles);
 router.get(
+  "/disponiveis",
+  authorize("veiculos:ler"),
+  vehicleController.getAvailableForPeriod,
+);
+router.get(
   "/:id/trips",
   authorize("veiculos:ler"),
   vehicleController.getVehicleTrips,

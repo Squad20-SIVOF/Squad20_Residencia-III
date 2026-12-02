@@ -78,6 +78,17 @@ export async function getAssignmentRequest(
     destination: request.destino ?? null,
     cargo: request.categoria || null,
     stops: null,
+    passengers: request.numero_passageiros ?? null,
+    preferredVehicle: request.veiculo_preferencial
+      ? {
+          model: [request.veiculo_preferencial.marca, request.veiculo_preferencial.modelo]
+            .filter(Boolean)
+            .join(' '),
+          plate: request.veiculo_preferencial.placa,
+          capacity: request.veiculo_preferencial.capacidade_maxima,
+          available: request.veiculo_preferencial.disponivel,
+        }
+      : null,
   }
 }
 

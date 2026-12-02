@@ -160,6 +160,13 @@ export interface AssignmentRequestSummary {
   destination: string | null
   cargo: string | null
   stops: string[] | null
+  passengers?: number | null
+  preferredVehicle?: {
+    model: string
+    plate: string
+    capacity: number
+    available: boolean
+  } | null
 }
 
 export interface TripAssignment {
