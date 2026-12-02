@@ -1,11 +1,14 @@
 import model from "../../models/svoModel";
 import {
   svoAttendanceSchema,
+  svoApprovalSchema,
+  svoDecisionSchema,
   svoDocumentTypeSchema,
   svoIdSchema,
   svoMaxDocumentBytes,
   svoQuerySchema,
 } from "../../middleware/validations/schemas/svoSchema";
+import { execute } from "../../utils/serviceUtils";
 
 const fileFormats = [
   {
@@ -83,6 +86,12 @@ const list = async (query: unknown) => {
     };
   return { status: 200, message: await model.list(parsed.data) };
 };
+const resources = async (userId?: string) => {
+  const identity = svoIdSchema.safeParse(userId);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  return execute(() => model.resources(identity.data));
+};
 const get = async (id: string) => {
   const parsed = svoIdSchema.safeParse(id);
   if (!parsed.success) return { status: 400, message: "ID inválido" };
@@ -90,6 +99,45 @@ const get = async (id: string) => {
   return attendance
     ? { status: 200, message: attendance }
     : { status: 404, message: "Atendimento SVO não encontrado" };
+};
+const approve = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoApprovalSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return {
+      status: 400,
+      message: "Informe um atendimento, veículo e motorista válidos",
+    };
+  return execute(() =>
+    model.approve(attendance.data, input.data, identity.data),
+  );
+};
+const reject = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoDecisionSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return { status: 400, message: "Informe um motivo válido para recusar" };
+  return execute(() =>
+    model.reject(attendance.data, input.data.motivo, identity.data),
+  );
+};
+const cancel = async (id: string, body: unknown, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  const input = svoDecisionSchema.safeParse(body);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success || !input.success)
+    return { status: 400, message: "Informe um motivo válido para cancelar" };
+  return execute(() =>
+    model.cancel(attendance.data, input.data.motivo, identity.data),
+  );
 };
 const getDocument = async (id: string, tipo: string) => {
   const attendance = svoIdSchema.safeParse(id);
@@ -104,4 +152,13 @@ const getDocument = async (id: string, tipo: string) => {
     ? { status: 200, message: document }
     : { status: 404, message: "Arquivo não encontrado neste atendimento" };
 };
-export default { create, list, get, getDocument };
+export default {
+  create,
+  approve,
+  reject,
+  cancel,
+  list,
+  get,
+  getDocument,
+  resources,
+};

@@ -79,6 +79,13 @@ const NAV_ITEMS: NavItem[] = [
     permission: 'viagens:gerenciar',
   },
   {
+    to: '/viagens/atendimento-svo',
+    label: 'Atendimento SVO',
+    icon: 'trips',
+    permission: 'svo:registrar',
+    excludePermission: 'viagens:gerenciar',
+  },
+  {
     to: '/relatorios',
     label: 'Relatórios',
     icon: 'reports',
@@ -141,6 +148,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const fuelEnabled = useFeatureFlag('gestor_abastecimentos')
   const driversEnabled = useFeatureFlag('gestor_motoristas')
   const maintenanceEnabled = useFeatureFlag('gestor_manutencoes')
+  const tripsEnabled = useFeatureFlag('gestor_viagens')
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
   const canViewNotifications =
     notificationsEnabled && (canReadAlerts || (canReadFuel && fuelEnabled))
@@ -252,6 +260,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             <ul className={styles.navList}>
               {NAV_ITEMS.filter(
                 (item) =>
+                  (item.to !== '/viagens/atendimento-svo' || tripsEnabled) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
                   (!item.excludePermission ||
                     !user?.permissoes.includes(item.excludePermission)) &&

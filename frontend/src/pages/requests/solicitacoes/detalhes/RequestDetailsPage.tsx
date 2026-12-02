@@ -380,7 +380,14 @@ export function RequestDetailsPage() {
             className={`${layout.cards} ${layout.structured}`}
             aria-label="Informações da solicitação"
           >
-            <Card title="Rota">
+            <Card
+              title="Rota"
+              action={
+                <ButtonLink variant="secondary" to={`/viagens/${encodeURIComponent(id)}`}>
+                  Acompanhar solicitação
+                </ButtonLink>
+              }
+            >
               <dl className={layout.details}>
                 <div className={layout.fullField}>
                   <dt>Origem</dt>
@@ -426,9 +433,30 @@ export function RequestDetailsPage() {
                 )
               }
             >
-              <p className={`${styles.note} ${layout.callout}`}>
-                Veículo e motorista não informados.
-              </p>
+              {request.viagem ? (
+                <dl className={layout.details}>
+                  <div>
+                    <dt>Veículo</dt>
+                    <dd>
+                      {[request.viagem.veiculo_modelo, request.viagem.placa]
+                        .filter(Boolean)
+                        .join(' · ') || 'Não informado'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Motorista</dt>
+                    <dd>{request.viagem.motorista_nome || 'Não informado'}</dd>
+                  </div>
+                  <div>
+                    <dt>Status da viagem</dt>
+                    <dd>{request.viagem.status || 'Não informado'}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className={`${styles.note} ${layout.callout}`}>
+                  Veículo e motorista não informados.
+                </p>
+              )}
             </Card>
             <Card title="Solicitação">
               <dl className={layout.details}>

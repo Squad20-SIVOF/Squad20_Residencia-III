@@ -110,6 +110,33 @@ test('mostra o destino e traça somente as coordenadas da solicitação', async 
   )
 })
 
+test('exibe recursos atribuídos e dá acesso ao acompanhamento', async () => {
+  vi.mocked(api).mockResolvedValue({
+    message: {
+      ...record(),
+      status: 'Agendada',
+      viagem: {
+        status: 'Em deslocamento',
+        veiculo_modelo: 'Modelo real',
+        placa: 'ABC1D23',
+        motorista_nome: 'Motorista da viagem',
+      },
+    },
+  })
+  mount()
+
+  const assignment = within(
+    await screen.findByRole('region', { name: 'Veículo atribuído' }),
+  )
+  expect(assignment.getByText('Modelo real · ABC1D23')).toBeVisible()
+  expect(assignment.getByText('Motorista da viagem')).toBeVisible()
+  expect(assignment.getByText('Em deslocamento')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Acompanhar solicitação' })).toHaveAttribute(
+    'href',
+    `/viagens/${id}`,
+  )
+})
+
 test('exibe erro de acesso ou inexistência sem apresentar dados fictícios', async () => {
   vi.mocked(api).mockRejectedValue(new Error('Solicitação não encontrada'))
   mount()

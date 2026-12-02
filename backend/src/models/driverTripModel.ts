@@ -4,6 +4,7 @@ import { DomainError } from "../utils/serviceUtils";
 import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { transitionInTransaction } from "./tripModel";
+import { lockSvoAttendanceForTrip } from "./svoTripLock";
 import type {
   DriverTripCapture,
   DriverTripQuery,
@@ -12,15 +13,19 @@ import type {
 const select = `SELECT v.id,v.veiculo_id,v.motorista_id,v.status,v.km_inicial,v.km_final,
   v.data_inicio,v.data_fim,v.criado_em,v.qtd_passageiros_obitos,
   c.placa,c.identificacao,c.modelo,c.quilometragem,c.tipo_combustivel,
-  s.categoria,s.flag_urgencia,s.data_necessidade
+  COALESCE(s.origem,a.endereco_ocorrencia) AS origem,s.destino,
+  COALESCE(s.categoria, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS categoria,
+  COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
+  COALESCE(s.data_necessidade,a.criado_em) AS data_necessidade
   FROM viagens v JOIN veiculos c ON c.id=v.veiculo_id
   LEFT JOIN solicitacoes s ON s.id=v.solicitacao_id
+  LEFT JOIN atendimentos_svo a ON a.id=v.atendimento_svo_id
   JOIN usuarios u ON u.motorista_id=v.motorista_id
   JOIN motoristas m ON m.id=u.motorista_id
   WHERE u.id=$1 AND u.ativo AND u.deletado_em IS NULL AND m.ativo AND m.deletado_em IS NULL`;
 const activeOrder = `CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 WHEN 'Agendada' THEN 2 ELSE 3 END,
-  CASE WHEN v.status='Agendada' THEN COALESCE(s.data_necessidade,v.criado_em) END ASC NULLS LAST,
-  CASE WHEN v.status<>'Agendada' THEN COALESCE(s.data_necessidade,v.criado_em) END DESC, v.id`;
+  CASE WHEN v.status='Agendada' THEN COALESCE(s.data_necessidade,a.criado_em,v.criado_em) END ASC NULLS LAST,
+  CASE WHEN v.status<>'Agendada' THEN COALESCE(s.data_necessidade,a.criado_em,v.criado_em) END DESC, v.id`;
 
 const list = async (userId: string, query: DriverTripQuery) => {
   const { rows } = await pool.query(
@@ -98,6 +103,7 @@ const capture = (
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 741852))",
       [userId],
     );
+    await lockSvoAttendanceForTrip(client, id);
     const { rows } = await client.query(
       `${select} AND v.id=$2 FOR UPDATE OF v`,
       [userId, id],

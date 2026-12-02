@@ -23,10 +23,15 @@ export const TRIP_EVENTS = {
   Cancelada: "ViagemCancelada",
 } as const;
 
-export const validateTransition = (current: string, next: TripStatus) => {
+export const validateTransition = (
+  current: string,
+  next: TripStatus,
+  isSvo = false,
+) => {
   if (!TRIP_STATUSES.includes(current as TripStatus))
     throw new DomainError(409, "A viagem possui um status não reconhecido");
   if (current === next) return false; // Reenvio não gera novo histórico/evento.
+  if (isSvo && current === "Em andamento" && next === "Cancelada") return true;
   if (!transitions[current as TripStatus].includes(next))
     throw new DomainError(
       409,

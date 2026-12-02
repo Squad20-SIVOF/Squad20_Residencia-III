@@ -3,7 +3,15 @@ import model from "../../models/svoModel";
 
 jest.mock("../../models/svoModel", () => ({
   __esModule: true,
-  default: { create: jest.fn(), list: jest.fn(), get: jest.fn() },
+  default: {
+    create: jest.fn(),
+    approve: jest.fn(),
+    reject: jest.fn(),
+    cancel: jest.fn(),
+    list: jest.fn(),
+    get: jest.fn(),
+    getDocument: jest.fn(),
+  },
 }));
 const userId = "11111111-1111-4111-8111-111111111111";
 const input = {
@@ -139,6 +147,7 @@ describe("registro e triagem SVO", () => {
       { pagina: 0 },
       { limite: 101 },
       { prioridade: "Inválida" },
+      { status: "Inválido" },
       { busca: "nome" },
     ]) {
       expect((await service.list(query)).status).toBe(400);
@@ -151,6 +160,7 @@ describe("registro e triagem SVO", () => {
       pagina: 1,
       limite: 20,
       prioridade: "Urgente",
+      status: "Registrada",
     });
   });
   it("rejeita ID inválido sem consulta", async () => {
@@ -160,6 +170,44 @@ describe("registro e triagem SVO", () => {
   it("retorna 404 para atendimento inexistente", async () => {
     jest.mocked(model.get).mockResolvedValue(undefined);
     expect((await service.get(userId)).status).toBe(404);
+  });
+  it("valida e persiste a aprovação com veículo e motorista", async () => {
+    jest
+      .mocked(model.approve)
+      .mockResolvedValue({ id: userId, status: "Agendada" });
+    const result = await service.approve(
+      userId,
+      { veiculo_id: userId, motorista_id: userId },
+      userId,
+    );
+    expect(result.status).toBe(200);
+    expect(model.approve).toHaveBeenCalledWith(
+      userId,
+      { veiculo_id: userId, motorista_id: userId },
+      userId,
+    );
+    expect(
+      (await service.approve(userId, { veiculo_id: "inválido" }, userId))
+        .status,
+    ).toBe(400);
+  });
+  it("exige motivo para recusar ou cancelar e encaminha a decisão", async () => {
+    expect((await service.reject(userId, { motivo: "x" }, userId)).status).toBe(
+      400,
+    );
+    expect((await service.cancel(userId, {}, userId)).status).toBe(400);
+    await service.reject(userId, { motivo: "Sem recurso disponível" }, userId);
+    await service.cancel(userId, { motivo: "Solicitação cancelada" }, userId);
+    expect(model.reject).toHaveBeenCalledWith(
+      userId,
+      "Sem recurso disponível",
+      userId,
+    );
+    expect(model.cancel).toHaveBeenCalledWith(
+      userId,
+      "Solicitação cancelada",
+      userId,
+    );
   });
   it("devolve o detalhe encontrado", async () => {
     jest.mocked(model.get).mockResolvedValue({ id: userId, ...input });

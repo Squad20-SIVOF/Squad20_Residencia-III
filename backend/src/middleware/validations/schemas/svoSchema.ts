@@ -100,8 +100,32 @@ export const svoQuerySchema = z
     pagina: z.coerce.number().int().min(1).max(1000000).default(1),
     limite: z.coerce.number().int().min(1).max(100).default(20),
     prioridade: svoPrioritySchema.optional(),
+    status: z
+      .enum([
+        "Registrada",
+        "Agendada",
+        "Em deslocamento",
+        "Em andamento",
+        "Finalizada",
+        "Cancelada",
+        "Recusada",
+        "todas",
+      ])
+      .default("Registrada"),
   })
+  .strict();
+
+export const svoApprovalSchema = z
+  .object({
+    veiculo_id: z.uuid(),
+    motorista_id: z.uuid(),
+  })
+  .strict();
+
+export const svoDecisionSchema = z
+  .object({ motivo: z.string().trim().min(3).max(500) })
   .strict();
 
 export type SvoAttendanceInput = z.infer<typeof svoAttendanceSchema>;
 export type SvoQuery = z.infer<typeof svoQuerySchema>;
+export type SvoApproval = z.infer<typeof svoApprovalSchema>;

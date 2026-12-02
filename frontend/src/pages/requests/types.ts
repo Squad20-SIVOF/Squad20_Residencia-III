@@ -1,3 +1,6 @@
+import type { Driver } from '@/pages/drivers/types'
+import type { Vehicle } from '@/pages/vehicles/types'
+
 export type RequestSector = string
 
 export interface RequestCategoryOption {
@@ -86,6 +89,8 @@ export interface RequestTracking {
   requestId: string
   code: string
   status?: string
+  tripStatus?: string | null
+  tripUpdatedAt?: string | null
   stage?: TripStage
   /** Progresso só é informado quando houver telemetria de localização. */
   progress?: number | null
@@ -161,6 +166,21 @@ export interface TripAssignment {
   vehicleId: string
   driverId: string
   returnAt?: string
+}
+
+export type AssignmentVehicle = Pick<
+  Vehicle,
+  'id' | 'brand' | 'model' | 'plate' | 'maxCapacity'
+>
+
+export type AssignmentDriver = Pick<
+  Driver,
+  'id' | 'name' | 'cnh' | 'cnhCategory' | 'cnhExpiry'
+> & { cpf?: string; maskedCpf?: string | null }
+
+export interface AssignmentResources {
+  vehicles: AssignmentVehicle[]
+  drivers: AssignmentDriver[]
 }
 
 // ---------- Painel de Viagens ----------

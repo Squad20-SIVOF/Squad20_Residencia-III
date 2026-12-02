@@ -244,9 +244,7 @@ export function UsersPage() {
   const canReadProfiles = actor?.permissoes.includes('perfis:ler')
   const canEditProfiles = actor?.permissoes.includes('perfis:gerenciar')
   const selectedTab = !canCreate ? 'permissions' : !canDelegate ? 'users' : activeTab
-  const profileOptions = profiles
-    .filter((profile) => !['gestor_svo', 'atendente_svo'].includes(profile.codigo ?? ''))
-    .map(({ id, nome }) => ({ value: id, label: nome }))
+  const profileOptions = profiles.map(({ id, nome }) => ({ value: id, label: nome }))
   const requiresSector = Boolean(
     profiles
       .find((profile) => profile.id === form.perfil_id)

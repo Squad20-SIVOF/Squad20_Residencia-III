@@ -15,6 +15,21 @@ interface SvoAttendanceDetails {
   observacoes: string | null
   respostas_formulario?: SvoFormResponses | null
   documentos_disponiveis?: string[]
+  motivo_recusa?: string | null
+  viagem_id?: string | null
+  viagem_status?: string | null
+  veiculo_id?: string | null
+  placa?: string | null
+  modelo?: string | null
+  motorista_id?: string | null
+  motorista_nome?: string | null
+  historico?: {
+    id: number
+    status_anterior: string | null
+    status_novo: string
+    motivo: string | null
+    criado_em: string
+  }[]
 }
 
 interface SvoAttendanceRow {
@@ -25,6 +40,17 @@ interface SvoAttendanceRow {
 }
 
 const path = '/svo/atendimentos'
+
+export type SvoStatusFilter =
+  | 'Registrada'
+  | 'Agendada'
+  | 'Em deslocamento'
+  | 'Em andamento'
+  | 'Finalizada'
+  | 'Cancelada'
+  | 'Recusada'
+  | 'todas'
+
 export const svoDetailsPath = (id: string) =>
   `/viagens/atendimento-svo/${encodeURIComponent(id)}`
 export const svoAssignmentPath = (id: string) => `${svoDetailsPath(id)}/atribuir`
@@ -53,6 +79,33 @@ export async function getSvoAttendance(id: string) {
   return response.message
 }
 
+export async function approveSvoAttendance(
+  id: string,
+  assignment: { veiculo_id: string; motorista_id: string },
+) {
+  const { message } = await api<{ message: { id: string; status: string } }>(
+    `${path}/${encodeURIComponent(id)}/aprovar`,
+    { method: 'PATCH', body: JSON.stringify(assignment) },
+  )
+  return message
+}
+
+export async function rejectSvoAttendance(id: string, motivo: string) {
+  const { message } = await api<{ message: { id: string; status: string } }>(
+    `${path}/${encodeURIComponent(id)}/recusar`,
+    { method: 'PATCH', body: JSON.stringify({ motivo }) },
+  )
+  return message
+}
+
+export async function cancelSvoAttendance(id: string, motivo: string) {
+  const { message } = await api<{ message: { id: string; status: string } }>(
+    `${path}/${encodeURIComponent(id)}/cancelar`,
+    { method: 'PATCH', body: JSON.stringify({ motivo }) },
+  )
+  return message
+}
+
 export async function getSvoDocument(
   id: string,
   type: string,
@@ -69,10 +122,16 @@ export async function getSvoDocument(
   return new Blob([bytes], { type: message.mime })
 }
 
-export async function listSvoRequests(page: number, limit = 20): Promise<RequestPage> {
+export async function listSvoRequests(
+  page: number,
+  limit = 20,
+  status: SvoStatusFilter = 'Registrada',
+): Promise<RequestPage> {
+  const statusQuery =
+    status === 'Registrada' ? '' : `&status=${encodeURIComponent(status)}`
   const { message } = await api<{
     message: Omit<RequestPage, 'dados'> & { dados: SvoAttendanceRow[] }
-  }>(`${path}?pagina=${page}&limite=${limit}`)
+  }>(`${path}?pagina=${page}&limite=${limit}${statusQuery}`)
 
   return {
     ...message,

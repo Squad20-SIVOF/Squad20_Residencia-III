@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Car, Check, Clock, Info, X } from 'lucide-react'
+import { Car, Clock, Info } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
@@ -8,6 +8,7 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
+import { SelectField, type SelectOption } from '@/components/SelectField'
 import { StateMessage } from '@/components/StateMessage'
 import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
@@ -18,6 +19,7 @@ import {
   listSvoRequests,
   svoAssignmentPath,
   svoDetailsPath,
+  type SvoStatusFilter,
 } from '@/pages/requests/atendimento-svo/services/svoApi'
 import { svoAssignmentExamples } from '../../atendimento-svo/data/svoExamples'
 import {
@@ -36,8 +38,19 @@ interface RequestCardData {
   fields: [label: string, value: string][]
   searchValues?: string[]
   detailsPath: string
-  assignmentPath: string
+  assignmentPath?: string
 }
+
+const SVO_STATUS_OPTIONS: SelectOption<SvoStatusFilter>[] = [
+  { value: 'Registrada', label: 'Pendentes' },
+  { value: 'Agendada', label: 'Agendadas' },
+  { value: 'Em deslocamento', label: 'Em deslocamento' },
+  { value: 'Em andamento', label: 'Em andamento' },
+  { value: 'Finalizada', label: 'Finalizadas' },
+  { value: 'Cancelada', label: 'Canceladas' },
+  { value: 'Recusada', label: 'Recusadas' },
+  { value: 'todas', label: 'Todos os status' },
+]
 
 const svoExamples: RequestCardData[] = svoAssignmentExamples.map((example) => ({
   code: `#${example.code}`,
@@ -87,24 +100,16 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
       <RequestFields fields={row.fields} />
 
       <div className={styles.actions}>
-        {isSvo && (
-          <>
-            <Button variant="success" iconStart={<Check size={16} />} disabled>
-              Aprovar
-            </Button>
-            <Button variant="danger-outline" iconStart={<X size={16} />} disabled>
-              Recusar
-            </Button>
-          </>
+        {row.assignmentPath && (
+          <ButtonLink
+            variant={isSvo ? 'success' : 'primary-outline'}
+            to={row.assignmentPath}
+            aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
+            iconStart={<Car size={16} />}
+          >
+            {isSvo ? 'Aprovar e atribuir' : 'Atribuir'}
+          </ButtonLink>
         )}
-        <ButtonLink
-          variant="primary-outline"
-          to={row.assignmentPath}
-          aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
-          iconStart={<Car size={16} />}
-        >
-          Atribuir
-        </ButtonLink>
         <ButtonLink
           variant="secondary"
           to={row.detailsPath}
@@ -119,42 +124,53 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
 }
 
 export default function SolicitacoesPendentesPage() {
-  const [params] = useSearchParams()
-  const type = params.get('tipo') === 'SVO' ? 'SVO' : undefined
-  const title = type ? 'Solicitações SVO Pendentes' : 'Solicitações Pendentes'
+  const [params, setParams] = useSearchParams()
+  const isSvo = params.get('tipo') === 'SVO'
+  const statusParam = params.get('status')
+  const status =
+    SVO_STATUS_OPTIONS.find((option) => option.value === statusParam)?.value ??
+    'Registrada'
+  const isPending = !isSvo || status === 'Registrada'
+  const title = isSvo
+    ? `Solicitações SVO${isPending ? ' Pendentes' : ''}`
+    : 'Solicitações Pendentes'
   useDocumentTitle(title)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
   const [showExamples, setShowExamples] = useState(() => params.get('exemplos') === '1')
   const load = useCallback(
     () =>
-      type
-        ? listSvoRequests(page, TABLE_PAGE_SIZE)
+      isSvo
+        ? listSvoRequests(page, TABLE_PAGE_SIZE, status)
         : listPendingRequests(page, TABLE_PAGE_SIZE),
-    [page, type],
+    [isSvo, page, status],
   )
   const result = useAsync(load)
-  if (result.status === 'loading')
+  if (result.status === 'loading' && !isSvo)
     return <PageSkeleton layout="pendingRequests" label="Carregando solicitações" />
 
   const data = result.status === 'success' ? result.data : null
-  const showingExamples = Boolean(type && data && (data.total === 0 || showExamples))
+  const showingExamples = Boolean(
+    isSvo && isPending && data && (data.total === 0 || showExamples),
+  )
   const pendingRows = data?.dados ?? []
   const cards: RequestCardData[] = showingExamples
     ? svoExamples
-    : (type ? pendingRows : sortPendingRequests(pendingRows, 'importantes')).map(
+    : (isSvo ? pendingRows : sortPendingRequests(pendingRows, 'importantes')).map(
         (row) => ({
           code: getRequestCode(row.id),
           important: row.flag_urgencia,
           schedule: formatShortDateTime(row.data_necessidade),
           neededAt: row.data_necessidade,
-          detailsPath: type
+          detailsPath: isSvo
             ? svoDetailsPath(row.id)
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}`,
-          assignmentPath: type
-            ? svoAssignmentPath(row.id)
+          assignmentPath: isSvo
+            ? row.status === 'Registrada'
+              ? svoAssignmentPath(row.id)
+              : undefined
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}/atribuir`,
-          fields: type
+          fields: isSvo
             ? [
                 ['Endereço da remoção', row.origem || 'Não informado'],
                 ['Status', row.status],
@@ -189,13 +205,81 @@ export default function SolicitacoesPendentesPage() {
     setPage(target)
   }
 
+  function changeStatus(next: SvoStatusFilter) {
+    goToPage(1)
+    setShowExamples(false)
+    const updated = new URLSearchParams(params)
+    if (next === 'Registrada') updated.delete('status')
+    else updated.set('status', next)
+    updated.delete('exemplos')
+    setParams(updated, { replace: true })
+  }
+
   return (
     <section className={styles.page}>
       <PageHeader
         title={title}
-        subtitle="Analise as novas solicitações e atribua veículos e motoristas."
+        subtitle={
+          isPending
+            ? 'Analise as novas solicitações e atribua veículos e motoristas.'
+            : 'Consulte a situação dos atendimentos SVO.'
+        }
         breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
       />
+      {(isSvo || data) && (
+        <div className={styles.filterBar}>
+          {data && (
+            <div className={styles.counts}>
+              <Badge variant={isPending ? 'warning' : 'info'}>
+                {isPending
+                  ? formatPendingCount(total)
+                  : `${total} ${total === 1 ? 'atendimento' : 'atendimentos'}`}
+              </Badge>
+              {important > 0 && (
+                <Badge variant="danger">
+                  {important} {important === 1 ? 'importante' : 'importantes'}
+                  {totalPages > 1 && ' nesta página'}
+                </Badge>
+              )}
+              {showingExamples && <Badge variant="info">Demonstração</Badge>}
+            </div>
+          )}
+          <Toolbar className={styles.search} label="Filtrar solicitações">
+            <TextField
+              type="search"
+              label="Buscar nesta página"
+              isLabelHidden
+              placeholder="Buscar solicitação..."
+              value={search}
+              onChange={setSearch}
+            />
+          </Toolbar>
+          {isSvo && (
+            <SelectField
+              className={styles.status}
+              label="Status do atendimento SVO"
+              isLabelHidden
+              value={status}
+              options={SVO_STATUS_OPTIONS}
+              onChange={changeStatus}
+            />
+          )}
+          {isSvo && isPending && data && data.total > 0 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearch('')
+                setShowExamples(!showExamples)
+              }}
+            >
+              {showingExamples ? 'Ver solicitações reais' : 'Ver exemplos'}
+            </Button>
+          )}
+        </div>
+      )}
+      {result.status === 'loading' && (
+        <PageSkeleton layout="pendingRequests" label="Carregando solicitações" />
+      )}
       {result.status === 'error' && (
         <StateMessage
           title="Não foi possível carregar as solicitações"
@@ -208,57 +292,22 @@ export default function SolicitacoesPendentesPage() {
       )}
       {data && (
         <>
-          <div className={styles.filterBar}>
-            <div className={styles.counts}>
-              <Badge variant="warning">{formatPendingCount(total)}</Badge>
-              {important > 0 && (
-                <Badge variant="danger">
-                  {important} {important === 1 ? 'importante' : 'importantes'}
-                  {totalPages > 1 && ' nesta página'}
-                </Badge>
-              )}
-              {showingExamples && <Badge variant="info">Demonstração</Badge>}
-            </div>
-            <Toolbar className={styles.search} label="Filtrar solicitações pendentes">
-              <TextField
-                type="search"
-                label="Buscar nesta página"
-                isLabelHidden
-                placeholder="Buscar solicitação..."
-                value={search}
-                onChange={setSearch}
-              />
-            </Toolbar>
-            {type && data.total > 0 && (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setSearch('')
-                  setShowExamples(!showExamples)
-                }}
-              >
-                {showingExamples ? 'Ver solicitações reais' : 'Ver exemplos'}
-              </Button>
-            )}
-          </div>
           {data.total === 0 && showingExamples && (
-            <p className={styles.note}>
-              {type
-                ? 'Nenhuma solicitação SVO pendente.'
-                : 'Nenhuma solicitação pendente.'}
-            </p>
+            <p className={styles.note}>Nenhuma solicitação SVO pendente.</p>
           )}
           {rows.length ? (
             <div className={styles.cards}>
               {rows.map((row) => (
-                <RequestCard key={row.detailsPath} row={row} isSvo={Boolean(type)} />
+                <RequestCard key={row.detailsPath} row={row} isSvo={isSvo} />
               ))}
             </div>
           ) : (
             <StateMessage
               title={
                 total === 0
-                  ? 'Nenhuma solicitação pendente.'
+                  ? isPending
+                    ? 'Nenhuma solicitação pendente.'
+                    : 'Nenhum atendimento SVO encontrado para este filtro.'
                   : 'Nenhuma solicitação encontrada nesta página.'
               }
             />

@@ -11,7 +11,7 @@ import { useRequestTracking } from '../../hooks/useRequestTracking'
 import type { RequestTracking } from '../../types'
 import styles from './RequestTrackingPage.module.scss'
 
-/** Acompanhamento da rota do motorista até o ponto de embarque (`/viagens/:id`). */
+/** Acompanhamento do status e do trajeto planejado da solicitação. */
 export function RequestTrackingPage() {
   useDocumentTitle('Acompanhar rota')
   const { id = '' } = useParams()
@@ -42,8 +42,12 @@ export function RequestTrackingPage() {
   return (
     <div className={styles.page}>
       <div className={styles.topBar}>
-        <ButtonLink variant="secondary" className={styles.back} to="/viagens">
-          Voltar
+        <ButtonLink
+          variant="secondary"
+          className={styles.back}
+          to={`/viagens/solicitacoes/${encodeURIComponent(id)}`}
+        >
+          Voltar para detalhes
         </ButtonLink>
         <PageHeader className={styles.header} title="SIVOF" subtitle="Acompanhar rota" />
         {tracking ? (
@@ -84,11 +88,20 @@ function TrackingContent({ tracking, onRefresh }: TrackingContentProps) {
       <div className={styles.panel}>
         <h2>Status da solicitação</h2>
         <Badge variant="info">{tracking.status ?? 'Status registrado'}</Badge>
-        <p>
-          Última atualização de status:{' '}
-          {new Date(tracking.updatedAt).toLocaleString('pt-BR')}
-        </p>
+        <p>Última atualização: {new Date(tracking.updatedAt).toLocaleString('pt-BR')}</p>
         <dl className={styles.details}>
+          {tracking.tripStatus && (
+            <>
+              <dt>Status da viagem</dt>
+              <dd>{tracking.tripStatus}</dd>
+            </>
+          )}
+          {tracking.tripUpdatedAt && (
+            <>
+              <dt>Atualização da viagem</dt>
+              <dd>{new Date(tracking.tripUpdatedAt).toLocaleString('pt-BR')}</dd>
+            </>
+          )}
           <dt>Solicitação</dt>
           <dd>#{tracking.code}</dd>
           <dt>Origem</dt>

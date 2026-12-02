@@ -20,6 +20,13 @@ export interface RequestRecord {
   motivo_recusa?: string | null
 }
 export interface RequestDetails extends RequestRecord {
+  viagem?: {
+    status: string | null
+    atualizado_em: string | null
+    veiculo_modelo: string | null
+    placa: string | null
+    motorista_nome: string | null
+  } | null
   rota?: {
     origem_resolvida: string
     destino_resolvido: string

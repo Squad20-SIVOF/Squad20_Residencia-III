@@ -9,4 +9,6 @@
 
 Os indicadores `pode_editar` e `pode_cancelar` orientam a apresentação da tela. O servidor continua validando toda mutação; esses campos não concedem autorização.
 
-A aprovação e a recusa usam os endpoints existentes. O acompanhamento do trajeto continua demonstrativo. A migration `1794300000000_request-categories-catalog.sql` cria o catálogo de categorias e vincula as solicitações existentes, preservando categorias legadas. A migration `1794400000000_normalize-request-sector.sql` converte o setor da solicitação para `setor_id` e conserva um nome legado apenas quando não foi possível associar a linha ao catálogo.
+A aprovação e a recusa usam os endpoints existentes. Pelo detalhe, o solicitante, o responsável pelo setor e o gestor podem abrir `/viagens/:id` conforme o mesmo escopo de leitura da solicitação. O acompanhamento mostra a rota planejada, o histórico da solicitação e, quando houver atribuição, o status da viagem, o veículo e o motorista.
+
+A migration `1794300000000_request-categories-catalog.sql` cria o catálogo de categorias e vincula as solicitações existentes, preservando categorias legadas. A migration `1794400000000_normalize-request-sector.sql` converte o setor da solicitação para `setor_id` e conserva um nome legado apenas quando não foi possível associar a linha ao catálogo.

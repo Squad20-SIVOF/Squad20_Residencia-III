@@ -109,6 +109,32 @@ beforeEach(() => {
       return { message: { dados: [], total: 0, pagina: 1, limite: 5 } } as never
     if (path === `/svo/atendimentos/${id}`)
       return { message: { id, endereco_ocorrencia: 'Rua de Teste, 120' } } as never
+    if (path === `/svo/atendimentos/${id}/aprovar`)
+      return { message: { id, status: 'Agendada' } } as never
+    if (path === '/svo/recursos')
+      return {
+        message: {
+          veiculos: [
+            {
+              id: 'v1',
+              marca: 'Fiat',
+              modelo: 'Ducato',
+              placa: 'QRS-3T45',
+              capacidade_maxima: 16,
+            },
+          ],
+          motoristas: [
+            {
+              id: 'd1',
+              nome: 'João da Silva',
+              cnh: '01234567890',
+              categoria: 'D',
+              validade_cnh: '2099-12-31',
+              cpf_mascarado: '***.982.247-**',
+            },
+          ],
+        },
+      } as never
     if (path === `/solicitacoes/${id}`)
       return {
         message: {
@@ -184,6 +210,7 @@ test('abre os detalhes e a atribuição pelo exemplo SVO e volta à lista', asyn
   expect(await screen.findByText('Rua Fictícia, 100 · Aracaju/SE')).toBeVisible()
   expect(confirmButton()).toBeEnabled()
   expect(getAvailableVehicles).not.toHaveBeenCalled()
+  expect(api).not.toHaveBeenCalledWith('/svo/recursos')
 
   await user.click(screen.getByRole('link', { name: 'Cancelar' }))
   expect(
@@ -191,29 +218,27 @@ test('abre os detalhes e a atribuição pelo exemplo SVO e volta à lista', asyn
   ).toBeVisible()
 })
 
-test('mostra apenas recursos elegíveis para SVO e simula a atribuição sem gravar', async () => {
+test('consulta os recursos SVO e aprova o atendimento com os selecionados', async () => {
   const user = userEvent.setup()
-  vi.mocked(getAvailableVehicles).mockResolvedValue([
-    vehicle({ fleet: 'SVO' }),
-    vehicle({ id: 'v2', model: 'Hyundai HB20', fleet: 'Administrativa' }),
-  ])
-  vi.mocked(getAvailableDrivers).mockResolvedValue([
-    driver({ fleet: 'SVO' }),
-    driver({ id: 'd2', name: 'Rafael Costa', fleet: 'Administrativa', isWildcard: true }),
-    driver({ id: 'd3', name: 'Luiza Lima', fleet: 'Administrativa' }),
-  ])
   renderAt(`/viagens/atendimento-svo/${id}/atribuir`)
 
   expect(await screen.findByText('Rua de Teste, 120')).toBeVisible()
   expect(screen.queryByRole('radio', { name: 'Hyundai HB20' })).not.toBeInTheDocument()
-  expect(screen.queryByRole('radio', { name: 'Luiza Lima' })).not.toBeInTheDocument()
-  expect(screen.getByRole('radio', { name: 'Rafael Costa' })).toBeVisible()
+  expect(screen.queryByRole('radio', { name: 'Rafael Costa' })).not.toBeInTheDocument()
+  expect(screen.getByText('CPF ***.982.247-**')).toBeVisible()
   await user.click(screen.getByRole('radio', { name: 'Fiat Ducato' }))
   await user.click(screen.getByRole('radio', { name: 'João da Silva' }))
   await user.click(confirmButton())
 
-  expect(screen.getByText(/A seleção vale só nesta tela/)).toBeVisible()
+  expect(screen.getByText(/Viagem agendada/)).toBeVisible()
+  expect(api).toHaveBeenCalledWith('/svo/recursos')
   expect(api).toHaveBeenCalledWith(`/svo/atendimentos/${id}`)
+  expect(api).toHaveBeenCalledWith(`/svo/atendimentos/${id}/aprovar`, {
+    method: 'PATCH',
+    body: JSON.stringify({ veiculo_id: 'v1', motorista_id: 'd1' }),
+  })
+  expect(getAvailableVehicles).not.toHaveBeenCalled()
+  expect(getAvailableDrivers).not.toHaveBeenCalled()
   expect(saveAssignment).not.toHaveBeenCalled()
 })
 

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Check, FileText, MapPin, Upload, X } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Button } from '@/components/Button'
@@ -10,6 +10,7 @@ import { SelectField } from '@/components/SelectField'
 import { TextAreaField } from '@/components/TextAreaField'
 import { TextField } from '@/components/TextField'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { RouteMap } from '@/pages/requests/components/RouteMap'
 import { svoAssignmentExamples } from '../data/svoExamples'
 import type { GeoPoint } from '@/pages/requests/utils/routeGeometry'
@@ -34,6 +35,10 @@ function readDocument(file: File): Promise<string> {
 export function AtendimentoSVOPage() {
   useDocumentTitle('Atendimento SVO')
   const navigate = useNavigate()
+  const canManage =
+    useOutletContext<AppLayoutContext | null>()?.user?.permissoes.includes(
+      'viagens:gerenciar',
+    )
   const [stepIndex, setStepIndex] = useState(0)
   const [data, setData] = useState<Record<string, string>>({})
   const [files, setFiles] = useState<Record<string, File | undefined>>({})
@@ -160,7 +165,11 @@ export function AtendimentoSVOPage() {
         className={styles.heading}
         title="Atendimento SVO"
         subtitle="Preencha os dados da solicitação de remoção."
-        breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
+        breadcrumb={
+          canManage ? (
+            <BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>
+          ) : undefined
+        }
       />
 
       <ol className={styles.steps} aria-label="Etapas da solicitação">

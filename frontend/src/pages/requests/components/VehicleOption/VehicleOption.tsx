@@ -1,4 +1,4 @@
-import type { Vehicle } from '@/pages/vehicles/types'
+import type { AssignmentVehicle } from '../../types'
 import {
   getRequiredCnh,
   getVehicleKind,
@@ -9,7 +9,7 @@ import { ResourceOption } from '../ResourceOption'
 import styles from './VehicleOption.module.scss'
 
 export interface VehicleOptionProps {
-  vehicle: Vehicle
+  vehicle: AssignmentVehicle
   specifications?: string | undefined
   isSelected: boolean
   onSelect: (vehicleId: string) => void
