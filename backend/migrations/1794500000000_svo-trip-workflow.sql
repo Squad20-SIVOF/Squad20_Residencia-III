@@ -24,11 +24,17 @@ ALTER TABLE viagens
 ALTER TABLE viagens DROP CONSTRAINT viagens_periodo_previsto_check;
 ALTER TABLE viagens ADD CONSTRAINT viagens_periodo_previsto_check CHECK (
   (saida_prevista IS NULL AND retorno_previsto IS NULL)
-  OR (saida_prevista IS NOT NULL AND (retorno_previsto IS NULL OR retorno_previsto > saida_prevista))
+  OR (saida_prevista IS NOT NULL AND (
+    (retorno_previsto IS NOT NULL AND retorno_previsto > saida_prevista)
+    OR (retorno_previsto IS NULL AND atendimento_svo_id IS NOT NULL)
+  ))
 );
 
 -- Down Migration
 ALTER TABLE viagens DROP CONSTRAINT viagens_periodo_previsto_check;
+-- Restaura essas viagens como registros sem janela prevista.
+UPDATE viagens SET saida_prevista = NULL
+  WHERE saida_prevista IS NOT NULL AND retorno_previsto IS NULL;
 ALTER TABLE viagens ADD CONSTRAINT viagens_periodo_previsto_check CHECK (
   (saida_prevista IS NULL AND retorno_previsto IS NULL)
   OR (saida_prevista IS NOT NULL AND retorno_previsto IS NOT NULL AND retorno_previsto > saida_prevista)

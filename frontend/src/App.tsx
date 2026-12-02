@@ -298,7 +298,9 @@ export function AppRoutes() {
             path="viagens/atendimento-svo/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <AtendimentoSVODetailsPage />
+                <PermissionRoute permission="svo:ler">
+                  <AtendimentoSVODetailsPage />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -340,7 +342,13 @@ export function AppRoutes() {
             path="viagens/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute permission="viagens:ler-proprias">
+                <PermissionRoute
+                  anyPermission={[
+                    'solicitacoes:ler-proprias',
+                    'solicitacoes:ler-setor',
+                    'viagens:gerenciar',
+                  ]}
+                >
                   <RequestTrackingPage />
                 </PermissionRoute>
               </FeatureFlagRoute>

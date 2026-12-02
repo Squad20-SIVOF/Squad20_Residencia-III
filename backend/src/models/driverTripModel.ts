@@ -4,6 +4,7 @@ import { DomainError } from "../utils/serviceUtils";
 import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { transitionInTransaction } from "./tripModel";
+import { lockSvoAttendanceForTrip } from "./svoTripLock";
 import type {
   DriverTripCapture,
   DriverTripQuery,
@@ -102,6 +103,7 @@ const capture = (
       "SELECT pg_advisory_xact_lock(hashtextextended($1, 741852))",
       [userId],
     );
+    await lockSvoAttendanceForTrip(client, id);
     const { rows } = await client.query(
       `${select} AND v.id=$2 FOR UPDATE OF v`,
       [userId, id],

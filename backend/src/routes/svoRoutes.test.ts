@@ -5,6 +5,7 @@ import type { Request, Response, NextFunction } from "express";
 import routes from "./svoRoutes";
 import model from "../models/svoModel";
 import profileModel from "../models/profileModel";
+import { DomainError } from "../utils/serviceUtils";
 
 jest.mock("../models/svoModel", () => ({
   __esModule: true,
@@ -16,6 +17,7 @@ jest.mock("../models/svoModel", () => ({
     list: jest.fn(),
     get: jest.fn(),
     getDocument: jest.fn(),
+    resources: jest.fn(),
   },
 }));
 jest.mock("../models/profileModel", () => ({
@@ -126,6 +128,39 @@ describe("acesso e privacidade das rotas SVO", () => {
         })
       ).status,
     ).toBe(403);
+  });
+  it("restringe a seleção de recursos à gestão de viagens", async () => {
+    const resourceUrl = url.replace("/atendimentos", "/recursos");
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect((await fetch(resourceUrl, { headers })).status).toBe(403);
+    expect(model.resources).not.toHaveBeenCalled();
+
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.resources)
+      .mockResolvedValue({ veiculos: [], motoristas: [] });
+    const response = await fetch(resourceUrl, { headers });
+    expect(response.status).toBe(200);
+    expect(model.resources).toHaveBeenCalledWith(userId);
+  });
+  it("devolve conflitos de decisão com a mensagem do domínio", async () => {
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.cancel)
+      .mockRejectedValue(new DomainError(409, "Atendimento já finalizado"));
+    const response = await fetch(`${url}/${userId}/cancelar`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ motivo: "Atendimento interrompido" }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      message: "Atendimento já finalizado",
+    });
   });
   it("cria um chamado e impede cache da resposta", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:registrar"]);

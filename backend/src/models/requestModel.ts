@@ -111,6 +111,18 @@ const get = async (id: string, scope: RequestScope) => {
          'duracao_s', r.duracao_s,
          'provedor', r.provedor
        ) FROM solicitacao_rotas r WHERE r.solicitacao_id = s.id) AS rota,
+       (SELECT jsonb_build_object(
+         'status', v.status,
+         'atualizado_em', COALESCE(v.atualizado_em, v.criado_em),
+         'veiculo_modelo', c.modelo,
+         'placa', c.placa,
+         'motorista_nome', m.nome
+       )
+       FROM viagens v
+       LEFT JOIN veiculos c ON c.id = v.veiculo_id
+       LEFT JOIN motoristas m ON m.id = v.motorista_id
+       WHERE v.solicitacao_id = s.id
+       ORDER BY v.criado_em DESC NULLS LAST, v.id DESC LIMIT 1) AS viagem,
        COALESCE((SELECT jsonb_agg(h ORDER BY h.data_hora, h.id)
          FROM historico_status_solicitacao h WHERE h.solicitacao_id = s.id), '[]'::jsonb) AS historico
      FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id

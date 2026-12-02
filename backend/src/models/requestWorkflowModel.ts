@@ -158,22 +158,7 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
         409,
         "Atendimentos SVO devem usar o fluxo de coleta",
       );
-    const vehicle = (
-      await client.query(
-        "SELECT * FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR UPDATE",
-        [input.veiculo_id],
-      )
-    ).rows[0];
-    if (
-      !vehicle ||
-      !["ativo", "Disponível"].includes(vehicle.status) ||
-      vehicle.frota === "SVO" ||
-      vehicle.exclusivo_svo
-    )
-      throw new DomainError(
-        409,
-        "Veículo indisponível para viagem institucional",
-      );
+    // Mantém a ordem usada pelo SVO e pela captura do painel.
     const driver = (
       await client.query(
         `SELECT *, validade_cnh >= ($2::timestamptz AT TIME ZONE 'America/Fortaleza')::date AS cnh_valida
@@ -189,6 +174,22 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
       throw new DomainError(
         409,
         "Motorista indisponível ou CNH vencida no período",
+      );
+    const vehicle = (
+      await client.query(
+        "SELECT * FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR UPDATE",
+        [input.veiculo_id],
+      )
+    ).rows[0];
+    if (
+      !vehicle ||
+      !["ativo", "Disponível"].includes(vehicle.status) ||
+      vehicle.frota === "SVO" ||
+      vehicle.exclusivo_svo
+    )
+      throw new DomainError(
+        409,
+        "Veículo indisponível para viagem institucional",
       );
     if (
       !driver.motorista_coringa &&

@@ -26,6 +26,9 @@ export default {
     service.cancel(idFrom(req), req.body, req.user?.id),
   ),
   list: handle((req) => service.list(req.query)),
+  resources: handle((req: AuthenticatedRequest) =>
+    service.resources(req.user?.id),
+  ),
   get: handle((req) => service.get(idFrom(req))),
   getDocument: handle((req) =>
     service.getDocument(idFrom(req), idFrom(req, "tipo")),

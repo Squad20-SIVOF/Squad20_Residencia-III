@@ -40,6 +40,17 @@ interface SvoAttendanceRow {
 }
 
 const path = '/svo/atendimentos'
+
+export type SvoStatusFilter =
+  | 'Registrada'
+  | 'Agendada'
+  | 'Em deslocamento'
+  | 'Em andamento'
+  | 'Finalizada'
+  | 'Cancelada'
+  | 'Recusada'
+  | 'todas'
+
 export const svoDetailsPath = (id: string) =>
   `/viagens/atendimento-svo/${encodeURIComponent(id)}`
 export const svoAssignmentPath = (id: string) => `${svoDetailsPath(id)}/atribuir`
@@ -111,10 +122,16 @@ export async function getSvoDocument(
   return new Blob([bytes], { type: message.mime })
 }
 
-export async function listSvoRequests(page: number, limit = 20): Promise<RequestPage> {
+export async function listSvoRequests(
+  page: number,
+  limit = 20,
+  status: SvoStatusFilter = 'Registrada',
+): Promise<RequestPage> {
+  const statusQuery =
+    status === 'Registrada' ? '' : `&status=${encodeURIComponent(status)}`
   const { message } = await api<{
     message: Omit<RequestPage, 'dados'> & { dados: SvoAttendanceRow[] }
-  }>(`${path}?pagina=${page}&limite=${limit}`)
+  }>(`${path}?pagina=${page}&limite=${limit}${statusQuery}`)
 
   return {
     ...message,

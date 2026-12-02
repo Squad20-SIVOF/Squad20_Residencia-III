@@ -100,6 +100,18 @@ export const svoQuerySchema = z
     pagina: z.coerce.number().int().min(1).max(1000000).default(1),
     limite: z.coerce.number().int().min(1).max(100).default(20),
     prioridade: svoPrioritySchema.optional(),
+    status: z
+      .enum([
+        "Registrada",
+        "Agendada",
+        "Em deslocamento",
+        "Em andamento",
+        "Finalizada",
+        "Cancelada",
+        "Recusada",
+        "todas",
+      ])
+      .default("Registrada"),
   })
   .strict();
 

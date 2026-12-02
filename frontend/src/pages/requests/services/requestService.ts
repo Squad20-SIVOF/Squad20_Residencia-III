@@ -78,6 +78,8 @@ export async function getRequestTracking(id: string): Promise<RequestTracking> {
     requestId: row.id,
     code: row.id.slice(0, 8).toUpperCase(),
     status: row.status,
+    tripStatus: row.viagem?.status ?? null,
+    tripUpdatedAt: row.viagem?.atualizado_em ?? null,
     updatedAt: row.atualizado_em ?? row.criado_em,
     origin: row.rota?.origem_resolvida ?? row.origem ?? 'Origem não informada',
     destination: row.rota?.destino_resolvido ?? row.destino ?? 'Destino não informado',

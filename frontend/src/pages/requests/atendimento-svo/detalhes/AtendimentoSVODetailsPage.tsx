@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type FormEvent } from 'react'
 import { Car, Eye } from 'lucide-react'
-import { useParams } from 'react-router-dom'
+import { useOutletContext, useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
@@ -13,6 +13,7 @@ import { StateMessage } from '@/components/StateMessage'
 import { TextAreaField } from '@/components/TextAreaField'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { useCanAssignTrip } from '@/pages/requests/hooks/useCanAssignTrip'
 import layout from '@/pages/requests/components/TripDetailsLayout.module.scss'
 import { TripRoutePreview } from '@/pages/requests/components/TrackedTripMap'
@@ -50,6 +51,10 @@ export function AtendimentoSVODetailsPage() {
   const result = useAsync(load)
   const permission = useCanAssignTrip()
   const canManage = permission.status === 'success' && permission.data
+  const canRegister =
+    useOutletContext<AppLayoutContext | null>()?.user?.permissoes.includes(
+      'svo:registrar',
+    )
   const attendance = result.status === 'success' ? result.data : null
   const responses = attendance?.respostas_formulario
   const location = responses?.localizacao ?? example?.location
@@ -107,9 +112,15 @@ export function AtendimentoSVODetailsPage() {
             : undefined
         }
         breadcrumb={
-          <BackLink to={`/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`}>
-            Voltar para solicitações SVO
-          </BackLink>
+          canManage || example ? (
+            <BackLink
+              to={`/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`}
+            >
+              Voltar para solicitações SVO
+            </BackLink>
+          ) : canRegister ? (
+            <BackLink to="/viagens/atendimento-svo">Voltar para o registro SVO</BackLink>
+          ) : undefined
         }
       />
       {result.status === 'error' && (

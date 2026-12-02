@@ -147,6 +147,7 @@ describe("registro e triagem SVO", () => {
       { pagina: 0 },
       { limite: 101 },
       { prioridade: "Inválida" },
+      { status: "Inválido" },
       { busca: "nome" },
     ]) {
       expect((await service.list(query)).status).toBe(400);
@@ -159,6 +160,7 @@ describe("registro e triagem SVO", () => {
       pagina: 1,
       limite: 20,
       prioridade: "Urgente",
+      status: "Registrada",
     });
   });
   it("rejeita ID inválido sem consulta", async () => {

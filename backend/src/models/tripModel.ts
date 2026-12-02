@@ -5,6 +5,7 @@ import { DomainError } from "../utils/serviceUtils";
 import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { appendEvent } from "./outboxModel";
+import { lockSvoAttendanceForTrip } from "./svoTripLock";
 
 export type TripScope = { userId: string; manager: boolean; ownOnly?: boolean };
 type TripRow = {
@@ -25,14 +26,7 @@ export const transitionInTransaction = async (
 ) => {
   // O escopo calculado antes de BEGIN não autoriza a gravação.
   scope = await authorizeTripActor(client, scope.userId, scope.ownOnly);
-  const linkedAttendance = await client.query<{
-    atendimento_svo_id: string | null;
-  }>("SELECT atendimento_svo_id FROM viagens WHERE id=$1", [id]);
-  if (linkedAttendance.rows[0]?.atendimento_svo_id)
-    await client.query(
-      "SELECT pg_advisory_xact_lock(hashtextextended($1, 8194))",
-      [linkedAttendance.rows[0].atendimento_svo_id],
-    );
+  await lockSvoAttendanceForTrip(client, id);
   const trip = (
     await client.query<TripRow>(
       `SELECT v.id, v.atendimento_svo_id, v.status, v.data_inicio, v.data_fim, v.atualizado_em
@@ -48,7 +42,8 @@ export const transitionInTransaction = async (
   if (!trip) throw new DomainError(404, "Viagem não encontrada");
   if (!scope.manager && input.status === "Cancelada")
     throw new DomainError(403, "Somente um gestor pode cancelar a viagem");
-  if (!validateTransition(trip.status, input.status)) return trip;
+  if (!validateTransition(trip.status, input.status, !!trip.atendimento_svo_id))
+    return trip;
   if (input.status === "Cancelada" && !input.motivo?.trim())
     throw new DomainError(400, "Informe o motivo do cancelamento");
 
@@ -129,7 +124,7 @@ const listMonitoring = async (userId: string) =>
         COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
         COALESCE(s.data_necessidade, a.criado_em) AS data_necessidade,
         COALESCE(u.nome, a.solicitante_nome) AS solicitante_nome,
-         COALESCE(se.nome, s.setor, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
+        COALESCE(se.nome, s.setor, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
         r.geometria, r.distancia_m, r.duracao_s
        FROM viagens v
        JOIN veiculos c ON c.id = v.veiculo_id AND c.deletado_em IS NULL

@@ -3,12 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from '@/App'
+import { currentUser, type logout } from '@/service/authService'
 import { getRequestTracking } from '../../services/requestService'
 import type { RequestTracking } from '../../types'
 
 vi.mock('../../services/requestService', () => ({
   createRequest: vi.fn<() => Promise<never>>(),
   getRequestTracking: vi.fn<typeof getRequestTracking>(),
+}))
+vi.mock('@/service/authService', () => ({
+  currentUser: vi.fn<typeof currentUser>(),
+  logout: vi.fn<typeof logout>(),
 }))
 
 const routePoints = [
@@ -41,26 +46,54 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   vi.mocked(getRequestTracking).mockReset()
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.com',
+    permissoes: ['solicitacoes:ler-proprias'],
+  })
 })
 
 afterEach(() => {
   vi.useRealTimers()
 })
 
-test('mostra status e rota planejada retornados pela API', async () => {
-  vi.mocked(getRequestTracking).mockResolvedValue(makeTracking())
+test('abre para o solicitante e mostra o status real da viagem e a rota planejada', async () => {
+  vi.mocked(getRequestTracking).mockResolvedValue(
+    makeTracking({ status: 'Agendada', tripStatus: 'Em deslocamento' }),
+  )
   renderAt('/viagens/11111111-1111-4111-8111-111111111111')
 
   expect(
     await screen.findByRole('region', { name: 'Mapa da rota planejada' }),
   ).toBeVisible()
   expect(getRequestTracking).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111')
-  expect(screen.getByText('Aprovada')).toBeVisible()
+  expect(screen.getByText('Agendada')).toBeVisible()
+  expect(screen.getByText('Em deslocamento')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Voltar para detalhes' })).toHaveAttribute(
+    'href',
+    '/viagens/solicitacoes/11111111-1111-4111-8111-111111111111',
+  )
   expect(screen.getByText('Central SVO')).toBeVisible()
   expect(screen.getByText('Hospital de Urgência de Sergipe')).toBeVisible()
   expect(screen.getByText('2,3 km')).toBeVisible()
   expect(screen.getByText('6 min')).toBeVisible()
   expect(screen.getByText(/O sistema ainda não recebe localização GPS/)).toBeVisible()
+})
+
+test('ter acesso às viagens do motorista não autoriza o acompanhamento de solicitações', async () => {
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'motorista',
+    nome: 'Motorista',
+    email: 'motorista@example.com',
+    permissoes: ['viagens:ler-proprias'],
+  })
+  renderAt('/viagens/11111111-1111-4111-8111-111111111111')
+
+  expect(
+    await screen.findByRole('heading', { name: 'Acesso não permitido' }),
+  ).toBeVisible()
+  expect(getRequestTracking).not.toHaveBeenCalled()
 })
 
 test('não inventa geometria quando a solicitação não tem rota salva', async () => {

@@ -3,11 +3,54 @@ import { getSvoAttendance } from '@/pages/requests/atendimento-svo/services/svoA
 import type { Driver } from '@/pages/drivers/types'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import type { Vehicle } from '@/pages/vehicles/types'
-import type { AssignmentRequestSummary, TripAssignment } from '../../types'
+import type {
+  AssignmentRequestSummary,
+  AssignmentResources,
+  TripAssignment,
+} from '../../types'
 import { isDriverAvailable, isVehicleAvailable } from '../../utils/assignmentRules'
 import { getRequestDetails } from '../../services/requestApi'
 
 import { api } from '@/service/api'
+
+interface SvoResourcesResponse {
+  veiculos: {
+    id: string
+    marca: string | null
+    modelo: string
+    placa: string
+    capacidade_maxima: number
+  }[]
+  motoristas: {
+    id: string
+    nome: string
+    cnh: string
+    categoria: Driver['cnhCategory']
+    validade_cnh: string
+    cpf_mascarado: string | null
+  }[]
+}
+
+export async function getSvoAssignmentResources(): Promise<AssignmentResources> {
+  const { message } = await api<{ message: SvoResourcesResponse }>('/svo/recursos')
+  return {
+    vehicles: message.veiculos.map((row) => ({
+      id: row.id,
+      ...(row.marca ? { brand: row.marca } : {}),
+      model: row.modelo,
+      plate: row.placa,
+      maxCapacity: row.capacidade_maxima,
+    })),
+    drivers: message.motoristas.map((row) => ({
+      id: row.id,
+      name: row.nome,
+      cnh: row.cnh,
+      cnhCategory: row.categoria,
+      cnhExpiry: row.validade_cnh,
+      maskedCpf: row.cpf_mascarado,
+    })),
+  }
+}
 
 /** GET /solicitacoes/:id, reduzido ao que a tela de atribuição mostra. */
 export async function getAssignmentRequest(

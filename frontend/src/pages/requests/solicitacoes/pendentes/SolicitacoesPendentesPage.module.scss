@@ -26,6 +26,10 @@
   max-width: 24rem;
 }
 
+.status {
+  flex: 0 1 12rem;
+}
+
 .note {
   margin: 0;
   color: $color-text-muted;
@@ -114,6 +118,10 @@
   .search {
     flex-basis: 100%;
     max-width: none;
+  }
+
+  .status {
+    flex: 1 1 12rem;
   }
 
   .actions {
