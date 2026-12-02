@@ -9,6 +9,7 @@ export default {
   create: handle((req: AuthenticatedRequest) =>
     workflow.create(req.body, req.user?.id),
   ),
+  options: handle((req: AuthenticatedRequest) => service.options(req.user?.id)),
   approve: handle((req: AuthenticatedRequest) =>
     workflow.approve(idFrom(req), req.body, req.user?.id),
   ),

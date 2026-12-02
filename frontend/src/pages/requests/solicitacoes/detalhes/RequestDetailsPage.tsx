@@ -12,7 +12,7 @@ import { CheckboxField } from '@/components/CheckboxField'
 import { PageHeader } from '@/components/PageHeader'
 import { TextField } from '@/components/TextField'
 import { TextAreaField } from '@/components/TextAreaField'
-import { SelectField, type SelectOption } from '@/components/SelectField'
+import { SelectField } from '@/components/SelectField'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
@@ -27,18 +27,22 @@ import {
 } from '../../services/requestApi'
 import styles from './RequestDetailsPage.module.scss'
 import layout from '../../components/TripDetailsLayout.module.scss'
-
-const REQUEST_CATEGORY_OPTIONS: SelectOption<string>[] = [
-  { value: 'administrativa', label: 'Administrativa' },
-  { value: 'SVO', label: 'SVO' },
-]
+import { getRequestOptions } from '../../services/requestService'
+import type { RequestOptions } from '../../types'
 
 const dateTime = (value: string) => new Date(value).toLocaleString('pt-BR')
-function localDateTime(value: string) {
-  const date = new Date(value)
+function localDateTime(value: string | Date) {
+  const date = value instanceof Date ? value : new Date(value)
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16)
+}
+
+function minimumDateTime() {
+  const minimum = new Date()
+  minimum.setSeconds(0, 0)
+  minimum.setMinutes(minimum.getMinutes() + 1)
+  return localDateTime(minimum)
 }
 
 function RequestActions({
@@ -54,21 +58,49 @@ function RequestActions({
   const [cancelling, setCancelling] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
-  const [category, setCategory] = useState(() =>
-    request.categoria.toLocaleLowerCase('pt-BR') === 'svo'
-      ? 'SVO'
-      : request.categoria.toLocaleLowerCase('pt-BR') === 'administrativa'
-        ? 'administrativa'
-        : '',
-  )
+  const [category, setCategory] = useState(request.categoria)
   const [neededAt, setNeededAt] = useState(localDateTime(request.data_necessidade))
   const [urgent, setUrgent] = useState(request.flag_urgencia)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [options, setOptions] = useState<RequestOptions | null>(null)
+  const [optionsLoading, setOptionsLoading] = useState(false)
+  const [optionsError, setOptionsError] = useState('')
+
+  const loadOptions = useCallback(async () => {
+    setOptionsLoading(true)
+    setOptionsError('')
+    try {
+      setOptions(await getRequestOptions())
+    } catch (cause) {
+      setOptionsError(
+        cause instanceof Error
+          ? cause.message
+          : 'Não foi possível carregar categorias disponíveis.',
+      )
+    } finally {
+      setOptionsLoading(false)
+    }
+  }, [])
+
+  function beginEditing() {
+    setEditing(true)
+    setCancelling(false)
+    setRejecting(false)
+    setError('')
+    if (!options && !optionsLoading) void loadOptions()
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (saving) return
+    if (!cancelling && !rejecting) {
+      const requestedAt = new Date(neededAt).getTime()
+      if (!Number.isFinite(requestedAt) || requestedAt < Date.now()) {
+        setError('A data e o horário de necessidade não podem estar no passado.')
+        return
+      }
+    }
     setSaving(true)
     setError('')
     try {
@@ -127,12 +159,7 @@ function RequestActions({
             variant="secondary"
             iconStart={<Pencil size={16} />}
             disabled={saving}
-            onClick={() => {
-              setEditing(true)
-              setCancelling(false)
-              setRejecting(false)
-              setError('')
-            }}
+            onClick={beginEditing}
           >
             Editar
           </Button>
@@ -172,19 +199,39 @@ function RequestActions({
             </>
           ) : (
             <>
-              <SelectField
-                label="Categoria"
-                value={category}
-                options={REQUEST_CATEGORY_OPTIONS}
-                placeholder="Selecione..."
-                onChange={setCategory}
-                required
-                disabled={saving}
-              />
+              {optionsLoading && <output>Carregando opções...</output>}
+              {optionsError && (
+                <div>
+                  <p role="alert">{optionsError}</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void loadOptions()}
+                    disabled={optionsLoading || saving}
+                  >
+                    Tentar novamente
+                  </Button>
+                </div>
+              )}
+              {options && (
+                <SelectField
+                  label="Categoria"
+                  value={category}
+                  options={options.categorias.map((item) => ({
+                    value: item.codigo,
+                    label: item.nome,
+                  }))}
+                  placeholder="Selecione..."
+                  onChange={setCategory}
+                  required
+                  disabled={saving}
+                />
+              )}
               <TextField
                 label="Data e horário de necessidade"
                 type="datetime-local"
                 value={neededAt}
+                min={minimumDateTime()}
                 onChange={setNeededAt}
                 required
                 disabled={saving}
@@ -206,7 +253,13 @@ function RequestActions({
               iconStart={cancelling || rejecting ? <X size={16} /> : <Check size={16} />}
               isLoading={saving}
               disabled={
-                cancelling || rejecting ? !reason.trim() : !category.trim() || !neededAt
+                cancelling || rejecting
+                  ? !reason.trim()
+                  : !options ||
+                    optionsLoading ||
+                    !!optionsError ||
+                    !category.trim() ||
+                    !neededAt
               }
             >
               {rejecting

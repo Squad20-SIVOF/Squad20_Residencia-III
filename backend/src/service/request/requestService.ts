@@ -38,6 +38,27 @@ const get = (id: string, userId?: string) =>
     const scope = await scopeFor(userId);
     return model.get(parse(requestIdSchema, id), scope);
   });
+const options = (userId?: string) =>
+  execute(async () => {
+    if (!userId || !requestIdSchema.safeParse(userId).success)
+      throw new RequestError(401, "Autenticação necessária");
+    const permissions = await profileModel.permissions(userId);
+    if (permissions === null)
+      throw new RequestError(401, "Usuário inativo ou inexistente");
+    const manager = await model.isManager(userId);
+    if (
+      !permissions.some((permission) =>
+        [
+          "solicitacoes:criar",
+          "solicitacoes:ler-proprias",
+          "solicitacoes:ler-setor",
+        ].includes(permission),
+      ) &&
+      !manager
+    )
+      throw new RequestError(403, "Sem permissão para consultar opções");
+    return model.options();
+  });
 const update = (id: string, body: unknown, userId?: string) =>
   execute(async () => {
     const scope = await scopeFor(userId);
@@ -61,4 +82,4 @@ const cancel = (id: string, body: unknown, userId?: string) =>
       scope,
     );
   });
-export default { list, get, update, cancel };
+export default { list, get, options, update, cancel };

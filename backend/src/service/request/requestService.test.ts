@@ -137,7 +137,7 @@ describe("solicitações: validação e acesso", () => {
     { data_inicio: "2026-02-30" },
     { data_inicio: "2026-11-02", data_fim: "2026-11-01" },
     { tipo: "inexistente" },
-    { setor: "inválido" },
+    { setor_id: "inválido" },
     { manager: true },
     { status: ["Pendente"] },
   ])("rejeita filtro inválido: %j", (query) => {

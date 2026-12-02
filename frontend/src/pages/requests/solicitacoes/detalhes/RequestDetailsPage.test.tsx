@@ -17,7 +17,7 @@ const record = () => ({
   flag_urgencia: true,
   solicitante_nome: 'Maria Real',
   setor_nome: 'Operacional',
-  data_necessidade: '2026-12-01T12:00:00Z',
+  data_necessidade: '2099-12-31T12:00:00Z',
   criado_em: '2026-11-12T12:00:00Z',
   historico: [],
   pode_editar: editable,
@@ -34,6 +34,16 @@ beforeEach(() => {
     permissoes: ['solicitacoes:ler-proprias'],
   })
   vi.mocked(api).mockImplementation(async (_path, options) => {
+    if (_path === '/solicitacoes/opcoes')
+      return {
+        message: {
+          categorias: [
+            { codigo: 'administrativa', nome: 'Administrativa' },
+            { codigo: 'SVO', nome: 'SVO' },
+          ],
+          setores: [],
+        },
+      } as never
     if (options?.method === 'PATCH') {
       status = 'Cancelada'
       return {} as never
@@ -117,7 +127,7 @@ test('edição envia somente os campos suportados pela API', async () => {
   editable = true
   mount()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar' }))
-  await userEvent.click(screen.getByRole('combobox', { name: 'Categoria' }))
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Categoria' }))
   expect(screen.queryByRole('option', { name: 'Selecione...' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('option', { name: 'Administrativa' }))
   await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
@@ -127,7 +137,7 @@ test('edição envia somente os campos suportados pela API', async () => {
       body: JSON.stringify({
         categoria: 'administrativa',
         flag_urgencia: true,
-        data_necessidade: '2026-12-01T12:00:00.000Z',
+        data_necessidade: '2099-12-31T12:00:00.000Z',
       }),
     }),
   )

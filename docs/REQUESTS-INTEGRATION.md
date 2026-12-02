@@ -2,9 +2,11 @@
 
 - `/viagens/solicitacoes`: consulta `GET /solicitacoes?status=Pendente&pagina=…&limite=20`. A paginação usa o total da API; a busca filtra apenas a página exibida.
 - `/viagens/solicitacoes/:id`: consulta `GET /solicitacoes/:id` e apresenta o histórico real. Não preenche rota, carga ou contatos com exemplos.
-- Edição: `PUT /solicitacoes/:id`, apenas categoria, urgência e data de necessidade. Disponível ao próprio solicitante enquanto pendente.
+- `GET /solicitacoes/opcoes` fornece as categorias ativas e os setores cadastrados no banco. A edição usa essas categorias; a criação envia `setor_id` como chave estrangeira.
+- Criação: `POST /solicitacoes` exige setor existente, data de saída futura e, quando informado, retorno posterior à saída. A rota precisa ter sido calculada pela API.
+- Edição: `PUT /solicitacoes/:id`, apenas categoria ativa, urgência e data de necessidade futura. Disponível ao próprio solicitante enquanto pendente.
 - Cancelamento: `PATCH /solicitacoes/:id/cancelar`, com confirmação e motivo de até 500 caracteres. Disponível ao gestor; as viagens e os históricos são atualizados pela regra existente.
 
 Os indicadores `pode_editar` e `pode_cancelar` orientam a apresentação da tela. O servidor continua validando toda mutação; esses campos não concedem autorização.
 
-Aprovação, recusa e atribuição não têm endpoints e aparecem indisponíveis. O formulário de criação e o acompanhamento preexistentes continuam demonstrativos, agora identificados nas telas. Não foram criados novos endpoints de negócio nem migrations nesta integração.
+A aprovação e a recusa usam os endpoints existentes. O acompanhamento do trajeto continua demonstrativo. A migration `1794300000000_request-categories-catalog.sql` cria o catálogo de categorias e vincula as solicitações existentes, preservando categorias legadas. A migration `1794400000000_normalize-request-sector.sql` converte o setor da solicitação para `setor_id` e conserva um nome legado apenas quando não foi possível associar a linha ao catálogo.

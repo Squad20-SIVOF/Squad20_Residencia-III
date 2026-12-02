@@ -91,7 +91,7 @@ export function toRequestInput(values: RequestFormValues): RequestInput | null {
   return {
     origin: values.origin.trim(),
     destination: values.destination.trim(),
-    sector: values.sector,
+    sectorId: values.sector,
     departureAt: toIso(departure),
     returnAt: returnTime === null ? null : toIso(returnTime),
     passengers: Number(onlyDigits(values.passengers)),

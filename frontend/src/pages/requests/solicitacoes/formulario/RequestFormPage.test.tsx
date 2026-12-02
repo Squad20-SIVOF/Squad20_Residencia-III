@@ -23,6 +23,7 @@ function renderAt(path: string) {
 }
 
 test('renderiza o formulário de solicitação no item Viagens', async () => {
+  const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
   expect(
@@ -39,6 +40,7 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
     screen.getByText('A solicitação será enviada para aprovação do gestor.'),
   ).toBeInTheDocument()
   expect(screen.getByLabelText('Origem')).toHaveValue('')
+  await chooseOption(user, screen.getByLabelText('Setor solicitante'), 'Administrativo')
   expect(screen.getByLabelText('Setor solicitante')).toHaveTextContent('Administrativo')
   expect(screen.getByText('Status: Aguardando aprovação')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Enviar Solicitação' })).toBeInTheDocument()
@@ -89,6 +91,11 @@ test('limita os passageiros à lotação do veículo escolhido', async () => {
 
   await chooseOption(
     user,
+    await screen.findByLabelText('Setor solicitante'),
+    'Administrativo',
+  )
+  await chooseOption(
+    user,
     await screen.findByLabelText('Veículo preferencial'),
     /Fiat Fiorino/,
   )
@@ -111,6 +118,7 @@ async function fillAndSubmit(
   beforeSubmit?: () => void,
 ) {
   await screen.findByLabelText('Origem')
+  await chooseOption(user, screen.getByLabelText('Setor solicitante'), 'Administrativo')
   const fill = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } })
 
@@ -186,6 +194,16 @@ vi.mock('../../services/requestService', async (importOriginal) => {
   return {
     ...actual,
     createRequest: vi.fn<typeof actual.createRequest>().mockResolvedValue({} as never),
+    getRequestOptions: vi.fn<typeof actual.getRequestOptions>().mockResolvedValue({
+      categorias: [
+        { codigo: 'administrativa', nome: 'Administrativa' },
+        { codigo: 'SVO', nome: 'SVO' },
+      ],
+      setores: [
+        { id: 'sector-admin', nome: 'Administrativo' },
+        { id: 'sector-svo', nome: 'SVO' },
+      ],
+    }),
   }
 })
 

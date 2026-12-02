@@ -30,12 +30,20 @@ export function registerRequestWorkflowCases(ctx: Context) {
   const create = async (
     start = "2027-01-04T08:00:00-03:00",
     end = "2027-01-04T12:00:00-03:00",
-  ) =>
-    (await import("./requestWorkflowModel")).default.create(
+  ) => {
+    const sector = (
+      await ctx
+        .pool()
+        .query<{ id: string }>(
+          "SELECT id FROM setores WHERE LOWER(nome)='administrativo' ORDER BY id LIMIT 1",
+        )
+    ).rows[0];
+    if (!sector) throw new Error("Setor Administrativo não foi migrado");
+    return (await import("./requestWorkflowModel")).default.create(
       {
         origem: "Fundação",
         destino: "Hospital",
-        setor: "Administrativo",
+        setor_id: sector.id,
         data_necessidade: start,
         data_retorno_prevista: end,
         numero_passageiros: 2,
@@ -44,6 +52,7 @@ export function registerRequestWorkflowCases(ctx: Context) {
       },
       ctx.manager,
     );
+  };
   const approve = async (id: string) =>
     (await import("./requestWorkflowModel")).default.approve(
       id,

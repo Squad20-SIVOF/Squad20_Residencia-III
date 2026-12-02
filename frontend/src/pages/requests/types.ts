@@ -1,10 +1,19 @@
-export const REQUEST_SECTORS = [
-  'Administrativo',
-  'Assistencial',
-  'Operacional',
-  'SVO',
-] as const
-export type RequestSector = (typeof REQUEST_SECTORS)[number]
+export type RequestSector = string
+
+export interface RequestCategoryOption {
+  codigo: string
+  nome: string
+}
+
+export interface RequestSectorOption {
+  id: string
+  nome: string
+}
+
+export interface RequestOptions {
+  categorias: RequestCategoryOption[]
+  setores: RequestSectorOption[]
+}
 
 export const REQUEST_STATUSES = [
   'aguardando_aprovacao',
@@ -31,7 +40,7 @@ export const TRIP_STAGE_LABELS: Record<TripStage, string> = {
 export interface RequestFormValues {
   origin: string
   destination: string
-  sector: RequestSector | ''
+  sector: RequestSector | '' // ID de setores.id selecionado no banco
   date: string
   departureTime: string
   returnTime: string
@@ -46,7 +55,7 @@ export type RequestFormErrors = Partial<Record<keyof RequestFormValues, string>>
 export interface RequestInput {
   origin: string
   destination: string
-  sector: RequestSector
+  sectorId: string // setores.id
   departureAt: string // "AAAA-MM-DDTHH:MM:00" (horário local)
   returnAt: string | null
   passengers: number
@@ -55,11 +64,20 @@ export interface RequestInput {
   isImportant: boolean
 }
 
-export interface VehicleRequest extends RequestInput {
+export interface VehicleRequest {
   id: string
   code: string // número exibido ao usuário, ex.: "1842"
   status: RequestStatus
   createdAt: string // ISO 8601
+  origin: string
+  destination: string
+  sector: string
+  departureAt: string
+  returnAt: string | null
+  passengers: number
+  vehicleId: string | null
+  reason: string
+  isImportant: boolean
 }
 
 // ---------- Acompanhamento ----------
@@ -91,7 +109,7 @@ export interface RequestBody {
   rota_id: string
   origem: string
   destino: string
-  setor: string
+  setor_id: string
   data_necessidade: string
   data_retorno_prevista: string | null
   numero_passageiros: number
@@ -106,6 +124,7 @@ export interface RequestResponse extends Omit<RequestBody, 'rota_id'> {
   codigo: number
   status: string
   criado_em: string
+  setor_nome: string
 }
 
 /** Resposta de GET /solicitacoes/:id/acompanhamento. */
