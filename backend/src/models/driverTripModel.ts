@@ -15,7 +15,8 @@ const select = `SELECT v.id,v.veiculo_id,v.motorista_id,v.status,v.km_inicial,v.
   v.data_inicio,v.data_fim,v.criado_em,v.qtd_passageiros_obitos,
   v.numero_passageiros,COALESCE(vr.paradas,'[]'::jsonb) AS paradas,
   c.placa,c.identificacao,c.modelo,c.quilometragem,c.tipo_combustivel,
-  COALESCE(s.origem,a.endereco_ocorrencia) AS origem,s.destino,
+  COALESCE(vr.paradas->0->>'endereco',s.origem,a.endereco_ocorrencia) AS origem,
+  COALESCE(vr.paradas->-1->>'endereco',s.destino) AS destino,
   COALESCE(s.categoria, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS categoria,
   COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
   COALESCE(s.data_necessidade,a.criado_em) AS data_necessidade
