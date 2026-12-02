@@ -101,6 +101,18 @@ test('cada permissão libera o seu item', async () => {
   ])
 })
 
+test('gestor SVO entra direto na fila SVO e conserva o histórico próprio', async () => {
+  await renderLayout(
+    makeUser(['viagens:gerenciar', 'svo:ler', 'solicitacoes:ler-proprias']),
+  )
+  expect(screen.getByRole('link', { name: 'Fila SVO' })).toHaveAttribute(
+    'href',
+    '/viagens/solicitacoes?tipo=SVO',
+  )
+  expect(screen.queryByRole('link', { name: 'Fila de solicitações' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Minhas solicitações' })).toBeVisible()
+})
+
 test('marca o item da rota atual como ativo', async () => {
   await renderLayout(makeUser(['veiculos:ler']), '/veiculos')
 

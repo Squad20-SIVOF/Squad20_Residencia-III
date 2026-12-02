@@ -69,7 +69,7 @@ test('carrega os dados reais do ID da URL sem preencher exemplos', async () => {
   expect(screen.getByRole('region', { name: 'Mapa da solicitação' })).toBeVisible()
   expect(screen.queryByRole('link', { name: 'Aprovar' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Recusar' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Cancelar solicitação' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Cancelar solicitação' })).toBeNull()
   expect(L.polyline).not.toHaveBeenCalled()
   expect(screen.queryByText('João Silva')).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument()
@@ -169,12 +169,12 @@ test('edição envia somente os campos suportados pela API', async () => {
     }),
   )
 })
-test('quem gerencia viagens vê o botão de atribuir veículo e motorista', async () => {
+test('quem gerencia solicitações institucionais e viagens pode atribuir e cancelar', async () => {
   vi.mocked(currentUser).mockResolvedValue({
     id: 'gestor',
     nome: 'Gestor',
     email: 'gestor@example.com',
-    permissoes: ['viagens:gerenciar'],
+    permissoes: ['viagens:gerenciar', 'solicitacoes:gerenciar'],
   })
   mount()
   const vehicle = within(await screen.findByRole('region', { name: 'Veículo atribuído' }))
@@ -185,26 +185,29 @@ test('quem gerencia viagens vê o botão de atribuir veículo e motorista', asyn
     'href',
     `/viagens/solicitacoes/${id}/atribuir`,
   )
+  expect(screen.getByRole('button', { name: 'Cancelar solicitação' })).toBeEnabled()
 })
-test('sem permissão de gerenciar viagens o botão de atribuir não aparece', async () => {
+test('gestor SVO com leitura própria não pode decidir a solicitação institucional', async () => {
   vi.mocked(currentUser).mockResolvedValue({
     id: 'solicitante',
     nome: 'Solicitante',
     email: 'solicitante@example.com',
-    permissoes: ['solicitacoes:criar'],
+    permissoes: ['viagens:gerenciar', 'svo:ler', 'solicitacoes:ler-proprias'],
   })
   mount()
   expect(await screen.findByText('Maria Real')).toBeInTheDocument()
   expect(
     screen.queryByRole('link', { name: 'Atribuir veículo e motorista' }),
   ).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Cancelar solicitação' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Recusar' })).toBeNull()
 })
 test('recusa exige motivo e só mostra o status confirmado pela API', async () => {
   vi.mocked(currentUser).mockResolvedValue({
     id: 'gestor',
     nome: 'Gestor',
     email: 'gestor@example.com',
-    permissoes: ['viagens:gerenciar'],
+    permissoes: ['viagens:gerenciar', 'solicitacoes:gerenciar'],
   })
   vi.mocked(api).mockImplementation(async (path) => {
     if (path === `/solicitacoes/${id}/recusar`) {

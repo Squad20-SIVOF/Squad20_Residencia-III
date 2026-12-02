@@ -1,7 +1,7 @@
 import { chooseOption } from '@/test/chooseOption'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, expect, test, vi } from 'vitest'
 import {
   resetDevFeatureFlags,
@@ -114,6 +114,35 @@ beforeEach(() => {
 function CurrentPath() {
   return <output aria-label="URL atual">{useLocation().pathname}</output>
 }
+
+test('gestor SVO vê apenas a fila SVO e o mapa no painel', async () => {
+  const user = {
+    id: 'gestor-svo',
+    nome: 'Gestor SVO',
+    email: 'svo@example.com',
+    permissoes: ['viagens:gerenciar', 'svo:ler', 'svo:registrar'],
+  }
+  render(
+    <MemoryRouter initialEntries={['/viagens']}>
+      <Routes>
+        <Route element={<Outlet context={user} />}>
+          <Route path="/viagens" element={<TripsPanelPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(
+    await screen.findByRole('region', { name: 'Solicitações SVO Pendentes' }),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Abrir mapa de rotas' })).toBeVisible()
+  expect(
+    screen.queryByRole('region', { name: 'Solicitações de Viagens Pendentes' }),
+  ).toBeNull()
+  expect(
+    vi.mocked(api).mock.calls.some(([path]) => path.startsWith('/solicitacoes?')),
+  ).toBe(false)
+})
 
 function renderPanel() {
   render(

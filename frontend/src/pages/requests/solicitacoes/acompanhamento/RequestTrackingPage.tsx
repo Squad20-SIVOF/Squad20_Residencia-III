@@ -121,10 +121,7 @@ function TrackingContent({ tracking, onRefresh }: TrackingContentProps) {
               : `${Math.round(tracking.durationSeconds / 60)} min`}
           </dd>
         </dl>
-        <p>
-          O sistema ainda não recebe localização GPS do veículo. O mapa e as estimativas
-          mostram somente o trajeto planejado.
-        </p>
+        <p>O mapa e as estimativas mostram somente o trajeto planejado.</p>
         <Button variant="secondary" onClick={onRefresh}>
           Atualizar status
         </Button>

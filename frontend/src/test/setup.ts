@@ -23,6 +23,7 @@ vi.mock('@/service/authService', () => ({
     permissoes: [
       'solicitacoes:criar',
       'solicitacoes:ler-proprias',
+      'solicitacoes:gerenciar',
       'viagens:ler-proprias',
       'viagens:gerenciar',
       'viagens:atualizar-proprias',

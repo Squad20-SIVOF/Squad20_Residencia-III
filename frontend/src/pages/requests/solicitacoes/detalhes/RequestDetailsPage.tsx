@@ -14,6 +14,7 @@ import { TextField } from '@/components/TextField'
 import { TextAreaField } from '@/components/TextAreaField'
 import { SelectField } from '@/components/SelectField'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
+import { canManageRequests } from '../../utils/requestPermissions'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -164,7 +165,7 @@ function RequestActions({
             Editar
           </Button>
         )}
-        {request.pode_cancelar && !canDecide && (
+        {request.pode_cancelar && canDecide && (
           <Button
             variant="danger"
             disabled={saving}
@@ -290,7 +291,7 @@ export function RequestDetailsPage() {
   useDocumentTitle('Detalhes da solicitação')
   const { id = '' } = useParams()
   const user = useSessionUser()
-  const managesTrips = user?.permissoes.includes('viagens:gerenciar') ?? false
+  const managesRequests = canManageRequests(user?.permissoes ?? [])
   const sectorReader = user?.permissoes.includes('solicitacoes:ler-setor')
   const load = useCallback(() => getRequestDetails(id), [id])
   const result = useAsync(load)
@@ -314,9 +315,11 @@ export function RequestDetailsPage() {
         subtitle={request ? `Solicitada em ${dateTime(request.criado_em)}` : undefined}
         breadcrumb={
           <BackLink
-            to={managesTrips ? '/viagens/solicitacoes' : '/viagens/minhas-solicitacoes'}
+            to={
+              managesRequests ? '/viagens/solicitacoes' : '/viagens/minhas-solicitacoes'
+            }
           >
-            {managesTrips
+            {managesRequests
               ? 'Voltar para solicitações pendentes'
               : sectorReader
                 ? 'Voltar para solicitações do setor'
@@ -420,7 +423,7 @@ export function RequestDetailsPage() {
               title="Veículo atribuído"
               className={layout.assignment}
               action={
-                managesTrips &&
+                managesRequests &&
                 request.status === 'Pendente' && (
                   <ButtonLink
                     variant="primary-outline"
@@ -516,14 +519,14 @@ export function RequestDetailsPage() {
                 </p>
               )}
             </Card>
-            {((managesTrips && request.status === 'Pendente') ||
-              request.pode_editar ||
-              (request.pode_cancelar && !managesTrips)) && (
+            {((managesRequests &&
+              (request.status === 'Pendente' || request.pode_cancelar)) ||
+              request.pode_editar) && (
               <RequestActions
                 key={request.id}
                 request={request}
                 reload={result.reload}
-                canDecide={managesTrips}
+                canDecide={managesRequests}
               />
             )}
           </section>

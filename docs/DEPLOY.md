@@ -103,6 +103,7 @@ Migrations relevantes:
 - `1793700000000_add-driver-session-vehicle.sql`: veículo por sessão e marcação de painel simulado em desenvolvimento.
 - `1794500000000_svo-trip-workflow.sql`: vínculo do atendimento SVO com a viagem e histórico de status.
 - `1794600000000_add-trip-location.sql`: guarda a última posição compartilhada de uma viagem ativa.
+- `1794700000000_institutional-request-permission.sql`: concede a gestão de solicitações institucionais aos perfis Administrador e Gestor de Frota.
 
 Migrations foram validadas no desenvolvimento durante a implementação; isso não comprova aplicação independente no banco de produção. Confira a base usada pelo Render.
 

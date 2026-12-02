@@ -25,9 +25,14 @@ type RequestRow = {
 const isManager = async (
   userId: string,
   client: Pool | PoolClient = pool,
-): Promise<boolean> =>
-  (await profiles.permissions(userId, client))?.includes("viagens:gerenciar") ??
-  false;
+): Promise<boolean> => {
+  const permissions = await profiles.permissions(userId, client);
+  return (
+    permissions !== null &&
+    permissions.includes("solicitacoes:gerenciar") &&
+    permissions.includes("viagens:gerenciar")
+  );
+};
 const sectorIdFor = async (userId: string): Promise<string | null> => {
   const { rows } = await pool.query<{ setor_id: string | null }>(
     "SELECT setor_id FROM usuarios WHERE id = $1 AND ativo = TRUE AND deletado_em IS NULL",
@@ -205,7 +210,7 @@ const cancel = (id: string, motivo: string, scope: RequestScope) =>
     )
       throw new RequestError(
         403,
-        "Somente Gestor de Frota ou Administrador pode cancelar",
+        "Sem permissão para cancelar solicitações institucionais",
       );
     const request = await lock(client, id, scope);
     if (!["Pendente", "Aprovada", "Agendada"].includes(request.status))

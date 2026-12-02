@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { PendingRequestsCard } from '../components/PendingRequestsCard'
 import { QuickActionCard } from '../components/QuickActionCard'
 import type { QuickActionCardProps } from '../components/QuickActionCard'
@@ -15,19 +16,21 @@ import { listPendingRequests } from '../services/requestApi'
 import { listSvoRequests } from '@/pages/requests/atendimento-svo/services/svoApi'
 import { listTrackedTrips } from '../monitoramento/services/trackedTripService'
 import { formatTripCount } from '../utils/tripsPanelRules'
+import { canManageRequests, canManageSvo } from '../utils/requestPermissions'
 import styles from './TripsPanelPage.module.scss'
 
 // O Painel mostra só as primeiras pendentes; a paginação fica em "Ver todas".
 const loadPendingRequests = () => listPendingRequests(1)
 const loadPendingSvoRequests = () => listSvoRequests(1)
 
-const QUICK_ACTIONS: QuickActionCardProps[] = [
+const QUICK_ACTIONS: (QuickActionCardProps & { permission?: string })[] = [
   {
     icon: 'car',
     title: 'Solicitar Veículo',
     description: 'Reserve um veículo oficial para o seu setor.',
     linkLabel: 'Nova solicitação',
     to: '/viagens/solicitar',
+    permission: 'solicitacoes:criar',
   },
   {
     icon: 'route',
@@ -41,8 +44,14 @@ const QUICK_ACTIONS: QuickActionCardProps[] = [
     description: 'Registre a verificação de óbito e a remoção.',
     linkLabel: 'Iniciar atendimento',
     to: '/viagens/atendimento-svo',
+    permission: 'svo:registrar',
   },
 ]
+
+function PendingRequests({ type }: { type?: 'SVO' }) {
+  const result = useAsync(type === 'SVO' ? loadPendingSvoRequests : loadPendingRequests)
+  return <PendingRequestsCard result={result} type={type} />
+}
 
 /** Entrada do módulo Viagens (`/viagens`): atalhos, solicitações pendentes e rotas em andamento. */
 export function TripsPanelPage() {
@@ -51,13 +60,13 @@ export function TripsPanelPage() {
   useDocumentTitle('Painel de Viagens')
   const quickActionsId = useId()
   const tripsId = useId()
-  const pendingRequests = useAsync(loadPendingRequests)
-  const pendingSvoRequests = useAsync(loadPendingSvoRequests)
+  const user = useSessionUser()
   const trips = useAsync(listTrackedTrips)
 
-  if (pendingRequests.status === 'loading' || trips.status === 'loading')
+  if (!user || trips.status === 'loading')
     return <PageSkeleton layout="trips" label="Carregando painel de viagens" />
 
+  const permissions = user.permissoes
   const renderTrips = () => {
     if (trips.status === 'error') {
       return (
@@ -110,7 +119,9 @@ export function TripsPanelPage() {
           Ações Rápidas
         </h2>
         <div className={styles.quickActions}>
-          {QUICK_ACTIONS.map((action) => (
+          {QUICK_ACTIONS.filter(
+            (action) => !action.permission || permissions.includes(action.permission),
+          ).map((action) => (
             <QuickActionCard
               key={action.title}
               {...(action.title === 'Mapa de Rotas' && monitoringEnabled
@@ -121,8 +132,8 @@ export function TripsPanelPage() {
         </div>
       </section>
 
-      <PendingRequestsCard result={pendingRequests} />
-      <PendingRequestsCard result={pendingSvoRequests} type="SVO" />
+      {canManageRequests(permissions) && <PendingRequests />}
+      {canManageSvo(permissions) && <PendingRequests type="SVO" />}
 
       <section className={styles.section} aria-labelledby={tripsId}>
         <div className={styles.sectionHeader}>

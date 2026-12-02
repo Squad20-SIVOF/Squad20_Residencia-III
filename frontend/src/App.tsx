@@ -5,7 +5,7 @@ import { AtendimentoSVODetailsPage } from '@/pages/requests/atendimento-svo/deta
 import SolicitacoesPendentesPage from '@/pages/requests/solicitacoes/pendentes/SolicitacoesPendentesPage'
 import { UsersPage } from '@/pages/users/UsersPage'
 import { RequireAuth } from '@/components/RequireAuth/RequireAuth'
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
 import { LoginPage } from '@/pages/auth/login/LoginPage'
 import { ForgotPasswordPage } from '@/pages/auth/recuperacao/ForgotPasswordPage'
@@ -36,6 +36,11 @@ import { PermissionRoute } from '@/components/PermissionRoute'
 import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
 import { FinesPage } from '@/pages/multas/FinesPage'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
+import {
+  canManageRequests,
+  canManageSvo,
+  canReadRequests,
+} from '@/pages/requests/utils/requestPermissions'
 
 const RelatoriosPage = lazy(() =>
   import('@/pages/relatorios/RelatoriosPage').then((module) => ({
@@ -66,6 +71,16 @@ const COMING_SOON_ROUTES = [
   { path: 'manutencoes', title: 'Manutenções' },
 ]
 
+function RequestQueueRoute() {
+  const [params] = useSearchParams()
+  const hasAccess = params.get('tipo') === 'SVO' ? canManageSvo : canManageRequests
+  return (
+    <PermissionRoute hasAccess={hasAccess}>
+      <SolicitacoesPendentesPage />
+    </PermissionRoute>
+  )
+}
+
 /** Rotas da aplicação (separadas do BrowserRouter para poderem ser testadas). */
 export function AppRoutes() {
   return (
@@ -91,9 +106,7 @@ export function AppRoutes() {
             path="viagens/solicitacoes"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute permission="viagens:gerenciar">
-                  <SolicitacoesPendentesPage />
-                </PermissionRoute>
+                <RequestQueueRoute />
               </FeatureFlagRoute>
             }
           />
@@ -116,6 +129,7 @@ export function AppRoutes() {
                 <PermissionRoute
                   anyPermission={[
                     'solicitacoes:ler-proprias',
+                    'solicitacoes:ler-setor',
                     'viagens:gerenciar',
                     'veiculos:ler',
                     'manutencoes:ler',
@@ -308,7 +322,9 @@ export function AppRoutes() {
             path="viagens/atendimento-svo/:id/atribuir"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <AssignTripPage isSvo />
+                <PermissionRoute hasAccess={canManageSvo}>
+                  <AssignTripPage isSvo />
+                </PermissionRoute>
               </FeatureFlagRoute>
             }
           />
@@ -316,13 +332,7 @@ export function AppRoutes() {
             path="viagens/solicitacoes/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute
-                  anyPermission={[
-                    'solicitacoes:ler-proprias',
-                    'solicitacoes:ler-setor',
-                    'viagens:gerenciar',
-                  ]}
-                >
+                <PermissionRoute hasAccess={canReadRequests}>
                   <RequestDetailsPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
@@ -332,7 +342,7 @@ export function AppRoutes() {
             path="viagens/solicitacoes/:id/atribuir"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute permission="viagens:gerenciar">
+                <PermissionRoute hasAccess={canManageRequests}>
                   <AssignTripPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
@@ -342,13 +352,7 @@ export function AppRoutes() {
             path="viagens/:id"
             element={
               <FeatureFlagRoute flag="gestor_viagens">
-                <PermissionRoute
-                  anyPermission={[
-                    'solicitacoes:ler-proprias',
-                    'solicitacoes:ler-setor',
-                    'viagens:gerenciar',
-                  ]}
-                >
+                <PermissionRoute hasAccess={canReadRequests}>
                   <RequestTrackingPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
