@@ -527,6 +527,15 @@ export function RequestDetailsPage() {
                     </p>
                   </div>
                 )}
+                {request.viagem_compartilhada && (
+                  <div className={layout.fullField}>
+                    <dt>Viagem compartilhada</dt>
+                    <dd>
+                      Esta solicitação está agrupada com outra. O cancelamento deve ser
+                      feito na viagem inteira pelo monitoramento.
+                    </dd>
+                  </div>
+                )}
                 {!request.veiculo_preferencial_id && (
                   <div>
                     <dt>Veículo preferencial</dt>

@@ -19,6 +19,7 @@ export interface RequestRecord {
   data_retorno_prevista?: string | null
   numero_passageiros?: number | null
   veiculo_preferencial_id?: string | null
+  viagem_compartilhada?: boolean
   veiculo_preferencial?: {
     id: string
     marca: string | null

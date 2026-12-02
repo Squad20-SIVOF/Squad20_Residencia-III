@@ -60,7 +60,22 @@ export function MobileTripPage() {
         )}
         {trip.origem && <p>Local de atendimento: {trip.origem}</p>}
         {trip.destino && <p>Destino: {trip.destino}</p>}
+        {trip.numero_passageiros != null && trip.numero_passageiros > 0 && (
+          <p>Passageiros nesta viagem: {trip.numero_passageiros}</p>
+        )}
       </Card>
+      {(trip.paradas?.length ?? 0) > 2 && (
+        <Card title="Roteiro compartilhado">
+          <ol className={styles.panel}>
+            {trip.paradas?.map((stop, index) => (
+              <li key={`${stop.requestId}:${stop.tipo}`}>
+                {index + 1}. {stop.tipo === 'embarque' ? 'Embarque' : 'Desembarque'} —{' '}
+                {stop.endereco}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
       {activeTrip && (
         <Card title="Localização da viagem">
           <div className={styles.panel}>

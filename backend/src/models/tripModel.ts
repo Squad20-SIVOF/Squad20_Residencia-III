@@ -66,6 +66,51 @@ export const transitionInTransaction = async (
      VALUES ($1, $2, $3, $4, $5)`,
     [id, trip.status, input.status, scope.userId, input.motivo ?? null],
   );
+  if (input.status === "Cancelada" && !trip.atendimento_svo_id) {
+    const groupedRequests = await client.query<{
+      id: string;
+      status: string;
+    }>(
+      `SELECT s.id,s.status FROM viagem_solicitacoes vs
+       JOIN solicitacoes s ON s.id=vs.solicitacao_id
+       WHERE vs.viagem_id=$1 ORDER BY s.id FOR UPDATE OF s`,
+      [id],
+    );
+    if (groupedRequests.rows.length > 1) {
+      const requestIds = groupedRequests.rows.map((request) => request.id);
+      await client.query(
+        `UPDATE solicitacoes SET status='Cancelada',motivo_cancelamento=$2,atualizado_em=NOW()
+         WHERE id=ANY($1::uuid[])`,
+        [requestIds, input.motivo ?? null],
+      );
+      for (const request of groupedRequests.rows) {
+        await client.query(
+          `INSERT INTO historico_status_solicitacao
+           (solicitacao_id,status_anterior,status_novo,usuario_id,motivo)
+           VALUES($1,$2,'Cancelada',$3,$4)`,
+          [request.id, request.status, scope.userId, input.motivo ?? null],
+        );
+      }
+      await client.query(
+        `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
+         SELECT solicitante_id,'sistema','A viagem compartilhada foi cancelada pelo gestor. A solicitação precisa ser replanejada.',FALSE
+         FROM solicitacoes WHERE id=ANY($1::uuid[]) AND solicitante_id IS NOT NULL`,
+        [requestIds],
+      );
+      await appendEvent(
+        client,
+        "Viagem",
+        id,
+        "SolicitacoesCompartilhadasCanceladas",
+        {
+          viagem_id: id,
+          solicitacao_ids: requestIds,
+          usuario_id: scope.userId,
+          motivo: input.motivo ?? null,
+        },
+      );
+    }
+  }
   if (trip.atendimento_svo_id) {
     await client.query("UPDATE atendimentos_svo SET status=$2 WHERE id=$1", [
       trip.atendimento_svo_id,
@@ -122,15 +167,18 @@ const listMonitoring = async (userId: string) =>
     const { rows } = await client.query(
       `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
         c.placa, c.modelo, m.nome AS motorista_nome,
-        COALESCE(s.origem, a.endereco_ocorrencia) AS origem,
-        COALESCE(s.destino, 'Não definido') AS destino,
+        COALESCE(vr.paradas->0->>'endereco',s.origem,a.endereco_ocorrencia) AS origem,
+        COALESCE(vr.paradas->-1->>'endereco',s.destino,'Não definido') AS destino,
         COALESCE(s.categoria, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS categoria,
         COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
         COALESCE(s.data_necessidade, a.criado_em) AS data_necessidade,
         COALESCE(u.nome, a.solicitante_nome) AS solicitante_nome,
         COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome,
           CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
-        r.geometria, r.distancia_m, r.duracao_s,
+        COALESCE(vr.geometria,r.geometria) AS geometria,
+        COALESCE(vr.distancia_m,r.distancia_m) AS distancia_m,
+        COALESCE(vr.duracao_s,r.duracao_s) AS duracao_s,
+        COALESCE(vr.paradas,'[]'::jsonb) AS paradas,
         CASE WHEN gps.viagem_id IS NOT NULL THEN jsonb_build_object(
           'latitude', gps.latitude, 'longitude', gps.longitude,
           'precisao_m', gps.precisao_m, 'medido_em', gps.medido_em
@@ -144,6 +192,7 @@ const listMonitoring = async (userId: string) =>
        LEFT JOIN setores request_sector ON request_sector.id = s.setor_id
        LEFT JOIN setores user_sector ON user_sector.id = u.setor_id
        LEFT JOIN solicitacao_rotas r ON r.solicitacao_id = s.id
+       LEFT JOIN viagens_rotas vr ON vr.viagem_id = v.id
        LEFT JOIN viagens_localizacoes gps ON gps.viagem_id = v.id
          AND v.status IN ('Em deslocamento', 'Em andamento')
        WHERE v.status IN ('Agendada', 'Em deslocamento', 'Em andamento')

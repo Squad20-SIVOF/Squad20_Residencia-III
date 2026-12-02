@@ -31,6 +31,7 @@ function toTrackedTrip(row: TrackedTripResponse): TrackedTrip {
     requestedAt: row.data_necessidade,
     distanceMeters: row.distancia_m,
     durationSeconds: row.duracao_s,
+    stops: row.paradas?.map((stop) => ({ type: stop.tipo, address: stop.endereco })),
   }
 }
 

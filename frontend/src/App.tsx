@@ -35,6 +35,8 @@ import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PermissionRoute } from '@/components/PermissionRoute'
 import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
 import { FinesPage } from '@/pages/multas/FinesPage'
+import { FleetSettingsPage } from '@/pages/FleetSettingsPage'
+import { SharedTripsPage } from '@/pages/requests/SharedTripsPage'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import {
   canManageRequests,
@@ -270,6 +272,16 @@ export function AppRoutes() {
             }
           />
           <Route
+            path="viagens/compartilhamento"
+            element={
+              <FeatureFlagRoute flag="gestor_viagens">
+                <PermissionRoute permission="viagens:gerenciar">
+                  <SharedTripsPage />
+                </PermissionRoute>
+              </FeatureFlagRoute>
+            }
+          />
+          <Route
             path="viagens/monitoramento/:tripId"
             element={
               <FeatureFlagRoute flag="gestor_route_details">
@@ -372,6 +384,14 @@ export function AppRoutes() {
                   </Suspense>
                 </PermissionRoute>
               </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="configuracoes-frota"
+            element={
+              <PermissionRoute permission="viagens:gerenciar">
+                <FleetSettingsPage />
+              </PermissionRoute>
             }
           />
           <Route

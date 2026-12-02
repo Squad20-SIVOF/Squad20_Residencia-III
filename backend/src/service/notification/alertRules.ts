@@ -1,7 +1,7 @@
 import driverModel from "../../models/driverModel";
 import vehicleModel from "../../models/vehicleModel";
 
-import { alertIntervals } from "../../config/emailAlerts";
+import fleetSettingsModel from "../../models/fleetSettingsModel";
 const LICENSE_WARN_DAYS = 30;
 
 export const getLicenseAlerts = async () => {
@@ -18,7 +18,9 @@ export const getLicenseAlerts = async () => {
 };
 
 export const getMaintanceAlerts = async () => {
-  const { interval, warning } = alertIntervals();
+  const { intervalKm: interval, warningKm: warning } = (
+    await fleetSettingsModel.get()
+  ).maintenance;
   const vehicles = await vehicleModel.getNearMaintance(interval, warning);
   return vehicles.map((v) => ({
     ...v,

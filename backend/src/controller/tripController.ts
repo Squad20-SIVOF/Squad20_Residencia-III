@@ -3,6 +3,7 @@ import service from "../service/trips/tripStatusService";
 import { createHandler, idFrom } from "../utils/controllerUtils";
 import routePlanner from "../service/trips/routePlannerService";
 import monitoring from "../service/trips/tripMonitoringService";
+import sharedTripSuggestions from "../service/trips/sharedTripSuggestionService";
 
 const handle = createHandler("Não foi possível alterar o status da viagem", {
   noStore: true,
@@ -32,5 +33,11 @@ export default {
   ),
   weeklyHistory: handleMonitoring((req: AuthenticatedRequest) =>
     monitoring.weeklyHistory(req.user?.id, req.query.dias),
+  ),
+  sharedTripSuggestions: handleMonitoring(() =>
+    sharedTripSuggestions.getSuggestions(),
+  ),
+  createSharedTrip: handleMonitoring((req: AuthenticatedRequest) =>
+    sharedTripSuggestions.createSharedTrip(req.body, req.user?.id),
   ),
 };

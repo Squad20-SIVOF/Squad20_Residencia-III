@@ -84,6 +84,12 @@ const NAV_ITEMS: NavItem[] = [
     hasAccess: canManageRequests,
   },
   {
+    to: '/viagens/compartilhamento',
+    label: 'Compartilhamento de viagens',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
     to: '/viagens/solicitacoes?tipo=SVO',
     label: 'Fila SVO',
     icon: 'trips',
@@ -101,6 +107,12 @@ const NAV_ITEMS: NavItem[] = [
     to: '/relatorios',
     label: 'Relatórios',
     icon: 'reports',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/configuracoes-frota',
+    label: 'Configurações da frota',
+    icon: 'maintenance',
     permission: 'viagens:gerenciar',
   },
   {
@@ -274,6 +286,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 (item) =>
                   (tripsEnabled ||
                     (item.to !== '/viagens/atendimento-svo' &&
+                      item.to !== '/viagens/compartilhamento' &&
                       !item.to.startsWith('/viagens/solicitacoes'))) &&
                   (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&

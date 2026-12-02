@@ -239,8 +239,8 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
     const trip = (
       await client.query(
         `INSERT INTO viagens
-    (solicitacao_id,veiculo_id,motorista_id,qtd_passageiros_obitos,saida_prevista,retorno_previsto)
-    VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    (solicitacao_id,veiculo_id,motorista_id,qtd_passageiros_obitos,numero_passageiros,saida_prevista,retorno_previsto)
+    VALUES ($1,$2,$3,0,$4,$5,$6) RETURNING *`,
         [
           id,
           input.veiculo_id,
@@ -251,6 +251,10 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
         ],
       )
     ).rows[0];
+    await client.query(
+      "INSERT INTO viagem_solicitacoes(viagem_id,solicitacao_id) VALUES($1,$2) ON CONFLICT(solicitacao_id) DO NOTHING",
+      [trip.id, id],
+    );
     const updated = (
       await client.query(
         "UPDATE solicitacoes SET status='Agendada', data_retorno_prevista=$2, atualizado_em=NOW() WHERE id=$1 RETURNING *",
