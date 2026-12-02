@@ -1,6 +1,7 @@
 @use '../../styles/tokens' as *;
 
 .toolbar {
+  --select-height: 2.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -38,6 +39,7 @@
   }
 
   @media (width < 576px) {
+    --select-font-size: #{$font-size-body};
     > :has(> input[type='search']),
     > button {
       flex-basis: 100%;
@@ -49,6 +51,7 @@
   }
 
   @media (pointer: coarse) {
+    --select-height: #{$touch-target};
     > button,
     > * > :is(input, select) {
       height: $touch-target;

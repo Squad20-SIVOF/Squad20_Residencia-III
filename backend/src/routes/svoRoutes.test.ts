@@ -5,10 +5,20 @@ import type { Request, Response, NextFunction } from "express";
 import routes from "./svoRoutes";
 import model from "../models/svoModel";
 import profileModel from "../models/profileModel";
+import { DomainError } from "../utils/serviceUtils";
 
 jest.mock("../models/svoModel", () => ({
   __esModule: true,
-  default: { create: jest.fn(), list: jest.fn(), get: jest.fn() },
+  default: {
+    create: jest.fn(),
+    approve: jest.fn(),
+    reject: jest.fn(),
+    cancel: jest.fn(),
+    list: jest.fn(),
+    get: jest.fn(),
+    getDocument: jest.fn(),
+    resources: jest.fn(),
+  },
 }));
 jest.mock("../models/profileModel", () => ({
   __esModule: true,
@@ -77,6 +87,36 @@ describe("acesso e privacidade das rotas SVO", () => {
     ).toBe(403);
     expect(model.create).not.toHaveBeenCalled();
   });
+  it("exige permissão de gestão de viagens para decidir e cancelar atendimentos", async () => {
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect(
+      (
+        await fetch(`${url}/${userId}/aprovar`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ veiculo_id: userId, motorista_id: userId }),
+        })
+      ).status,
+    ).toBe(403);
+
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.approve)
+      .mockResolvedValue({ id: userId, status: "Agendada" });
+    const response = await fetch(`${url}/${userId}/aprovar`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ veiculo_id: userId, motorista_id: userId }),
+    });
+    expect(response.status).toBe(200);
+    expect(model.approve).toHaveBeenCalledWith(
+      userId,
+      { veiculo_id: userId, motorista_id: userId },
+      userId,
+    );
+  });
   it("ler não concede permissão para registrar", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
     expect(
@@ -88,6 +128,39 @@ describe("acesso e privacidade das rotas SVO", () => {
         })
       ).status,
     ).toBe(403);
+  });
+  it("restringe a seleção de recursos à gestão de viagens", async () => {
+    const resourceUrl = url.replace("/atendimentos", "/recursos");
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect((await fetch(resourceUrl, { headers })).status).toBe(403);
+    expect(model.resources).not.toHaveBeenCalled();
+
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.resources)
+      .mockResolvedValue({ veiculos: [], motoristas: [] });
+    const response = await fetch(resourceUrl, { headers });
+    expect(response.status).toBe(200);
+    expect(model.resources).toHaveBeenCalledWith(userId);
+  });
+  it("devolve conflitos de decisão com a mensagem do domínio", async () => {
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    jest
+      .mocked(model.cancel)
+      .mockRejectedValue(new DomainError(409, "Atendimento já finalizado"));
+    const response = await fetch(`${url}/${userId}/cancelar`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ motivo: "Atendimento interrompido" }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      message: "Atendimento já finalizado",
+    });
   });
   it("cria um chamado e impede cache da resposta", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:registrar"]);
@@ -119,5 +192,23 @@ describe("acesso e privacidade das rotas SVO", () => {
     } finally {
       log.mockRestore();
     }
+  });
+  it("protege o acesso ao arquivo e entrega o conteúdo sem cache", async () => {
+    const tipo = "Guia de encaminhamento ao SVO";
+    const documentUrl = `${url}/${userId}/documentos/${encodeURIComponent(tipo)}`;
+    expect((await fetch(documentUrl)).status).toBe(401);
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:registrar"]);
+    expect((await fetch(documentUrl, { headers })).status).toBe(403);
+    expect(model.getDocument).not.toHaveBeenCalled();
+
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    expect((await fetch(documentUrl, { headers })).status).toBe(404);
+    const file = { mime: "application/pdf", conteudo: "JVBERi0xLjcK" };
+    jest.mocked(model.getDocument).mockResolvedValue(file);
+    const response = await fetch(documentUrl, { headers });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ message: file });
+    expect(model.getDocument).toHaveBeenLastCalledWith(userId, tipo);
   });
 });

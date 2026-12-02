@@ -1,0 +1,81 @@
+@use '@/styles/tokens' as *;
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+
+  @container (width < 36rem) {
+    > button {
+      flex: 1 1 auto;
+      white-space: normal;
+    }
+  }
+}
+
+.requestActions {
+  @container (width < 36rem) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+
+    > :is(a, button) {
+      padding-inline: $space-2;
+      white-space: normal;
+    }
+  }
+}
+
+.editForm {
+  display: grid;
+  gap: $space-3;
+  margin-top: $space-3;
+  padding-top: $space-3;
+  border-top: 1px solid $color-border;
+}
+
+.note,
+.history time {
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.note {
+  margin: 0;
+
+  :is(dl, .actions, .editForm) + & {
+    margin-top: $space-2;
+  }
+}
+
+.error {
+  margin: 0 0 $space-2;
+  color: $color-error;
+  font-size: $font-size-small;
+}
+
+.history {
+  display: grid;
+  gap: $space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: $font-size-small;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-1 $space-2;
+    padding: $space-2;
+    background: $color-surface;
+    border: 1px solid $color-border-subtle;
+    border-radius: $radius-sm;
+  }
+
+  p {
+    width: 100%;
+    margin: 0;
+  }
+}

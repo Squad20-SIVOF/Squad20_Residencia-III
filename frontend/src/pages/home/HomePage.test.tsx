@@ -4,13 +4,15 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { maintenanceService } from '@/pages/manutencoes/services/maintenanceService'
 import type { Maintenance } from '@/pages/manutencoes/types/maintenance'
-import { listTrackedTrips } from '@/pages/requests/services/trackedTripService'
+import { listTrackedTrips } from '@/pages/requests/monitoramento/services/trackedTripService'
 import type { TrackedTrip } from '@/pages/requests/types'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import type { Vehicle } from '@/pages/vehicles/types'
 import { getAlertSummary } from '@/service/alertService'
 import type { AlertSummary } from '@/service/alertService'
 import { currentUser } from '@/service/authService'
+import { getWeeklyTrips } from './services/tripHistoryService'
+import type { WeeklyTrips } from './types'
 import { HomePage } from './HomePage'
 
 vi.mock('@/service/authService', () => ({ currentUser: vi.fn<typeof currentUser>() }))
@@ -23,8 +25,11 @@ vi.mock('@/pages/vehicles/services/vehicleService', () => ({
 vi.mock('@/pages/manutencoes/services/maintenanceService', () => ({
   maintenanceService: { list: vi.fn<typeof maintenanceService.list>() },
 }))
-vi.mock('@/pages/requests/services/trackedTripService', () => ({
+vi.mock('@/pages/requests/monitoramento/services/trackedTripService', () => ({
   listTrackedTrips: vi.fn<typeof listTrackedTrips>(),
+}))
+vi.mock('./services/tripHistoryService', () => ({
+  getWeeklyTrips: vi.fn<typeof getWeeklyTrips>(),
 }))
 
 const ALL_PERMISSIONS = ['veiculos:ler', 'motoristas:ler', 'manutencoes:ler']
@@ -82,6 +87,20 @@ function trip(id: string, status: TrackedTrip['status'], delayMinutes = 0): Trac
 const EMPTY_ALERTS: AlertSummary = {
   cnh: { total: 0, criticas: 0, itens: [] },
   manutencao: { total: 0, criticas: 0, itens: [] },
+}
+
+const WEEKLY_TRIPS: WeeklyTrips = {
+  days: [
+    { date: '2026-11-12', trips: 10 },
+    { date: '2026-11-13', trips: 15 },
+    { date: '2026-11-14', trips: 12 },
+    { date: '2026-11-15', trips: 20 },
+    { date: '2026-11-16', trips: 14 },
+    { date: '2026-11-17', trips: 16 },
+    { date: '2026-11-18', trips: 16 },
+  ],
+  previousWeekTotal: 100,
+  dailyGoal: null,
 }
 
 const ALERTS: AlertSummary = {
@@ -145,14 +164,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 18, 10, 0)) // quarta-feira
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
   mockUser(ALL_PERMISSIONS)
-  vi.mocked(getVehicles).mockResolvedValue([
-    vehicle('a', 'ativo'),
-    vehicle('b', 'ativo'),
-    vehicle('c', 'ativo'),
-    vehicle('d', 'manutencao'),
-    vehicle('e', 'inativo'),
-  ])
+  vi.mocked(getVehicles).mockResolvedValue(dashboardVehicles)
   vi.mocked(getAlertSummary).mockResolvedValue(ALERTS)
+  vi.mocked(getWeeklyTrips).mockResolvedValue(WEEKLY_TRIPS)
   vi.mocked(maintenanceService.list).mockResolvedValue([
     maintenance('1', '2026-11-18'),
     maintenance('2', '2026-11-20'),
@@ -170,18 +184,45 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+const dashboardVehicles = [
+  vehicle('a', 'ativo'),
+  vehicle('b', 'ativo'),
+  vehicle('c', 'ativo'),
+  vehicle('d', 'manutencao'),
+  vehicle('e', 'inativo'),
+]
+
 test('mostra o carregamento e depois os números calculados a partir dos dados', async () => {
+  let resolveVehicles!: (vehicles: Vehicle[]) => void
+  vi.mocked(getVehicles).mockReturnValueOnce(
+    new Promise((resolve) => {
+      resolveVehicles = resolve
+    }),
+  )
   renderHome()
-  expect(screen.getByRole('status', { name: 'Carregando dashboard' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('status', { name: 'Carregando dashboard' }),
+  ).toBeInTheDocument()
 
   expect(
+    screen.queryByRole('heading', { level: 1, name: 'Dashboard Principal' }),
+  ).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('region', { name: 'Indicadores principais' }),
+  ).not.toBeInTheDocument()
+
+  resolveVehicles(dashboardVehicles)
+  const fleetToday = await screen.findByRole('link', { name: /Frota ativa hoje/ })
+  expect(
+    screen.queryByRole('status', { name: 'Carregando dashboard' }),
+  ).not.toBeInTheDocument()
+  expect(
     screen.getByRole('heading', { level: 1, name: 'Dashboard Principal' }),
-  ).toBeInTheDocument()
+  ).toBeVisible()
   expect(
     screen.getByText('Visão gerencial completa da operação em 18 de novembro de 2026'),
   ).toBeInTheDocument()
 
-  const fleetToday = await screen.findByRole('link', { name: /Frota ativa hoje/ })
   expect(fleetToday).toHaveTextContent('4 veículos')
   expect(fleetToday).toHaveTextContent(
     '3 disponíveis · 1 em manutenção · — em abastecimento',
@@ -189,16 +230,15 @@ test('mostra o carregamento e depois os números calculados a partir dos dados',
 
   const available = screen.getByRole('link', { name: /Veículos disponíveis/ })
   expect(available).toHaveTextContent('3 / 4')
-  expect(available).toHaveTextContent('+2')
-  expect(available).toHaveTextContent('vs. ontem')
+  expect(available).toHaveTextContent('Disponíveis agora')
 
   const trips = screen.getByRole('link', { name: /Viagens em andamento/ })
   expect(trips).toHaveTextContent('2')
-  expect(trips).toHaveTextContent('1 atrasada')
-  expect(trips).toHaveTextContent('1 dentro do prazo')
+  expect(trips).toHaveTextContent('1 agendadas')
 
   const kpis = screen.getByRole('region', { name: 'Indicadores principais' })
-  const alertsKpi = within(kpis).getByText('Alertas operacionais').closest('article')
+  const alertsKpi = within(kpis).getByRole('link', { name: /Alertas operacionais/ })
+  expect(alertsKpi).toHaveAttribute('href', '/notificacoes')
   expect(alertsKpi).toHaveTextContent('2')
   expect(alertsKpi).toHaveTextContent('1 crítico')
   expect(alertsKpi).toHaveTextContent('1 em análise')
@@ -304,7 +344,7 @@ test('erro geral mostra a mensagem e "Tentar novamente" recarrega', async () => 
   vi.mocked(currentUser).mockRejectedValueOnce(new Error('offline'))
   renderHome()
   expect(
-    await screen.findByText('Não foi possível carregar o dashboard.'),
+    await screen.findByText('Não foi possível validar seu acesso.'),
   ).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))

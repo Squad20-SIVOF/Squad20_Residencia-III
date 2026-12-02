@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { Info } from 'lucide-react'
+import { svoDetailsPath } from '@/pages/requests/atendimento-svo/services/svoApi'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -69,13 +71,13 @@ const COLUMNS: DataTableColumn<RequestRecord>[] = [
   {
     key: 'trajeto',
     header: 'Trajeto',
-    // A API de solicitações ainda não devolve origem e destino.
-    render: () => (
-      <span className={styles.muted}>
-        <span aria-hidden="true">—</span>
-        <span className={styles.visuallyHidden}>Não informado</span>
-      </span>
-    ),
+    render: (row) =>
+      row.origem || (
+        <span className={styles.muted}>
+          <span aria-hidden="true">—</span>
+          <span className={styles.visuallyHidden}>Não informado</span>
+        </span>
+      ),
   },
   {
     key: 'data',
@@ -90,25 +92,41 @@ const COLUMNS: DataTableColumn<RequestRecord>[] = [
   {
     key: 'status',
     header: 'Status',
-    render: () => <Badge variant="warning">Pendente</Badge>,
+    render: (row) => (
+      <Badge variant={row.status === 'Pendente' ? 'warning' : 'info'}>{row.status}</Badge>
+    ),
   },
 ]
 
+const SVO_COLUMNS = COLUMNS.map((column) => {
+  if (column.key === 'trajeto') return { ...column, header: 'Endereço da remoção' }
+  if (column.key === 'data') return { ...column, header: 'Data do registro' }
+  return column
+})
+
 export interface PendingRequestsCardProps {
   result: AsyncResult<RequestPage>
+  type?: 'SVO'
   className?: string
 }
 
 /** "Solicitações de Viagens Pendentes" do Painel: as primeiras pendentes, com busca e ordenação. */
-export function PendingRequestsCard({ result, className }: PendingRequestsCardProps) {
+export function PendingRequestsCard({
+  result,
+  type,
+  className,
+}: PendingRequestsCardProps) {
   const titleId = useId()
+  const isSvo = type === 'SVO'
+  const viewAllPath = isSvo ? `${PENDING_REQUESTS_PATH}?tipo=SVO` : PENDING_REQUESTS_PATH
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<PendingSort>('importantes')
   const data = result.status === 'success' ? result.data : null
-  const rows = sortPendingRequests(
-    filterPendingRequests(data?.dados ?? [], search),
-    sort,
-  ).slice(0, PANEL_REQUEST_LIMIT)
+  const filteredRows = filterPendingRequests(data?.dados ?? [], search)
+  const rows = (isSvo ? filteredRows : sortPendingRequests(filteredRows, sort)).slice(
+    0,
+    PANEL_REQUEST_LIMIT,
+  )
   const importantCount = data?.dados.filter((row) => row.flag_urgencia).length ?? 0
 
   function renderBody() {
@@ -140,52 +158,68 @@ export function PendingRequestsCard({ result, className }: PendingRequestsCardPr
       return (
         <StateMessage
           className={styles.message}
-          title="Nenhuma solicitação pendente."
-          description="Quando um setor pedir um veículo, a solicitação aparece aqui."
+          title={
+            isSvo ? 'Nenhuma solicitação SVO pendente.' : 'Nenhuma solicitação pendente.'
+          }
+          {...(!isSvo && {
+            description: 'Quando um setor pedir um veículo, a solicitação aparece aqui.',
+          })}
         />
       )
     }
 
     return (
       <>
-        <Toolbar className={styles.toolbar} label="Filtrar solicitações de viagens">
+        <Toolbar
+          className={styles.toolbar}
+          label={isSvo ? 'Filtrar solicitações SVO' : 'Filtrar solicitações de viagens'}
+        >
           <div className={styles.search}>
             <PanelIcon name="search" className={styles.fieldIcon} />
             <TextField
               type="search"
-              label="Buscar solicitação pendente"
+              label={
+                isSvo ? 'Buscar solicitação SVO pendente' : 'Buscar solicitação pendente'
+              }
               isLabelHidden
               placeholder="Buscar por ID ou setor..."
               value={search}
               onChange={setSearch}
             />
           </div>
-          <div className={styles.sort}>
-            <PanelIcon name="sort" className={styles.fieldIcon} />
-            <SelectField
-              label="Ordenar solicitações"
-              isLabelHidden
-              value={sort}
-              options={SORT_OPTIONS}
-              onChange={setSort}
-            />
-          </div>
+          {!isSvo && (
+            <div className={styles.sort}>
+              <PanelIcon name="sort" className={styles.fieldIcon} />
+              <SelectField
+                label="Ordenar solicitações"
+                isLabelHidden
+                value={sort}
+                options={SORT_OPTIONS}
+                onChange={setSort}
+              />
+            </div>
+          )}
         </Toolbar>
 
         {rows.length > 0 ? (
           <DataTable
             className={styles.table}
-            caption="Solicitações de viagens pendentes"
+            caption={
+              isSvo ? 'Solicitações SVO pendentes' : 'Solicitações de viagens pendentes'
+            }
             rows={rows}
-            columns={COLUMNS}
+            columns={isSvo ? SVO_COLUMNS : COLUMNS}
             getRowKey={(row) => row.id}
             renderActions={(row) => (
               <ButtonLink
-                to={requestDetailsPath(row.id)}
+                variant="secondary"
+                data-table-neutral
+                to={isSvo ? svoDetailsPath(row.id) : requestDetailsPath(row.id)}
                 className={styles.rowAction}
                 aria-label={`Ver detalhes da solicitação ${getRequestCode(row.id)}`}
+                iconStart={<Info size={16} />}
               >
-                Ver detalhes da solicitação
+                Ver detalhes
               </ButtonLink>
             )}
           />
@@ -205,7 +239,9 @@ export function PendingRequestsCard({ result, className }: PendingRequestsCardPr
       <header className={styles.header}>
         <div>
           <div className={styles.titleRow}>
-            <h2 id={titleId}>Solicitações de Viagens Pendentes</h2>
+            <h2 id={titleId}>
+              {isSvo ? 'Solicitações SVO Pendentes' : 'Solicitações de Viagens Pendentes'}
+            </h2>
             {data && (
               <Badge variant="warning">
                 {data.total} {data.total === 1 ? 'pendente' : 'pendentes'}
@@ -213,13 +249,16 @@ export function PendingRequestsCard({ result, className }: PendingRequestsCardPr
             )}
           </div>
           <p className={styles.muted}>
-            Analise os pedidos e direcione os próximos passos.
+            {isSvo
+              ? 'Acompanhe as solicitações de veículos da frota SVO.'
+              : 'Analise os pedidos e direcione os próximos passos.'}
           </p>
         </div>
         <ButtonLink
           className={styles.viewAll}
           variant="secondary"
-          to={PENDING_REQUESTS_PATH}
+          to={viewAllPath}
+          aria-label={isSvo ? 'Ver todas as solicitações SVO' : undefined}
         >
           Ver todas
         </ButtonLink>

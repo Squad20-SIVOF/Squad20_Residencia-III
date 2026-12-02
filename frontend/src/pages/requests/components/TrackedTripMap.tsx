@@ -1,32 +1,57 @@
-import { useMemo } from 'react'
+import type { ReactNode } from 'react'
 import { Navigation } from 'lucide-react'
+import { Badge } from '@/components/Badge'
 import { StateMessage } from '@/components/StateMessage'
 import { classNames } from '@/utils/classNames'
 import type { TrackedTrip } from '../types'
-import type { DemoRoute } from '../services/demoRoutes'
+import type { GeoPoint } from '../utils/routeGeometry'
 import { RouteMap } from './RouteMap'
 import styles from './TrackedTripMap.module.scss'
 
 interface TrackedTripPreviewProps {
   trip: TrackedTrip
-  route?: DemoRoute | undefined
+  checkedAt: number | undefined
   className?: string | undefined
 }
 
-export function TrackedTripPreview({ trip, route, className }: TrackedTripPreviewProps) {
-  const points = useMemo(() => route?.path.map(([lat, lng]) => ({ lat, lng })), [route])
+const STALE_LOCATION_MS = 60_000
+
+export function TripRoutePreview({
+  origin,
+  destination,
+  points,
+  livePosition,
+  mapLabel,
+  mapKey,
+  className,
+  notice,
+  badge,
+  remainingDistance,
+}: {
+  origin: string
+  destination: string
+  points: GeoPoint[] | undefined
+  livePosition?: GeoPoint | undefined
+  mapLabel: string
+  mapKey?: string
+  className?: string | undefined
+  notice?: ReactNode
+  badge?: string | undefined
+  remainingDistance?: string
+}) {
   return (
     <section className={styles.preview} aria-label="Prévia do trajeto">
-      {points ? (
+      {notice}
+      {points || livePosition ? (
         <div className={styles.panel}>
           <RouteMap
-            label={`Mapa demonstrativo da rota #${trip.routeCode}`}
+            key={mapKey}
+            label={mapLabel}
             points={points}
+            livePosition={livePosition}
             className={classNames(styles.map, className)}
           >
-            <output className={styles.mapBadge}>
-              Rota #{trip.routeCode} · atualização {route?.updatedLabel}
-            </output>
+            {badge && <output className={styles.mapBadge}>{badge}</output>}
           </RouteMap>
         </div>
       ) : (
@@ -35,22 +60,81 @@ export function TrackedTripPreview({ trip, route, className }: TrackedTripPrevie
       <dl className={styles.summary}>
         <div>
           <dt>Origem</dt>
-          <dd>{trip.origin}</dd>
+          <dd>{origin}</dd>
         </div>
         <div>
           <dt>Destino</dt>
-          <dd>{trip.destination}</dd>
+          <dd>{destination}</dd>
         </div>
-        {route && (
+        {remainingDistance && (
           <div className={styles.distance}>
-            <dt className={styles.visuallyHidden}>Distância restante</dt>
+            <dt className={styles.visuallyHidden}>Distância do trajeto</dt>
             <dd>
               <Navigation size={14} aria-hidden="true" />
-              {route.remainingDistance} restantes
+              {remainingDistance}
             </dd>
           </div>
         )}
       </dl>
     </section>
+  )
+}
+
+export function TrackedTripPreview({
+  trip,
+  checkedAt,
+  className,
+}: TrackedTripPreviewProps) {
+  const points = (trip.routePoints?.length ?? 0) >= 2 ? trip.routePoints : undefined
+  const location = trip.location
+  const measuredAt = location ? new Date(location.medido_em) : undefined
+  const lastMeasurement = measuredAt?.getTime()
+  const stale =
+    lastMeasurement != null &&
+    checkedAt != null &&
+    checkedAt - lastMeasurement > STALE_LOCATION_MS
+  const livePosition = location
+    ? { lat: location.latitude, lng: location.longitude }
+    : undefined
+  const active = trip.status === 'a_caminho' || trip.status === 'em_viagem'
+  const distance =
+    trip.distanceMeters == null
+      ? undefined
+      : new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(
+          trip.distanceMeters / 1000,
+        ) + ' km planejados'
+  return (
+    <TripRoutePreview
+      origin={trip.origin}
+      destination={trip.destination}
+      points={points}
+      livePosition={livePosition}
+      mapLabel={'Mapa da rota #' + trip.routeCode}
+      mapKey={trip.id}
+      className={className}
+      badge={points ? 'Rota #' + trip.routeCode + ' · rota planejada' : undefined}
+      remainingDistance={distance}
+      notice={
+        location && measuredAt ? (
+          <div className={styles.locationNotice}>
+            <Badge variant={stale ? 'warning' : 'success'}>
+              {stale ? 'GPS desatualizado' : 'GPS recebido'}
+            </Badge>
+            <span>
+              Última posição em{' '}
+              <time dateTime={location.medido_em}>
+                {measuredAt.toLocaleString('pt-BR')}
+              </time>
+              {' · precisão de '}
+              {Math.round(location.precisao_m).toLocaleString('pt-BR')} m
+            </span>
+          </div>
+        ) : active ? (
+          <p className={styles.locationNotice}>
+            Aguardando o compartilhamento do motorista.
+          </p>
+        ) : undefined
+      }
+    />
   )
 }

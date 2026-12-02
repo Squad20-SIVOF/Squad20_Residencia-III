@@ -11,23 +11,20 @@ import { classNames } from '@/utils/classNames'
 import { maskDate, maskTime, onlyDigits } from '@/utils/masks'
 import { requestFieldId } from '../../hooks/useRequestForm'
 import type { RequestFormState } from '../../hooks/useRequestForm'
-import { REQUEST_SECTORS } from '../../types'
-import type { RequestSector } from '../../types'
+import type { RequestSectorOption } from '../../types'
 import { RequestIcon } from '../RequestIcon'
 import styles from './RequestForm.module.scss'
-
-const SECTOR_OPTIONS: SelectOption<RequestSector | ''>[] = [
-  { value: '', label: 'Selecione...' },
-  ...REQUEST_SECTORS.map((sector) => ({ value: sector, label: sector })),
-]
 
 export interface RequestFormProps {
   id: string
   form: RequestFormState
+  sectors: RequestSectorOption[]
   /** Veículos disponíveis para o campo "Veículo preferencial". */
   vehicles: Vehicle[]
+  canSelectVehicle?: boolean
   vehiclesStatus: 'error' | 'success'
   onReloadVehicles: () => void
+  canSubmit?: boolean
   /** Aviso exibido acima dos campos (ex.: confirmação de envio). */
   notice?: ReactNode
   className?: string
@@ -36,15 +33,21 @@ export interface RequestFormProps {
 export function RequestForm({
   id,
   form,
+  sectors,
   vehicles,
+  canSelectVehicle = true,
   vehiclesStatus,
   onReloadVehicles,
+  canSubmit = true,
   notice,
   className,
 }: RequestFormProps) {
   const { values, errors, setField } = form
+  const sectorOptions: SelectOption<string>[] = sectors.map((sector) => ({
+    value: sector.id,
+    label: sector.nome,
+  }))
   const vehicleOptions: SelectOption<string>[] = [
-    { value: '', label: 'Selecione...' },
     ...vehicles.map((vehicle) => ({
       value: vehicle.id,
       label: `${vehicle.model} · ${vehicle.plate} (até ${vehicle.maxCapacity} passageiros)`,
@@ -71,7 +74,8 @@ export function RequestForm({
           id={requestFieldId('sector')}
           label="Setor solicitante"
           value={values.sector}
-          options={SECTOR_OPTIONS}
+          options={sectorOptions}
+          placeholder="Selecione..."
           onChange={(value) => setField('sector', value)}
           errorMessage={errors.sector}
         />
@@ -80,6 +84,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('date')}
             label="Data da solicitação"
+            calendarFormat="br"
             inputMode="numeric"
             placeholder="DD/MM/AAAA"
             aria-required="true"
@@ -91,6 +96,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('departureTime')}
             label="Horário de saída"
+            timePicker
             inputMode="numeric"
             placeholder="00:00"
             aria-required="true"
@@ -102,6 +108,7 @@ export function RequestForm({
           <TextField
             id={requestFieldId('returnTime')}
             label="Horário retorno previsto"
+            timePicker
             inputMode="numeric"
             placeholder="00:00"
             value={values.returnTime}
@@ -122,25 +129,30 @@ export function RequestForm({
           />
         </div>
 
-        <SelectField
-          id={requestFieldId('vehicleId')}
-          label="Veículo preferencial"
-          value={values.vehicleId}
-          options={vehicleOptions}
-          onChange={(value) => setField('vehicleId', value)}
-          errorMessage={errors.vehicleId}
-        />
-        {vehiclesStatus === 'error' && (
-          <Alert
-            variant="warning"
-            action={
-              <Button variant="secondary" onClick={onReloadVehicles}>
-                Tentar novamente
-              </Button>
-            }
-          >
-            Não foi possível carregar os veículos. Você pode enviar sem preferência.
-          </Alert>
+        {canSelectVehicle && (
+          <>
+            <SelectField
+              id={requestFieldId('vehicleId')}
+              label="Veículo preferencial"
+              value={values.vehicleId}
+              options={vehicleOptions}
+              placeholder="Selecione..."
+              onChange={(value) => setField('vehicleId', value)}
+              errorMessage={errors.vehicleId}
+            />
+            {vehiclesStatus === 'error' && (
+              <Alert
+                variant="warning"
+                action={
+                  <Button variant="secondary" onClick={onReloadVehicles}>
+                    Tentar novamente
+                  </Button>
+                }
+              >
+                Não foi possível carregar os veículos. Você pode enviar sem preferência.
+              </Alert>
+            )}
+          </>
         )}
 
         <TextAreaField
@@ -156,6 +168,7 @@ export function RequestForm({
 
         <CheckboxField
           variant="plain"
+          appearance="rounded"
           label="Marcar como importante"
           iconStart={<RequestIcon name="flag" className={styles.flag} />}
           checked={values.isImportant}
@@ -166,11 +179,15 @@ export function RequestForm({
           <span className={styles.statusDot} aria-hidden="true" />
           Status: Aguardando aprovação
         </p>
+        <p className={styles.notice}>
+          A solicitação será enviada para aprovação do gestor.
+        </p>
 
         <Button
           type="submit"
           isFullWidth
           isLoading={form.isSubmitting}
+          disabled={!canSubmit}
           iconStart={<RequestIcon name="send" />}
         >
           Enviar Solicitação

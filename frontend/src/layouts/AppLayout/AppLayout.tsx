@@ -1,20 +1,24 @@
-import { getAlertCount } from '@/service/alertService'
-import { currentUser, logout, type SessionUser } from '@/service/authService'
-import { useEffect, useId, useState } from 'react'
+import { logout, type SessionUser } from '@/service/authService'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  NavLink,
-  Outlet,
-  useNavigate,
-  useLocation,
-  useOutletContext,
-} from 'react-router-dom'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
+import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
+import {
+  loadNotifications,
+  type NotificationOutletContext,
+} from '@/pages/notifications/notificationFeed'
+import { useReadNotifications } from '@/pages/notifications/useReadNotifications'
+import {
+  canManageRequests,
+  canManageSvo,
+} from '@/pages/requests/utils/requestPermissions'
 import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
-import { useFeatureFlag } from '@/apps/motorista/features/useFeatureFlags'
+import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
+import { useSessionUser } from './useSessionUser'
 
 interface NavItem {
   to: string
@@ -22,11 +26,33 @@ interface NavItem {
   icon: SidebarIconName
   permission?: string
   anyPermission?: string[]
+  excludePermission?: string
+  hasAccess?: (permissions: string[]) => boolean
 }
 
+export type AppLayoutContext = NotificationOutletContext & { user: SessionUser | null }
+
 const NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Início', icon: 'home' },
+  {
+    to: '/',
+    label: 'Início',
+    icon: 'home',
+    anyPermission: [
+      'solicitacoes:ler-proprias',
+      'solicitacoes:ler-setor',
+      'viagens:gerenciar',
+      'veiculos:ler',
+      'manutencoes:ler',
+    ],
+  },
   { to: '/veiculos', label: 'Veículos', icon: 'vehicles', permission: 'veiculos:ler' },
+  {
+    to: '/fornecedores',
+    label: 'Fornecedores',
+    icon: 'vehicles',
+    permission: 'fornecedores:ler',
+  },
+  { to: '/multas', label: 'Multas', icon: 'alert', permission: 'multas:ler' },
   {
     to: '/motoristas',
     label: 'Motoristas',
@@ -39,15 +65,67 @@ const NAV_ITEMS: NavItem[] = [
     icon: 'fuel',
     permission: 'abastecimentos:ler',
   },
-  { to: '/manutencoes', label: 'Manutenções', icon: 'maintenance' },
-  { to: '/viagens', label: 'Viagens', icon: 'trips' },
-  { to: '/relatorios', label: 'Relatórios', icon: 'reports' },
+  {
+    to: '/manutencoes',
+    label: 'Manutenções',
+    icon: 'maintenance',
+    permission: 'manutencoes:ler',
+  },
+  {
+    to: '/viagens',
+    label: 'Viagens',
+    icon: 'trips',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitacoes',
+    label: 'Fila de solicitações',
+    icon: 'trips',
+    hasAccess: canManageRequests,
+  },
+  {
+    to: '/viagens/solicitacoes?tipo=SVO',
+    label: 'Fila SVO',
+    icon: 'trips',
+    hasAccess: (permissions) =>
+      canManageSvo(permissions) && !canManageRequests(permissions),
+  },
+  {
+    to: '/viagens/atendimento-svo',
+    label: 'Atendimento SVO',
+    icon: 'trips',
+    permission: 'svo:registrar',
+    excludePermission: 'viagens:gerenciar',
+  },
+  {
+    to: '/relatorios',
+    label: 'Relatórios',
+    icon: 'reports',
+    permission: 'viagens:gerenciar',
+  },
+  {
+    to: '/viagens/solicitar',
+    label: 'Solicitar veículo',
+    icon: 'trips',
+    permission: 'solicitacoes:criar',
+  },
+  {
+    to: '/viagens/minhas-solicitacoes',
+    label: 'Minhas solicitações',
+    icon: 'trips',
+    anyPermission: ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'],
+    hasAccess: (permissions) => !canManageRequests(permissions),
+  },
   { to: '/perfil', label: 'Perfil', icon: 'profile' },
   {
     to: '/usuarios',
     label: 'Usuários e permissões',
     icon: 'users',
-    anyPermission: ['usuarios:delegar-permissoes', 'usuarios:gerenciar'],
+    anyPermission: [
+      'usuarios:delegar-permissoes',
+      'usuarios:gerenciar',
+      'usuarios:gerenciar-perfis',
+    ],
   },
 ]
 
@@ -76,23 +154,36 @@ export interface AppLayoutProps {
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const session = useOutletContext<SessionUser | undefined>()
-  const [user, setUser] = useState<SessionUser | null>(session ?? null)
-  useEffect(() => {
-    if (session) return
-    currentUser()
-      .then(setUser)
-      .catch(() => {})
-  }, [session])
-  const [alertCount, setAlertCount] = useState(0)
+  const user = useSessionUser()
   const canReadAlerts = Boolean(user?.permissoes.includes('manutencoes:ler'))
+  const canReadFuel = Boolean(user?.permissoes.includes('abastecimentos:ler'))
+  const fuelEnabled = useFeatureFlag('gestor_abastecimentos')
+  const driversEnabled = useFeatureFlag('gestor_motoristas')
+  const maintenanceEnabled = useFeatureFlag('gestor_manutencoes')
+  const tripsEnabled = useFeatureFlag('gestor_viagens')
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
-  useEffect(() => {
-    if (!canReadAlerts) return
-    getAlertCount()
-      .then(setAlertCount)
-      .catch(() => {})
-  }, [canReadAlerts])
+  const canViewNotifications =
+    notificationsEnabled && (canReadAlerts || (canReadFuel && fuelEnabled))
+  const loadFeed = useCallback(
+    async () =>
+      user && canViewNotifications
+        ? loadNotifications(user, fuelEnabled, driversEnabled, maintenanceEnabled)
+        : null,
+    [user, canViewNotifications, fuelEnabled, driversEnabled, maintenanceEnabled],
+  )
+  const notificationFeed = useAsync(loadFeed)
+  const { reload: reloadNotifications } = notificationFeed
+  const notificationData =
+    notificationFeed.status === 'success' ? notificationFeed.data : null
+  const { readIds, markAsRead } = useReadNotifications(notificationData?.storageKey)
+  const notificationCount =
+    notificationData?.notifications.filter(({ id }) => !readIds.has(id)).length ?? 0
+  const outletContext: AppLayoutContext = {
+    user,
+    result: notificationFeed,
+    readIds,
+    markAsRead,
+  }
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(readIsCollapsed)
   const { theme, toggleTheme } = useTheme()
@@ -100,7 +191,14 @@ export function AppLayout({ children }: AppLayoutProps) {
   const panelId = useId()
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  const onNotificationsPage = pathname === '/notificacoes'
+  const wasOnNotificationsPage = useRef(onNotificationsPage)
   const userName = user?.nome ?? 'Usuário'
+
+  useEffect(() => {
+    if (onNotificationsPage && !wasOnNotificationsPage.current) reloadNotifications()
+    wasOnNotificationsPage.current = onNotificationsPage
+  }, [onNotificationsPage, reloadNotifications])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -174,16 +272,38 @@ export function AppLayout({ children }: AppLayoutProps) {
             <ul className={styles.navList}>
               {NAV_ITEMS.filter(
                 (item) =>
+                  (tripsEnabled ||
+                    (item.to !== '/viagens/atendimento-svo' &&
+                      !item.to.startsWith('/viagens/solicitacoes'))) &&
+                  (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
+                  (!item.excludePermission ||
+                    !user?.permissoes.includes(item.excludePermission)) &&
                   (!item.anyPermission ||
                     item.anyPermission.some((p) => user?.permissoes.includes(p))),
               ).map((item) => (
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={item.to === '/'}
-                    aria-label={isCollapsed ? item.label : undefined}
-                    data-tooltip={item.label}
+                    end={
+                      item.to === '/' ||
+                      (item.to === '/viagens' &&
+                        !pathname.startsWith('/viagens/monitoramento'))
+                    }
+                    aria-label={
+                      isCollapsed
+                        ? item.to === '/viagens/minhas-solicitacoes' &&
+                          user?.permissoes.includes('solicitacoes:ler-setor')
+                          ? 'Solicitações do setor'
+                          : item.label
+                        : undefined
+                    }
+                    data-tooltip={
+                      item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label
+                    }
                     className={({ isActive }) =>
                       classNames(
                         styles.navItem,
@@ -194,7 +314,12 @@ export function AppLayout({ children }: AppLayoutProps) {
                     onClick={() => setIsMenuOpen(false)}
                   >
                     <SidebarIcon name={item.icon} className={styles.icon} />
-                    <span className={styles.label}>{item.label}</span>
+                    <span className={styles.label}>
+                      {item.to === '/viagens/minhas-solicitacoes' &&
+                      user?.permissoes.includes('solicitacoes:ler-setor')
+                        ? 'Solicitações do setor'
+                        : item.label}
+                    </span>
                   </NavLink>
                 </li>
               ))}
@@ -216,7 +341,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               <span className={styles.label}>{themeLabel}</span>
             </button>
 
-            {canReadAlerts && notificationsEnabled ? (
+            {canViewNotifications ? (
               <NavLink
                 to="/notificacoes"
                 data-tooltip="Notificações"
@@ -224,7 +349,9 @@ export function AppLayout({ children }: AppLayoutProps) {
                 className={({ isActive }) =>
                   classNames(
                     styles.footerItem,
-                    styles.footerItemStrong,
+                    notificationCount > 0
+                      ? styles.footerItemStrong
+                      : styles.notificationsRead,
                     styles.hasTooltip,
                     isActive && styles.navItemActive,
                   )
@@ -232,11 +359,13 @@ export function AppLayout({ children }: AppLayoutProps) {
               >
                 <span className={styles.iconWrap}>
                   <SidebarIcon name="alert" className={styles.icon} />
-                  {alertCount > 0 ? (
+                  {notificationCount > 0 ? (
                     <span className={styles.badge}>
-                      {alertCount}
+                      {notificationCount}
                       <span className={styles.visuallyHidden}>
-                        {alertCount === 1 ? ' alerta' : ' alertas'}
+                        {notificationCount === 1
+                          ? ' notificação não lida'
+                          : ' notificações não lidas'}
                       </span>
                     </span>
                   ) : null}
@@ -245,11 +374,7 @@ export function AppLayout({ children }: AppLayoutProps) {
               </NavLink>
             ) : (
               <p
-                className={classNames(
-                  styles.footerItem,
-                  styles.footerItemStrong,
-                  styles.hasTooltip,
-                )}
+                className={classNames(styles.footerItem, styles.hasTooltip)}
                 data-tooltip="Notificações"
               >
                 <SidebarIcon name="alert" className={styles.icon} />
@@ -278,7 +403,7 @@ export function AppLayout({ children }: AppLayoutProps) {
 
       <main className={styles.main}>
         <div key={pathname} className={styles.content}>
-          {children ?? <Outlet />}
+          {children ?? <Outlet context={outletContext} />}
         </div>
       </main>
     </div>

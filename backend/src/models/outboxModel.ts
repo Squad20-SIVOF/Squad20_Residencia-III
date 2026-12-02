@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 
 export const appendEvent = async (
   client: PoolClient,
-  aggregateType: "Viagem" | "Obito",
+  aggregateType: "Viagem" | "Obito" | "Rota" | "AtendimentoSVO",
   aggregateId: string,
   eventType: string,
   payload: Record<string, unknown>,

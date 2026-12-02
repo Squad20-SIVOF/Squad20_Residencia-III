@@ -1,4 +1,7 @@
 import { registerDriverTripCases } from "./driverTrip.integration-cases";
+import { registerRequestWorkflowCases } from "./requestWorkflow.integration-cases";
+import { registerSvoWorkflowCases } from "./svoWorkflow.integration-cases";
+import { registerTripLocationCases } from "./tripLocation.integration-cases";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { Pool } from "pg";
@@ -67,6 +70,11 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
       authenticate,
       (await import("../routes/requestRoutes")).default,
     );
+    app.use(
+      "/svo",
+      authenticate,
+      (await import("../routes/svoRoutes")).default,
+    );
     await new Promise<void>((resolve, reject) => {
       server = app.listen(0, "127.0.0.1", () => resolve());
       server.once("error", reject);
@@ -76,7 +84,7 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
 
   beforeEach(async () => {
     await pool.query(
-      "TRUNCATE viagens, solicitacoes, usuarios, motoristas, veiculos, outbox_events CASCADE",
+      "TRUNCATE viagens, solicitacoes, atendimentos_svo, usuarios, motoristas, veiculos, outbox_events CASCADE",
     );
     await pool.query(
       `INSERT INTO motoristas (id,nome,cpf,cnh,categoria,validade_cnh,frota)
@@ -588,7 +596,7 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     const input = {
       categoria: "administrativa",
       flag_urgencia: true,
-      data_necessidade: "2026-12-01T12:00:00Z",
+      data_necessidade: new Date(Date.now() + 86_400_000).toISOString(),
     };
     expect(
       (
@@ -645,5 +653,27 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     other: otherUser,
     trip: tripId,
     vehicle: vehicleId,
+  });
+  registerRequestWorkflowCases({
+    pool: () => pool,
+    manager,
+    driver: driverId,
+    vehicle: vehicleId,
+  });
+  registerSvoWorkflowCases({
+    pool: () => pool,
+    base: () => new URL(base).origin,
+    manager,
+    driver: driverId,
+    driverUser,
+    vehicle: vehicleId,
+  });
+  registerTripLocationCases({
+    pool: () => pool,
+    base: () => new URL(base).origin,
+    manager,
+    driver: driverUser,
+    other: otherUser,
+    trip: tripId,
   });
 });

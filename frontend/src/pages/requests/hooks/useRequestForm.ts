@@ -15,9 +15,9 @@ export const requestFieldId = (field: keyof RequestFormValues) =>
   `${REQUEST_FIELD_ID_PREFIX}${field}`
 
 const INITIAL_VALUES: RequestFormValues = {
-  origin: 'Central SVO',
+  origin: '',
   destination: '',
-  sector: 'Administrativo',
+  sector: '',
   date: '',
   departureTime: '',
   returnTime: '',

@@ -21,13 +21,17 @@ const userSchema = z
     password: z.string().min(12).max(256),
     perfil_id: idSchema,
     motorista_id: idSchema.nullable().optional(),
+    setor_id: idSchema.nullable().optional(),
   })
   .strict();
 
 router.get("/", authorize("usuarios:gerenciar"), async (_req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT u.id, u.nome, u.email, u.ativo, u.motorista_id, COALESCE((SELECT json_agg(json_build_object('id',p.id,'nome',p.nome)) FROM usuarios_perfis up JOIN perfis p ON p.id=up.perfil_id WHERE up.usuario_id=u.id), '[]') AS perfis FROM usuarios u WHERE u.deletado_em IS NULL ORDER BY u.nome, u.id`,
+      `SELECT u.id, u.nome, u.email, u.ativo, u.motorista_id, u.setor_id, s.nome AS setor_nome,
+        COALESCE((SELECT json_agg(json_build_object('id',p.id,'nome',p.nome)) FROM usuarios_perfis up JOIN perfis p ON p.id=up.perfil_id WHERE up.usuario_id=u.id), '[]') AS perfis
+       FROM usuarios u LEFT JOIN setores s ON s.id=u.setor_id
+       WHERE u.deletado_em IS NULL ORDER BY u.nome, u.id`,
     );
     res.json(rows);
   } catch {
@@ -49,13 +53,28 @@ router.post("/", authorize("usuarios:gerenciar"), async (req, res) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+      const { rows: selectedProfiles } = await client.query<{
+        permissoes: string[];
+      }>("SELECT permissoes FROM perfis WHERE id=$1", [parsed.data.perfil_id]);
+      if (
+        selectedProfiles[0]?.permissoes.includes("solicitacoes:ler-setor") &&
+        !parsed.data.setor_id
+      ) {
+        await client.query("ROLLBACK");
+        res.status(400).json({
+          message:
+            "Informe o setor do usuário para atribuir o perfil responsável",
+        });
+        return;
+      }
       const { rows } = await client.query(
-        "INSERT INTO usuarios (nome, email, password_hash, motorista_id) VALUES ($1, $2, $3, $4) RETURNING id, nome, email, motorista_id",
+        "INSERT INTO usuarios (nome, email, password_hash, motorista_id, setor_id) VALUES ($1, $2, $3, $4, $5) RETURNING id, nome, email, motorista_id, setor_id",
         [
           parsed.data.nome,
           parsed.data.email,
           hash,
           parsed.data.motorista_id ?? null,
+          parsed.data.setor_id ?? null,
         ],
       );
       await client.query(
@@ -79,6 +98,66 @@ router.post("/", authorize("usuarios:gerenciar"), async (req, res) => {
           : code === "23503"
             ? "Perfil não encontrado"
             : "Não foi possível criar usuário",
+    });
+  }
+});
+
+router.get(
+  "/setores-opcoes",
+  authorize("usuarios:gerenciar"),
+  async (_req, res) => {
+    try {
+      const { rows } = await pool.query(
+        "SELECT id, nome FROM setores ORDER BY nome, id",
+      );
+      res.json(rows);
+    } catch {
+      res.status(500).json({ message: "Nao foi possivel consultar setores" });
+    }
+  },
+);
+
+router.put("/:id/setor", authorize("usuarios:gerenciar"), async (req, res) => {
+  const id = idSchema.safeParse(req.params.id);
+  const input = z
+    .object({ setor_id: idSchema.nullable() })
+    .strict()
+    .safeParse(req.body);
+  if (!id.success || !input.success) {
+    res.status(400).json({ message: "Informe usuario e setor validos" });
+    return;
+  }
+  try {
+    if (!input.data.setor_id) {
+      const { rows: sectorProfiles } = await pool.query(
+        "SELECT 1 FROM usuarios_perfis up JOIN perfis p ON p.id=up.perfil_id " +
+          "WHERE up.usuario_id=$1 AND 'solicitacoes:ler-setor'=ANY(p.permissoes) LIMIT 1",
+        [id.data],
+      );
+      if (sectorProfiles.length) {
+        res.status(409).json({
+          message: "Remova o perfil responsavel antes de desvincular o setor",
+        });
+        return;
+      }
+    }
+    const { rows } = await pool.query(
+      "UPDATE usuarios SET setor_id=$2, atualizado_em=NOW() " +
+        "WHERE id=$1 AND deletado_em IS NULL RETURNING id,setor_id",
+      [id.data, input.data.setor_id],
+    );
+    if (!rows.length) {
+      res.status(404).json({ message: "Usuario nao encontrado" });
+      return;
+    }
+    res.json(rows[0]);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    res.status(code === "23503" ? 400 : 500).json({
+      message:
+        code === "23503"
+          ? "Setor nao encontrado"
+          : "Nao foi possivel vincular o setor",
     });
   }
 });

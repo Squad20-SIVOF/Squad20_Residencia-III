@@ -7,6 +7,7 @@ on:
   pull_request:
     paths:
       - "backend/**"
+      - "infra/routing/**"
       - ".github/workflows/backend-ci.yml"
 
 concurrency:
@@ -25,6 +26,20 @@ jobs:
     name: Lint, tipos e testes
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: trip_status_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres -d trip_status_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v5
 
@@ -51,6 +66,21 @@ jobs:
 
       - name: Testes Unitários e Cobertura
         run: npm run test:push
+
+      - name: Integração de viagens com PostgreSQL
+        env:
+          TRIP_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/trip_status_test
+        run: npm test -- --runInBand --runTestsByPath src/models/tripStatus.integration.test.ts
+
+      - name: Validar gateway HTTPS de rotas
+        working-directory: infra/routing
+        env:
+          ROUTING_HOST: rotas.example.test
+          ROUTING_SERVICE_TOKEN: token-ficticio-apenas-para-validacao
+        run: |
+          bash -n setup-hosted.sh
+          docker compose -f compose.yaml -f compose.hosted.yaml --profile local-geocoder config --quiet
+          docker compose -f compose.yaml -f compose.hosted.yaml --profile local-geocoder run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
       - name: Salvar relatório de cobertura
         if: always()

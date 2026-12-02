@@ -65,26 +65,48 @@ beforeEach(() => {
   })
 })
 
+async function pickUser(name: string) {
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Usuário' }))
+  await userEvent.click(screen.getByRole('option', { name: new RegExp(name) }))
+}
+
 test('matriz fica oculta até selecionar usuário e carrega os acessos existentes', async () => {
   render(<UsersPage />)
-  const select = await screen.findByRole('combobox', { name: 'Usuário' })
+  await screen.findByRole('combobox', { name: 'Usuário' })
   expect(screen.queryByRole('table')).not.toBeInTheDocument()
   expect(
     screen.queryByRole('button', { name: 'Salvar permissões' }),
   ).not.toBeInTheDocument()
-  await userEvent.selectOptions(select, 'u1')
+  await pickUser('Ana Souza')
   expect(screen.getByRole('checkbox', { name: 'Consultar veículos' })).toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Gerenciar veículos' })).not.toBeChecked()
   expect(screen.getByText('2 de 8')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Salvar permissões' })).toBeDisabled()
 })
 
+test('seletor de usuário permite navegar, cancelar e confirmar pelo teclado', async () => {
+  render(<UsersPage />)
+  const picker = await screen.findByRole('combobox', { name: 'Usuário' })
+  const heading = screen.getByRole('heading', { name: 'Usuários e permissões', level: 1 })
+  await waitFor(() => expect(heading).toHaveFocus())
+
+  const events = userEvent.setup()
+  picker.focus()
+  await events.keyboard('{ArrowDown}{End}')
+  expect(picker).toHaveAttribute('aria-expanded', 'true')
+  await events.keyboard('{Escape}')
+  expect(picker).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+  await events.keyboard('{ArrowDown}{End}{Enter}')
+  expect(picker).toHaveFocus()
+  expect(picker).toHaveTextContent('Bruno Lima')
+  expect(screen.getByRole('checkbox', { name: 'Gerenciar motoristas' })).toBeChecked()
+})
+
 test('editar e salvar envia as permissões reais somente para o usuário selecionado', async () => {
   render(<UsersPage />)
-  await userEvent.selectOptions(
-    await screen.findByRole('combobox', { name: 'Usuário' }),
-    'u1',
-  )
+  await pickUser('Ana Souza')
   await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar veículos' }))
   expect(vi.mocked(api).mock.calls.some(([, options]) => options?.method === 'PUT')).toBe(
     false,
@@ -102,10 +124,9 @@ test('editar e salvar envia as permissões reais somente para o usuário selecio
 
 test('trocar usuário não carrega a seleção anterior para a outra pessoa', async () => {
   render(<UsersPage />)
-  const select = await screen.findByRole('combobox', { name: 'Usuário' })
-  await userEvent.selectOptions(select, 'u1')
+  await pickUser('Ana Souza')
   await userEvent.click(screen.getByRole('button', { name: 'Selecionar todas' }))
-  await userEvent.selectOptions(select, 'u2')
+  await pickUser('Bruno Lima')
   expect(screen.getByRole('checkbox', { name: 'Consultar veículos' })).not.toBeChecked()
   expect(screen.getByRole('checkbox', { name: 'Gerenciar motoristas' })).toBeChecked()
   expect(screen.getByRole('button', { name: 'Salvar permissões' })).toBeDisabled()
@@ -114,10 +135,7 @@ test('trocar usuário não carrega a seleção anterior para a outra pessoa', as
 test('erro ao salvar mantém a seleção para tentar novamente', async () => {
   failSave = true
   render(<UsersPage />)
-  await userEvent.selectOptions(
-    await screen.findByRole('combobox', { name: 'Usuário' }),
-    'u1',
-  )
+  await pickUser('Ana Souza')
   await userEvent.click(screen.getByRole('checkbox', { name: 'Gerenciar veículos' }))
   await userEvent.click(screen.getByRole('button', { name: 'Salvar permissões' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -129,10 +147,7 @@ test('erro ao salvar mantém a seleção para tentar novamente', async () => {
 
 test('seleção em lote respeita o catálogo recebido e limpar não salva automaticamente', async () => {
   render(<UsersPage />)
-  await userEvent.selectOptions(
-    await screen.findByRole('combobox', { name: 'Usuário' }),
-    'u1',
-  )
+  await pickUser('Ana Souza')
   await userEvent.click(screen.getByRole('button', { name: 'Selecionar todas' }))
   expect(screen.getByText('8 de 8')).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Limpar seleção' }))
@@ -214,18 +229,17 @@ test('pagina, pesquisa e abre os vínculos do usuário escolhido na tabela', asy
   await events.click(
     screen.getByRole('button', { name: 'Gerenciar vínculos de João Lima' }),
   )
-  expect(screen.getByRole('combobox', { name: /^Usuário$/ })).toHaveValue('target')
-  expect(screen.getByRole('combobox', { name: 'Cadastro de motorista' })).toHaveValue(
-    'm1',
+  expect(screen.getByRole('combobox', { name: /^Usuário$/ })).toHaveTextContent(
+    'João Lima',
   )
+  expect(
+    screen.getByRole('combobox', { name: 'Cadastro de motorista' }),
+  ).toHaveTextContent('João Lima')
 })
 
 test('outro cargo exibe perfil e protege acessos herdados', async () => {
   render(<UsersPage />)
-  await userEvent.selectOptions(
-    await screen.findByRole('combobox', { name: 'Usuário' }),
-    'u1',
-  )
+  await pickUser('Ana Souza')
   expect(screen.getByText('Motorista')).toBeInTheDocument()
   const inherited = screen.getByRole('checkbox', {
     name: 'Consultar motoristas (herdado do perfil)',

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Navigate, Outlet } from 'react-router-dom'
 import { currentUser, type SessionUser } from '@/service/authService'
 import { getSessionToken } from '@/service/api'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import styles from './RequireAuth.module.scss'
 
 export function RequireAuth() {
   const [user, setUser] = useState<SessionUser | null>(null)
@@ -25,7 +25,24 @@ export function RequireAuth() {
     }
   }, [])
   if (!getSessionToken()) return <Navigate to="/login" replace />
-  if (status === 'loading') return <LoadingState fullPage label="Carregando seu acesso" />
+  if (status === 'loading')
+    return (
+      <output className={styles.status}>
+        <span className={styles.card}>
+          <img
+            className={styles.logo}
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            width={44}
+            height={44}
+          />
+          <span className={styles.content}>
+            <span>O SIVOF está verificando sua sessão…</span>
+            <span className={styles.progress} aria-hidden="true" />
+          </span>
+        </span>
+      </output>
+    )
   if (status === 'error')
     return (
       <p role="alert">

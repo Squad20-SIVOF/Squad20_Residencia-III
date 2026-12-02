@@ -22,6 +22,7 @@ function createLayer<T extends object>(extra: T): T & FakeLayer {
 function createMap() {
   return {
     fitBounds: vi.fn<(bounds: unknown, options?: object) => void>(),
+    setView: vi.fn<(center: LatLng, zoom: number) => void>(),
     invalidateSize: vi.fn<() => void>(),
     remove: vi.fn<() => void>(),
   }
@@ -30,7 +31,15 @@ function createMap() {
 const map = vi.fn<
   (element: HTMLElement, options?: object) => ReturnType<typeof createMap>
 >(() => createMap())
-const tileLayer = vi.fn<(url: string, options?: object) => object>(() => createLayer({}))
+const tileLayer = vi.fn<(url: string, options?: object) => object>(() => {
+  const on = vi.fn<(events: Record<string, () => void>) => FakeLayer>()
+  const layer = createLayer({
+    on,
+    off: vi.fn<(events: Record<string, () => void>) => void>(),
+  })
+  on.mockReturnValue(layer)
+  return layer
+})
 const polyline = vi.fn<(latLngs: LatLng[], options?: object) => object>((latLngs) =>
   createLayer({ getBounds: vi.fn<() => LatLng[]>(() => latLngs) }),
 )

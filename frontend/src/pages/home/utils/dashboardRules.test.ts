@@ -170,7 +170,7 @@ describe('viagens', () => {
       trip('3', 'atrasada', 12),
       trip('4', 'programada'),
     ]
-    expect(summarizeTrips(trips)).toEqual({ inProgress: 3, delayed: 1, onTime: 2 })
+    expect(summarizeTrips(trips)).toEqual({ inProgress: 3, delayed: 1, scheduled: 1 })
   })
 
   test('utilização calcula média, variação, escala e o dia de hoje', () => {
@@ -216,7 +216,7 @@ describe('viagens', () => {
       TODAY,
     )
     expect(utilization.scaleMax).toBe(24)
-    expect(utilization.variationPercent).toBe(0)
+    expect(utilization.variationPercent).toBeNull()
   })
 
   test('variação em porcentagem com uma casa', () => {

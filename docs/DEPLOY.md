@@ -59,6 +59,14 @@ As duas origens Pages foram adicionadas ao Render em 17/11/2026, mantendo Vercel
 
 A mudança de origem não transfere a sessão salva nem a instalação PWA. Os usuários devem entrar novamente e, se utilizarem o aplicativo instalado, instalar a versão do novo domínio.
 
+## Monitoramento de rotas
+
+O mapa oficial fica no [frontend do gestor](https://frotamanager-gestor.pages.dev/viagens/monitoramento). A tela consulta `GET /viagens/acompanhamento` no Render com a sessão e a permissão `viagens:gerenciar`. Ela apresenta a rota planejada e, quando o motorista compartilha o GPS, a última posição com horário de medição. O [app do motorista](https://frotamanager-motorista.pages.dev/) usa HTTPS e a API existente.
+
+Para planejar novas viagens, use o [setup Linux do roteamento de Sergipe](../infra/routing/README.md). Ele prepara Nominatim e OSRM em uma VM e publica os serviços por um gateway HTTPS autenticado. Configure as duas URLs e `ROUTING_SERVICE_TOKEN` no Render. Uma VM Oracle Always Free atende ao perfil de recursos do setup, sujeito a capacidade na região e recuperação de instâncias ociosas. O mapa mantém os tiles do OpenStreetMap e segue a política de uso deles. [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Política de tiles OSM](https://operations.osmfoundation.org/policies/tiles/)
+
+Se a intenção for permitir que um cliente externo veja apenas a própria viagem, crie uma rota de compartilhamento somente leitura com token de escopo e expiração. Não reutilize o endpoint atual de monitoramento da frota para acesso público.
+
 ## Backend no Render
 
 A migração do frontend não altera o backend nem move o banco. O [serviço Render](https://dashboard.render.com/web/srv-dbfkp6ajnfac73cog5sg) mantém o ambiente e o deploy hook existente.
@@ -81,6 +89,10 @@ npm ci
 npm run migrate:up
 ```
 
+O comando usa `--envPath ../.env` do `node-pg-migrate`, relativo à pasta `backend`. `migrate:up` desativa a validação automática de ordem (`--check-order=false`) para tolerar o histórico já existente no Neon configurado: `1793300000000_add-svo-attendances.sql` foi registrado depois de migrations com prefixos posteriores e `1793800000000_add-vehicle-photo.sql` foi registrado antes da migration de fornecedores com o mesmo prefixo. Isso não reaplica migrations registradas; o runner continua selecionando apenas nomes ausentes de `pgmigrations`.
+
+`npm run migrate:check-order` executa `up --dry-run` com a validação estrita habilitada. O dry-run não aplica SQL, mas consulta o histórico no banco e pode listar SQL pendente; nesse Neon, as divergências históricas conhecidas podem fazer a verificação falhar. Não renomeie migrations já registradas para tentar corrigir a ordem: o nome completo é usado no histórico e um nome novo pode ser interpretado como migration pendente. Novas migrations devem usar prefixo timestamp único.
+
 Não copie a conexão Neon para comandos compartilhados, documentos ou Git. Não use `migrate:down` em base compartilhada como tentativa de correção: pode remover dados e vínculos. Investigue o erro e prefira migration corretiva.
 
 Migrations relevantes:
@@ -89,6 +101,9 @@ Migrations relevantes:
 - `1793500000000_trip-status-transitions.sql`: transições, histórico e permissões de viagem.
 - `1793600000000_add-driver-trip-captures.sql`: km e foto do painel por viagem.
 - `1793700000000_add-driver-session-vehicle.sql`: veículo por sessão e marcação de painel simulado em desenvolvimento.
+- `1794500000000_svo-trip-workflow.sql`: vínculo do atendimento SVO com a viagem e histórico de status.
+- `1794600000000_add-trip-location.sql`: guarda a última posição compartilhada de uma viagem ativa.
+- `1794700000000_institutional-request-permission.sql`: concede a gestão de solicitações institucionais aos perfis Administrador e Gestor de Frota.
 
 Migrations foram validadas no desenvolvimento durante a implementação; isso não comprova aplicação independente no banco de produção. Confira a base usada pelo Render.
 

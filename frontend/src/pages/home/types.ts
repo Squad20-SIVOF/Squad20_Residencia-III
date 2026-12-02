@@ -17,7 +17,7 @@ export interface DailyTrips {
 export interface WeeklyTrips {
   days: DailyTrips[] // do mais antigo para hoje
   previousWeekTotal: number
-  dailyGoal: number
+  dailyGoal: number | null
 }
 
 /** Dados brutos que alimentam o dashboard. */
@@ -27,8 +27,6 @@ export interface DashboardData {
   maintenances: DashboardSection<Maintenance[]>
   trips: TrackedTrip[]
   weeklyTrips: WeeklyTrips
-  /** Variação de veículos disponíveis em relação a ontem. */
-  availableVsYesterday: number
 }
 
 export const ALERT_KINDS = ['cnh', 'manutencao'] as const
@@ -70,9 +68,9 @@ export interface FleetUtilization {
   ticks: number[]
   weeklyTotal: number
   dailyAverage: number
-  dailyGoal: number
+  dailyGoal: number | null
   /** Variação percentual em relação à semana anterior. */
-  variationPercent: number
+  variationPercent: number | null
 }
 
 export interface NextAction {

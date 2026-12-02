@@ -1,0 +1,143 @@
+@use '@/styles/tokens' as *;
+
+.page {
+  display: grid;
+  min-width: 0;
+  gap: $space-3;
+  container-type: inline-size;
+}
+
+.header h1 {
+  color: $color-heading;
+}
+
+div.map {
+  height: clamp(14rem, 32cqw, 24rem);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-3;
+  align-items: start;
+
+  > :is(article, section) {
+    display: block;
+    min-width: 0;
+    padding: $space-3 1.15rem;
+    background: $color-card;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    box-shadow: $shadow-subtle;
+  }
+
+  h2 {
+    margin: 0 0 0.7rem;
+    color: $color-primary;
+    font-size: $font-size-body;
+    font-weight: 700;
+  }
+
+  dl {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: $font-size-small;
+
+    > div {
+      display: flex;
+      align-items: baseline;
+      gap: $space-1;
+    }
+  }
+
+  dt {
+    flex-shrink: 0;
+    color: $color-text;
+    font-weight: 600;
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    color: $color-text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  @container (width < 36rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.structured {
+  align-items: stretch;
+
+  > section {
+    padding: clamp(0.875rem, 2cqw, 1.35rem);
+  }
+
+  > section > h2,
+  .assignment > div:first-child {
+    margin: 0 0 $space-3;
+    padding-block-end: $space-2;
+    border-block-end: 1px solid $color-border-subtle;
+  }
+
+  .assignment > div:first-child {
+    align-items: center;
+
+    h2 {
+      margin: 0;
+    }
+  }
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  .details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: $space-2 $space-3;
+
+    > div {
+      display: grid;
+      align-content: start;
+      align-items: start;
+      gap: 0.2rem;
+      min-width: 0;
+      padding: $space-2;
+    }
+
+    dt {
+      color: $color-text-muted;
+      font-size: $font-size-xsmall;
+      overflow-wrap: anywhere;
+    }
+
+    dd {
+      color: $color-text;
+    }
+
+    .fullField {
+      grid-column: 1 / -1;
+    }
+  }
+
+  .callout {
+    padding: $space-2;
+    background: $color-surface;
+    border-radius: $radius-sm;
+  }
+
+  @container (width >= 48rem) {
+    .wide .details {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (width < 28rem) {
+    .details {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

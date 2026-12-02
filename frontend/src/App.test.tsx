@@ -1,8 +1,45 @@
-import { render, screen } from '@testing-library/react'
+import { chooseOption } from '@/test/chooseOption'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from './App'
+import { getReport } from '@/pages/relatorios/reportService'
+
+vi.mock('@/pages/relatorios/reportService', () => ({
+  getReport: vi.fn<typeof getReport>(),
+}))
+
+const reportRows = {
+  trips: [
+    {
+      entidade_id: 'vehicle-def',
+      entidade: 'DEF-5678',
+      registros: 2,
+      quilometros: 120,
+      litros: null,
+      custo: null,
+    },
+    {
+      entidade_id: 'vehicle-abc',
+      entidade: 'ABC-1234',
+      registros: 1,
+      quilometros: 80,
+      litros: null,
+      custo: null,
+    },
+  ],
+  maintenance: [
+    {
+      entidade_id: 'vehicle-abc',
+      entidade: 'ABC-1234',
+      registros: 3,
+      quilometros: null,
+      litros: null,
+      custo: 250,
+    },
+  ],
+}
 
 // Expõe a URL atual para conferir redirecionamentos.
 function CurrentPath() {
@@ -19,6 +56,7 @@ function renderAt(path: string) {
 
 beforeEach(() => {
   localStorage.clear()
+  vi.mocked(getReport).mockReset()
 })
 
 afterEach(() => {
@@ -46,12 +84,46 @@ test('renderiza a página de login em /login', () => {
   expect(screen.getByRole('button', { name: /confirmar/i })).toBeInTheDocument()
 })
 
+test('abre as orientações de recuperação sem login e permite voltar', async () => {
+  const user = userEvent.setup()
+  renderAt('/login')
+
+  await user.click(screen.getByRole('link', { name: 'Esqueceu sua senha?' }))
+
+  expect(screen.getByRole('heading', { name: 'Esqueci minha senha' })).toBeVisible()
+  expect(screen.getByText(/e-mail cadastrado na sua conta/)).toBeVisible()
+
+  await user.click(screen.getByRole('link', { name: 'Voltar para o login' }))
+
+  expect(screen.getByRole('heading', { name: 'Login' })).toBeVisible()
+})
+
+test('atualiza o título da aba ao sair de Notificações para Usuários e permissões', async () => {
+  localStorage.setItem(
+    'frotamanager.dev.feature-flags',
+    JSON.stringify({ gestor_notificacoes: true }),
+  )
+  render(
+    <MemoryRouter initialEntries={['/notificacoes']}>
+      <Link to="/usuarios">Abrir usuários</Link>
+      <AppRoutes />
+    </MemoryRouter>,
+  )
+
+  await waitFor(() => expect(document.title).toBe('Notificações — SIVOF Manager'))
+  await userEvent.click(screen.getByRole('link', { name: 'Abrir usuários' }))
+  await waitFor(() =>
+    expect(document.title).toBe('Usuários e permissões — SIVOF Manager'),
+  )
+})
+
 test('renderiza o início dentro do menu lateral', async () => {
   renderAt('/')
 
-  expect(screen.getByRole('heading', { name: 'Dashboard Principal' })).toBeInTheDocument()
+  expect(
+    await screen.findByRole('heading', { name: 'Dashboard Principal' }),
+  ).toBeInTheDocument()
   expect(screen.getByRole('button', { name: /abrir menu/i })).toBeInTheDocument()
-  expect(await screen.findByText('Veículos disponíveis')).toBeInTheDocument()
 })
 
 test('renderiza a página de perfil em /perfil', async () => {
@@ -65,14 +137,135 @@ test('renderiza a página de perfil em /perfil', async () => {
 
 test('abre o formulário de Atendimento SVO pelo Painel de Viagens', async () => {
   const user = userEvent.setup()
+  localStorage.setItem(
+    'frotamanager.dev.feature-flags',
+    JSON.stringify({ gestor_svo: true }),
+  )
   renderAt('/viagens')
 
   await user.click(await screen.findByRole('link', { name: 'Iniciar atendimento' }))
   expect(screen.getByRole('heading', { name: 'Atendimento SVO', level: 1 })).toBeVisible()
-  expect(screen.getByRole('textbox', { name: 'Endereço de origem' })).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Dados do solicitante', level: 2 }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('textbox', { name: /Nome completo do solicitante/ }),
+  ).toBeRequired()
 
   await user.click(screen.getByRole('link', { name: /Voltar para o Painel de Viagens/ }))
   expect(await screen.findByRole('heading', { name: 'Painel de Viagens' })).toBeVisible()
+})
+
+test('preenche e conclui o exemplo SVO sem enviar um atendimento', async () => {
+  const user = userEvent.setup()
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
+
+  try {
+    renderAt('/viagens/atendimento-svo')
+    const requester = await screen.findByLabelText(/Nome completo do solicitante/)
+    const fillDemo = screen.getByRole('button', { name: 'Preencher com dados fictícios' })
+    await user.type(requester, 'Dados reais')
+    expect(fillDemo).toBeDisabled()
+    await user.clear(requester)
+    await user.click(fillDemo)
+    expect(requester).toHaveValue('Marina Exemplo')
+    await user.click(screen.getByRole('button', { name: 'Limpar dados fictícios' }))
+    expect(requester).toHaveValue('')
+    await user.click(
+      screen.getByRole('button', { name: 'Preencher com dados fictícios' }),
+    )
+
+    for (let step = 0; step < 3; step++) {
+      await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    }
+
+    expect(screen.getByText('Rua Fictícia')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Concluir demonstração' }))
+    expect(
+      screen.getByText('Demonstração concluída. Nenhum atendimento foi registrado.'),
+    ).toBeVisible()
+    expect(
+      fetchMock.mock.calls.some(
+        ([url, init]) =>
+          String(url).includes('/svo/atendimentos') && init?.method === 'POST',
+      ),
+    ).toBe(false)
+  } finally {
+    fetchMock.mockRestore()
+  }
+})
+
+test('registra o formulário SVO e carrega as respostas nos detalhes', async () => {
+  const user = userEvent.setup()
+  const fill = (label: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  const id = '11111111-1111-4111-8111-111111111111'
+  const attendance = { id, status: 'Registrada', criado_em: '2026-06-10T12:00:00Z' }
+  let submitted: Record<string, unknown> = {}
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/svo/atendimentos') && init?.method === 'POST') {
+        submitted = JSON.parse(String(init.body))
+        return Response.json({ message: attendance }, { status: 201 })
+      }
+      if (String(url).endsWith(`/svo/atendimentos/${id}`))
+        return Response.json({
+          message: {
+            ...attendance,
+            ...submitted,
+            documentos_disponiveis: ['Guia de encaminhamento ao SVO'],
+          },
+        })
+      return Response.json({}, { status: 404 })
+    })
+
+  try {
+    renderAt('/viagens/atendimento-svo')
+    await screen.findByLabelText(/Nome completo do solicitante/)
+    fill(/Nome completo do solicitante/, 'Marina Teste')
+    fill(/Telefone para contato/, '(79) 00000-0000')
+    fill(/Parentesco ou vínculo/, 'Filha')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    fill(/Data aproximada do óbito/, '2026-06-10')
+    fill(/^Horário aproximado do óbito/, '08:30')
+    fill(/Circunstâncias do óbito/, 'Resposta de teste')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await chooseOption(user, screen.getByLabelText(/Estado/), 'SE')
+    fill(/Município/, 'Aracaju')
+    fill(/Logradouro/, 'Rua de Teste')
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+    await user.upload(
+      screen.getByLabelText('Guia de encaminhamento ao SVO'),
+      new File(['%PDF-1.7\n'], 'guia.pdf', { type: 'application/pdf' }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Registrar atendimento' }))
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Detalhes do Atendimento SVO #11111111',
+      }),
+    ).toBeVisible()
+    for (const value of [
+      'Marina Teste',
+      'Filha',
+      '10/06/2026',
+      '08:30',
+      'Resposta de teste',
+      'Rua de Teste',
+      'guia.pdf',
+    ]) {
+      expect(screen.getByText(value)).toBeVisible()
+    }
+    expect(submitted).toMatchObject({
+      solicitante_telefone: '79000000000',
+      endereco_ocorrencia: 'Rua de Teste, Aracaju, SE',
+      arquivos: [{ tipo: 'Guia de encaminhamento ao SVO', conteudo: btoa('%PDF-1.7\n') }],
+    })
+    expect(screen.getByRole('button', { name: 'Visualizar guia.pdf' })).toBeEnabled()
+  } finally {
+    fetchMock.mockRestore()
+  }
 })
 
 test('navega pelo menu lateral e marca o item ativo', async () => {
@@ -94,10 +287,9 @@ test('navega pelo menu lateral e marca o item ativo', async () => {
   expect(screen.queryByText(/módulo em construção/i)).not.toBeInTheDocument()
 })
 
-test('abre a exportação de relatórios implementada', async () => {
-  localStorage.setItem(
-    'frotamanager.dev.feature-flags',
-    JSON.stringify({ gestor_relatorios: true }),
+test('abre a exportação de relatórios pelo menu com a configuração padrão', async () => {
+  vi.mocked(getReport).mockImplementation(({ kind }) =>
+    Promise.resolve(kind === 'Manutenção' ? reportRows.maintenance : reportRows.trips),
   )
   const user = userEvent.setup()
   renderAt('/')
@@ -106,10 +298,31 @@ test('abre a exportação de relatórios implementada', async () => {
   await user.click(screen.getByRole('link', { name: 'Relatórios' }))
 
   expect(
-    screen.getByRole('heading', { name: 'Exportação de Relatórios' }),
+    await screen.findByRole('heading', { name: 'Exportação de Relatórios' }),
   ).toBeInTheDocument()
-  expect(screen.getByText(/Gere arquivos gerenciais por período/i)).toBeInTheDocument()
+  expect(
+    screen.getByText('Consulte e exporte dados registrados no sistema'),
+  ).toBeInTheDocument()
   expect(screen.queryByText(/módulo em construção/i)).not.toBeInTheDocument()
+  expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Próxima' })).toBeDisabled()
+
+  await chooseOption(user, screen.getByLabelText('Período'), 'Mês anterior')
+  await chooseOption(user, screen.getByLabelText('Tipo de Relatório'), 'Manutenção')
+  await chooseOption(user, screen.getByLabelText('Veículo/Motorista'), 'ABC-1234')
+
+  await user.click(screen.getByRole('button', { name: 'Gerar Relatório' }))
+
+  expect(
+    await screen.findByRole('heading', {
+      name: 'Relatório de Manutenção — Mês anterior',
+    }),
+  ).toBeVisible()
+  expect(getReport).toHaveBeenLastCalledWith({
+    kind: 'Manutenção',
+    period: 'Mês anterior',
+  })
 })
 
 test('/viagens abre o Painel de Viagens, sem redirecionar', async () => {
@@ -142,6 +355,9 @@ test('marca Viagens no menu ao abrir o monitoramento', async () => {
   )
   renderAt('/viagens/monitoramento')
 
+  await waitFor(() =>
+    expect(document.title).toBe('Monitoramento de viagens — SIVOF Manager'),
+  )
   await user.click(screen.getByRole('button', { name: /abrir menu/i }))
   expect(screen.getByRole('link', { name: 'Viagens' })).toHaveAttribute(
     'aria-current',

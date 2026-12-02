@@ -1,12 +1,18 @@
 import { expect, test } from 'vitest'
-import { ARACAJU_CENTER, DEMO_ROUTE, getPointAlongRoute } from './routeGeometry'
+import { getPointAlongRoute, type GeoPoint } from './routeGeometry'
+
+const route: GeoPoint[] = [
+  { lat: -10.9132965, lng: -37.0486965 },
+  { lat: -10.9186, lng: -37.0512 },
+  { lat: -10.9248, lng: -37.0531 },
+]
 
 test('nas pontas, o veículo fica exatamente na origem ou no destino', () => {
-  const last = DEMO_ROUTE[DEMO_ROUTE.length - 1]
-  expect(getPointAlongRoute(DEMO_ROUTE, 0)).toEqual(DEMO_ROUTE[0])
-  expect(getPointAlongRoute(DEMO_ROUTE, -1)).toEqual(DEMO_ROUTE[0])
-  expect(getPointAlongRoute(DEMO_ROUTE, 1)).toEqual(last)
-  expect(getPointAlongRoute(DEMO_ROUTE, 2)).toEqual(last)
+  const last = route[route.length - 1]
+  expect(getPointAlongRoute(route, 0)).toEqual(route[0])
+  expect(getPointAlongRoute(route, -1)).toEqual(route[0])
+  expect(getPointAlongRoute(route, 1)).toEqual(last)
+  expect(getPointAlongRoute(route, 2)).toEqual(last)
 })
 
 test('no meio do trajeto, interpola entre os pontos', () => {
@@ -20,15 +26,6 @@ test('no meio do trajeto, interpola entre os pontos', () => {
   expect(half).toEqual({ lat: 0, lng: 5 })
 })
 
-test('sem pontos, cai no centro de Aracaju', () => {
-  expect(getPointAlongRoute([], 0.5)).toEqual(ARACAJU_CENTER)
-})
-
-test('o trajeto demonstrativo fica em Aracaju', () => {
-  for (const { lat, lng } of DEMO_ROUTE) {
-    expect(lat).toBeGreaterThan(-11.1)
-    expect(lat).toBeLessThan(-10.8)
-    expect(lng).toBeGreaterThan(-37.2)
-    expect(lng).toBeLessThan(-36.9)
-  }
+test('não inventa posição se a API não enviar geometria', () => {
+  expect(getPointAlongRoute([], 0.5)).toBeNull()
 })

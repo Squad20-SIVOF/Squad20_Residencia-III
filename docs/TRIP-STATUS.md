@@ -9,6 +9,7 @@ As viagens SVO e administrativas usam uma regra central de status.
 | Em deslocamento | Em andamento    | ViagemEmAndamento |
 | Em deslocamento | Cancelada       | ViagemCancelada   |
 | Em andamento    | Finalizada      | ViagemFinalizada  |
+| Em andamento (SVO) | Cancelada    | ViagemCancelada   |
 
 Finalizada e Cancelada são estados finais. Transições inválidas retornam 409 com uma mensagem explicativa. Repetir o status atual não duplica histórico ou evento.
 
@@ -20,7 +21,7 @@ Finalizada e Cancelada são estados finais. Transições inválidas retornam 409
 { "status": "Em deslocamento" }
 ```
 
-O Gestor de Frota pode cancelar viagens agendadas ou em deslocamento, informando o motivo:
+O Gestor de Frota pode cancelar viagens agendadas ou em deslocamento. Viagens vinculadas a atendimentos SVO também permitem cancelamento em andamento. A operação exige um motivo:
 
 ```json
 { "status": "Cancelada", "motivo": "Viagem não será mais necessária" }
@@ -29,6 +30,12 @@ O Gestor de Frota pode cancelar viagens agendadas ou em deslocamento, informando
 Administrador e Gestor SVO também recebem a permissão de gestão. Motoristas podem avançar somente suas próprias viagens e não podem cancelá-las. A identidade vem da sessão; o corpo não aceita usuário ou datas.
 
 O cancelamento de solicitações reutiliza essa regra: cancela viagens agendadas ou em deslocamento, mas é bloqueado se houver viagem em andamento ou finalizada.
+
+## Atendimento SVO
+
+Na fila, a aba **SVO** abre com o filtro **Registrada**. Selecione outro status para reabrir os detalhes de um atendimento aprovado, finalizado, cancelado ou recusado. A aprovação exige permissão de gestão de viagens e leitura SVO. O gestor escolhe um veículo SVO livre e um motorista habilitado no app. O motorista recebe a viagem agendada, e suas mudanças de status atualizam o chamado e o histórico SVO na mesma transação.
+
+A migration `1794500000000_svo-trip-workflow.sql` vincula o atendimento à viagem e cria seu histórico. A reserva de recursos começa na aprovação e é liberada ao concluir ou cancelar a viagem.
 
 ## Histórico e eventos
 

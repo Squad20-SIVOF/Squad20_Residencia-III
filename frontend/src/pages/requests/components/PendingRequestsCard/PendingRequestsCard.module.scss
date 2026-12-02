@@ -51,7 +51,7 @@
 .toolbar .sort {
   position: relative;
 
-  :is(input, select) {
+  input {
     min-height: 2.25rem;
     padding-left: 2rem;
     color: $color-text;
@@ -71,10 +71,12 @@
 }
 
 .toolbar .sort {
-  flex: 0 1 14rem;
+  flex: 0 0 min(100%, 15rem);
+  --select-padding-start: 2rem;
+  --select-background: #{$color-card};
 
-  select:not(:focus-visible) {
-    border-color: transparent;
+  .fieldIcon {
+    z-index: 1;
   }
 }
 
@@ -103,18 +105,12 @@
   }
 
   tbody td:last-child {
-    min-width: 14rem;
+    min-width: 10rem;
   }
 
   a.rowAction {
     min-width: max-content;
-    padding-inline: 0.875rem;
-    color: $color-on-primary;
-    background-color: $color-primary-fill;
-
-    &:hover {
-      background-color: $color-primary-fill-hover;
-    }
+    padding-inline: $space-3;
   }
 }
 
@@ -128,6 +124,10 @@
 }
 
 @container (width < 30rem) {
+  .toolbar .sort {
+    flex-basis: 100%;
+  }
+
   .toolbar .search {
     flex-basis: 100%;
     max-width: none;

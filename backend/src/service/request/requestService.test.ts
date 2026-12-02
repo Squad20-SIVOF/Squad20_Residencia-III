@@ -61,7 +61,7 @@ describe("solicitações: validação e acesso", () => {
       (await service.list({ solicitante: requestId }, userId)).status,
     ).toBe(200);
     expect(model.list).toHaveBeenCalledWith(
-      { userId, manager: false },
+      { userId, manager: false, sectorId: null },
       { pagina: 1, limite: 20, solicitante: requestId },
     );
   });
@@ -70,7 +70,7 @@ describe("solicitações: validação e acesso", () => {
     jest.mocked(model.isManager).mockResolvedValue(true);
     expect((await service.list({}, userId)).status).toBe(200);
     expect(model.list).toHaveBeenCalledWith(
-      { userId, manager: true },
+      { userId, manager: true, sectorId: null },
       { pagina: 1, limite: 20 },
     );
   });
@@ -99,6 +99,7 @@ describe("solicitações: validação e acesso", () => {
     expect(model.cancel).toHaveBeenCalledWith(requestId, "Reprogramação", {
       userId,
       manager: true,
+      sectorId: null,
     });
   });
   it("rejeita UUID inválido antes de consultar a solicitação", async () => {
@@ -118,10 +119,15 @@ describe("solicitações: validação e acesso", () => {
   });
   it("encaminha edição válida com a identidade da sessão", async () => {
     expect((await service.update(requestId, body, userId)).status).toBe(200);
-    expect(model.update).toHaveBeenCalledWith(requestId, body, {
-      userId,
-      manager: false,
-    });
+    expect(model.update).toHaveBeenCalledWith(
+      requestId,
+      { ...body, categoria: "administrativa" },
+      {
+        userId,
+        manager: false,
+        sectorId: null,
+      },
+    );
   });
   it.each([
     { pagina: 0 },
@@ -131,7 +137,7 @@ describe("solicitações: validação e acesso", () => {
     { data_inicio: "2026-02-30" },
     { data_inicio: "2026-11-02", data_fim: "2026-11-01" },
     { tipo: "inexistente" },
-    { setor: "inválido" },
+    { setor_id: "inválido" },
     { manager: true },
     { status: ["Pendente"] },
   ])("rejeita filtro inválido: %j", (query) => {
@@ -144,6 +150,10 @@ describe("solicitações: validação e acesso", () => {
     ).toBe(false);
     expect(
       requestUpdateSchema.safeParse({ ...body, flag_urgencia: "false" })
+        .success,
+    ).toBe(false);
+    expect(
+      requestUpdateSchema.safeParse({ ...body, categoria: "inventada" })
         .success,
     ).toBe(false);
     expect(requestUpdateSchema.safeParse(body).success).toBe(true);

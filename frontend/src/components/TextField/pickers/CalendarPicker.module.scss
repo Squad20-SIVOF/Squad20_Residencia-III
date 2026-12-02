@@ -1,0 +1,139 @@
+@use '@/styles/tokens' as *;
+@use '@/styles/mixins' as *;
+
+.trigger {
+  @include field-icon;
+  position: absolute;
+  inset-inline-end: calc(#{$space-3} + 1px);
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+}
+
+.dialog {
+  width: min(25rem, calc(100% - 1rem));
+  padding: clamp(0.75rem, 4vw, 1.25rem);
+  background-color: $color-card;
+}
+
+.navigation {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(4.3rem, max-content) 2.5rem;
+  align-items: center;
+  gap: $space-1;
+  margin-block-end: $space-3;
+
+  select,
+  input {
+    width: 100%;
+    min-width: 0;
+    min-height: $touch-target;
+    padding: $space-2;
+    color: $color-text;
+    background-color: $color-surface;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    font: inherit;
+  }
+
+  select {
+    text-transform: capitalize;
+  }
+
+  input {
+    width: 4.3rem;
+    appearance: textfield;
+
+    &::-webkit-inner-spin-button,
+    &::-webkit-outer-spin-button {
+      appearance: none;
+    }
+  }
+
+  button.arrow {
+    min-width: 0;
+    padding-inline: 0;
+  }
+}
+
+.dayGroup {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.2rem;
+  text-align: center;
+
+  > span {
+    padding-block: $space-1;
+    color: $color-text-muted;
+    font-size: $font-size-xsmall;
+    font-weight: 600;
+  }
+
+  button {
+    display: grid;
+    min-height: 2.5rem;
+    place-items: center;
+    padding: 0;
+    color: $color-text;
+    background: $color-surface;
+    border: 1px solid transparent;
+    border-radius: $radius-sm;
+    font: inherit;
+    cursor: pointer;
+
+    @include hover {
+      color: $color-primary;
+      border-color: $color-primary;
+    }
+
+    &:focus-visible {
+      @include focus-ring;
+    }
+
+    &[aria-current='date'] {
+      color: $color-primary;
+      border-color: $color-primary;
+      font-weight: 600;
+    }
+
+    &[aria-pressed='true'] {
+      color: $color-on-primary;
+      background: $color-primary-fill;
+      font-weight: 700;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+      border-color: transparent;
+    }
+  }
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: $space-2;
+  margin-block-start: $space-3;
+  padding-block-start: $space-3;
+  border-block-start: 1px solid $color-border;
+}

@@ -1,11 +1,16 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import L from 'leaflet'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { DEMO_ROUTE, getPointAlongRoute } from '../../utils/routeGeometry'
+import { getPointAlongRoute, type GeoPoint } from '../../utils/routeGeometry'
 import { RouteMap } from './RouteMap'
 
 // O Leaflet é trocado pelo dublê de src/test/fixtures/leaflet.ts (ver setup.ts).
-const ROUTE_LAT_LNGS = DEMO_ROUTE.map(({ lat, lng }) => [lat, lng])
+const SAMPLE_ROUTE: GeoPoint[] = [
+  { lat: -10.9132965, lng: -37.0486965 },
+  { lat: -10.9186, lng: -37.0512 },
+  { lat: -10.9248, lng: -37.0531 },
+]
+const ROUTE_LAT_LNGS = SAMPLE_ROUTE.map(({ lat, lng }) => [lat, lng])
 const ORIGIN = ROUTE_LAT_LNGS[0]
 const DESTINATION = ROUTE_LAT_LNGS[ROUTE_LAT_LNGS.length - 1]
 
@@ -15,6 +20,7 @@ function lastMap() {
   if (!result) throw new Error('o mapa não foi criado')
   return result.value as unknown as {
     fitBounds: ReturnType<typeof vi.fn>
+    setView: ReturnType<typeof vi.fn>
     invalidateSize: ReturnType<typeof vi.fn>
     remove: ReturnType<typeof vi.fn>
   }
@@ -32,11 +38,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('cria o mapa com o texto alternativo, a camada do OpenStreetMap e a rota', () => {
-  render(<RouteMap label="Mapa da rota do Centro ao Shopping Jardins" />)
+test('cria o mapa com texto alternativo, tiles OSM e geometria recebida', () => {
+  render(<RouteMap label="Mapa da rota selecionada" points={SAMPLE_ROUTE} />)
 
   const region = screen.getByRole('region', {
-    name: 'Mapa da rota do Centro ao Shopping Jardins',
+    name: 'Mapa da rota selecionada',
   })
   expect(L.map).toHaveBeenCalledTimes(1)
   expect(vi.mocked(L.map).mock.calls[0]?.[0]).toBe(region)
@@ -92,29 +98,67 @@ test('usa os pontos específicos da rota selecionada e atualiza o mapa ao trocar
 })
 
 test('mostra marcadores de origem e destino', () => {
-  render(<RouteMap label="Mapa da rota" />)
+  render(<RouteMap label="Mapa da rota" points={SAMPLE_ROUTE} />)
 
   expect(markerPositions()).toEqual([ORIGIN, DESTINATION])
 })
 
-test('com progresso, coloca o veículo no ponto correspondente do trajeto', () => {
-  const { rerender } = render(<RouteMap label="Mapa do veículo" progress={0.5} />)
+test('mostra o carregamento do mapa até o Leaflet terminar de buscar os blocos', () => {
+  render(<RouteMap label="Mapa da rota" />)
+  const tileLayer = vi.mocked(L.tileLayer).mock.results[0]?.value
+  const events = vi.mocked(tileLayer!.on).mock.calls[0]?.[0] as {
+    loading: () => void
+    load: () => void
+  }
+
+  act(events.loading)
+  expect(screen.getByRole('status')).toHaveTextContent('Carregando mapa…')
+  expect(screen.getByRole('region', { name: 'Mapa da rota' })).toBeInTheDocument()
+
+  act(events.load)
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('com progresso, posiciona o marcador na geometria recebida', () => {
+  const { rerender } = render(
+    <RouteMap label="Mapa do veículo" points={SAMPLE_ROUTE} progress={0.5} />,
+  )
 
   expect(markerPositions()).toEqual([ORIGIN, DESTINATION, ORIGIN])
   const vehicle = vi.mocked(L.marker).mock.results[2]?.value as unknown as {
     setLatLng: ReturnType<typeof vi.fn>
   }
-  const half = getPointAlongRoute(DEMO_ROUTE, 0.5)
+  const half = getPointAlongRoute(SAMPLE_ROUTE, 0.5)
+  if (!half) throw new Error('a rota de teste deveria retornar uma posição')
   expect(vehicle.setLatLng).toHaveBeenLastCalledWith([half.lat, half.lng])
 
-  rerender(<RouteMap label="Mapa do veículo" progress={1} />)
+  rerender(<RouteMap label="Mapa do veículo" points={SAMPLE_ROUTE} progress={1} />)
   expect(vehicle.setLatLng).toHaveBeenLastCalledWith(DESTINATION)
   // Andar com o veículo não recria o mapa.
   expect(L.map).toHaveBeenCalledTimes(1)
 })
 
-test('a variante minimal desenha a rota em contorno', () => {
-  render(<RouteMap label="Mapa da solicitação" variant="minimal" />)
+test('mostra GPS sem trajeto planejado e atualiza o marcador preservando o enquadramento', () => {
+  const first = { lat: -10.91, lng: -37.05 }
+  const next = { lat: -10.92, lng: -37.06 }
+  const { rerender } = render(<RouteMap label="Mapa GPS" livePosition={first} />)
+
+  expect(markerPositions()).toEqual([[first.lat, first.lng]])
+  expect(L.polyline).not.toHaveBeenCalled()
+  const map = lastMap()
+  expect(map.setView).toHaveBeenCalledWith([first.lat, first.lng], 13)
+  const vehicle = vi.mocked(L.marker).mock.results[0]?.value as unknown as {
+    setLatLng: ReturnType<typeof vi.fn>
+  }
+  rerender(<RouteMap label="Mapa GPS" livePosition={next} />)
+
+  expect(vehicle.setLatLng).toHaveBeenLastCalledWith([next.lat, next.lng])
+  expect(map.setView).toHaveBeenCalledTimes(1)
+  expect(L.map).toHaveBeenCalledTimes(1)
+})
+
+test('a variante minimal desenha a geometria em contorno', () => {
+  render(<RouteMap label="Mapa da solicitação" points={SAMPLE_ROUTE} variant="minimal" />)
 
   expect(L.polyline).toHaveBeenCalledTimes(2)
   expect(markerPositions()).toEqual([ORIGIN, DESTINATION])

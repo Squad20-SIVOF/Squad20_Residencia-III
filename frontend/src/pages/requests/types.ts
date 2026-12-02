@@ -1,10 +1,23 @@
-export const REQUEST_SECTORS = [
-  'Administrativo',
-  'Assistencial',
-  'Operacional',
-  'SVO',
-] as const
-export type RequestSector = (typeof REQUEST_SECTORS)[number]
+import type { Driver } from '@/pages/drivers/types'
+import type { Vehicle } from '@/pages/vehicles/types'
+import type { TripLocation } from '@/types/tripLocation'
+
+export type RequestSector = string
+
+export interface RequestCategoryOption {
+  codigo: string
+  nome: string
+}
+
+export interface RequestSectorOption {
+  id: string
+  nome: string
+}
+
+export interface RequestOptions {
+  categorias: RequestCategoryOption[]
+  setores: RequestSectorOption[]
+}
 
 export const REQUEST_STATUSES = [
   'aguardando_aprovacao',
@@ -31,7 +44,7 @@ export const TRIP_STAGE_LABELS: Record<TripStage, string> = {
 export interface RequestFormValues {
   origin: string
   destination: string
-  sector: RequestSector | ''
+  sector: RequestSector | '' // ID de setores.id selecionado no banco
   date: string
   departureTime: string
   returnTime: string
@@ -46,7 +59,7 @@ export type RequestFormErrors = Partial<Record<keyof RequestFormValues, string>>
 export interface RequestInput {
   origin: string
   destination: string
-  sector: RequestSector
+  sectorId: string // setores.id
   departureAt: string // "AAAA-MM-DDTHH:MM:00" (horário local)
   returnAt: string | null
   passengers: number
@@ -55,11 +68,20 @@ export interface RequestInput {
   isImportant: boolean
 }
 
-export interface VehicleRequest extends RequestInput {
+export interface VehicleRequest {
   id: string
   code: string // número exibido ao usuário, ex.: "1842"
   status: RequestStatus
   createdAt: string // ISO 8601
+  origin: string
+  destination: string
+  sector: string
+  departureAt: string
+  returnAt: string | null
+  passengers: number
+  vehicleId: string | null
+  reason: string
+  isImportant: boolean
 }
 
 // ---------- Acompanhamento ----------
@@ -67,26 +89,33 @@ export interface VehicleRequest extends RequestInput {
 export interface RequestTracking {
   requestId: string
   code: string
-  stage: TripStage
-  /** Quanto do trajeto até o ponto de embarque já foi percorrido (0 a 1). */
-  progress: number
-  remainingKm: number
-  etaMinutes: number
-  updatedAt: string // ISO 8601 da última posição recebida
+  status?: string
+  tripStatus?: string | null
+  tripUpdatedAt?: string | null
+  stage?: TripStage
+  /** Progresso só é informado quando houver telemetria de localização. */
+  progress?: number | null
+  remainingKm?: number | null
+  etaMinutes?: number | null
+  updatedAt: string // ISO 8601 do último evento de status
   origin: string
   destination: string
-  driver: { name: string; phone: string }
-  vehicle: { model: string; plate: string }
-  pickup: { address: string; instructions: string }
+  routePoints?: { lat: number; lng: number }[]
+  distanceMeters?: number | null
+  durationSeconds?: number | null
+  driver?: { name: string; phone: string | null }
+  vehicle?: { model: string; plate: string }
+  pickup?: { address: string; instructions: string }
 }
 
-// ---------- Formato da API (ainda não existe no backend) ----------
+// ---------- Formato persistido pela API ----------
 
 /** Corpo de POST /solicitacoes. */
 export interface RequestBody {
+  rota_id: string
   origem: string
   destino: string
-  setor: string
+  setor_id: string
   data_necessidade: string
   data_retorno_prevista: string | null
   numero_passageiros: number
@@ -96,11 +125,12 @@ export interface RequestBody {
 }
 
 /** Resposta de POST /solicitacoes. */
-export interface RequestResponse extends RequestBody {
+export interface RequestResponse extends Omit<RequestBody, 'rota_id'> {
   id: string
   codigo: number
   status: string
   criado_em: string
+  setor_nome: string
 }
 
 /** Resposta de GET /solicitacoes/:id/acompanhamento. */
@@ -136,6 +166,22 @@ export interface TripAssignment {
   requestId: string
   vehicleId: string
   driverId: string
+  returnAt?: string
+}
+
+export type AssignmentVehicle = Pick<
+  Vehicle,
+  'id' | 'brand' | 'model' | 'plate' | 'maxCapacity'
+>
+
+export type AssignmentDriver = Pick<
+  Driver,
+  'id' | 'name' | 'cnh' | 'cnhCategory' | 'cnhExpiry'
+> & { cpf?: string; maskedCpf?: string | null }
+
+export interface AssignmentResources {
+  vehicles: AssignmentVehicle[]
+  drivers: AssignmentDriver[]
 }
 
 // ---------- Painel de Viagens ----------
@@ -151,23 +197,42 @@ export type TrackedTripStatus = (typeof TRACKED_TRIP_STATUSES)[number]
 /** Viagem exibida em "Viagens em acompanhamento"; abre em /viagens/:id. */
 export interface TrackedTrip {
   id: string
-  routeCode: string // ex.: "101"
+  routeCode: string
   plate: string
+  vehicleModel?: string
   driverName: string
+  driverAssigned?: boolean
   origin: string
   destination: string
   status: TrackedTripStatus
-  delayMinutes: number // só conta quando status = 'atrasada'
+  routePoints?: { lat: number; lng: number }[]
+  location?: TripLocation | null
+  requesterName?: string
+  requesterSector?: string
+  category?: string
+  urgent?: boolean
+  requestedAt?: string | null
+  distanceMeters?: number | null
+  durationSeconds?: number | null
+  delayMinutes?: number
 }
 
-/** Resposta planejada de GET /viagens/acompanhamento (ainda não existe no backend). */
+/** Resposta de GET /viagens/acompanhamento. */
 export interface TrackedTripResponse {
   id: string
-  codigo_rota: number
-  placa: string
-  motorista_nome: string
-  origem: string
-  destino: string
   status: string
-  atraso_min: number | null
+  placa: string
+  modelo: string
+  motorista_nome: string | null
+  origem: string | null
+  destino: string | null
+  solicitante_nome: string | null
+  setor_nome: string | null
+  categoria: string | null
+  flag_urgencia: boolean | null
+  data_necessidade: string | null
+  geometria: { type: 'LineString'; coordinates: [number, number][] } | null
+  localizacao?: TripLocation | null
+  distancia_m: number | null
+  duracao_s: number | null
 }

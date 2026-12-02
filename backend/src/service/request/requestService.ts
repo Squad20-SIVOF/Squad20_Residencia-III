@@ -18,9 +18,15 @@ const scopeFor = async (userId?: string): Promise<RequestScope> => {
   if (permissions === null)
     throw new RequestError(401, "Usuário inativo ou inexistente");
   const manager = await model.isManager(userId);
-  if (!manager && !permissions.includes("solicitacoes:ler-proprias"))
+  const canReadOwn = permissions.includes("solicitacoes:ler-proprias");
+  const canReadSector = permissions.includes("solicitacoes:ler-setor");
+  if (!manager && !canReadOwn && !canReadSector)
     throw new RequestError(403, "Sem permissão para acessar solicitações");
-  return { userId, manager };
+  const sectorId =
+    !manager && canReadSector ? await model.sectorIdFor(userId) : null;
+  if (!manager && canReadSector && !sectorId)
+    throw new RequestError(409, "Vincule um setor à conta responsável");
+  return { userId, manager, sectorId };
 };
 const list = (query: unknown, userId?: string) =>
   execute(async () => {
@@ -31,6 +37,27 @@ const get = (id: string, userId?: string) =>
   execute(async () => {
     const scope = await scopeFor(userId);
     return model.get(parse(requestIdSchema, id), scope);
+  });
+const options = (userId?: string) =>
+  execute(async () => {
+    if (!userId || !requestIdSchema.safeParse(userId).success)
+      throw new RequestError(401, "Autenticação necessária");
+    const permissions = await profileModel.permissions(userId);
+    if (permissions === null)
+      throw new RequestError(401, "Usuário inativo ou inexistente");
+    const manager = await model.isManager(userId);
+    if (
+      !permissions.some((permission) =>
+        [
+          "solicitacoes:criar",
+          "solicitacoes:ler-proprias",
+          "solicitacoes:ler-setor",
+        ].includes(permission),
+      ) &&
+      !manager
+    )
+      throw new RequestError(403, "Sem permissão para consultar opções");
+    return model.options();
   });
 const update = (id: string, body: unknown, userId?: string) =>
   execute(async () => {
@@ -47,7 +74,7 @@ const cancel = (id: string, body: unknown, userId?: string) =>
     if (!scope.manager)
       throw new RequestError(
         403,
-        "Somente Gestor de Frota ou Administrador pode cancelar",
+        "Sem permissão para cancelar solicitações institucionais",
       );
     return model.cancel(
       parse(requestIdSchema, id),
@@ -55,4 +82,4 @@ const cancel = (id: string, body: unknown, userId?: string) =>
       scope,
     );
   });
-export default { list, get, update, cancel };
+export default { list, get, options, update, cancel };

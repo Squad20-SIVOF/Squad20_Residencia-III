@@ -3,6 +3,7 @@ import { userIdSchema } from "../../auth/identity";
 import { tripIdSchema } from "../../middleware/validations/schemas/tripSchema";
 import {
   driverTripCaptureSchema,
+  driverTripLocationSchema,
   driverTripQuerySchema,
 } from "../../middleware/validations/schemas/driverTripSchema";
 import { DomainError, execute, parse } from "../../utils/serviceUtils";
@@ -33,4 +34,14 @@ export default {
         type,
       ),
     ),
+  updateLocation: (id: string, body: unknown, userId?: string) =>
+    execute(() => {
+      const user = identity(userId);
+      const tripId = parse(tripIdSchema, id);
+      const input = parse(driverTripLocationSchema, body);
+      const age = Date.now() - Date.parse(input.medido_em);
+      if (!Number.isFinite(age) || age < -30_000 || age > 120_000)
+        throw new DomainError(400, "Envie uma leitura recente da localização");
+      return model.updateLocation(user, tripId, input);
+    }),
 };

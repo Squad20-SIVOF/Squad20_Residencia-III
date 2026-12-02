@@ -84,6 +84,16 @@
   }
 }
 
+.locationNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-2;
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
 .visuallyHidden {
   @include visually-hidden;
 }

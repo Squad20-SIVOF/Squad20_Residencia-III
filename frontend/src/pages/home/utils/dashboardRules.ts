@@ -87,7 +87,8 @@ export function formatSignedNumber(value: number): string {
 export function summarizeTrips(trips: TrackedTrip[]) {
   const inProgress = trips.filter((trip) => trip.status !== 'programada')
   const delayed = inProgress.filter((trip) => trip.status === 'atrasada').length
-  return { inProgress: inProgress.length, delayed, onTime: inProgress.length - delayed }
+  const scheduled = trips.filter((trip) => trip.status === 'programada').length
+  return { inProgress: inProgress.length, delayed, scheduled }
 }
 
 export function buildUtilization(
@@ -106,7 +107,7 @@ export function buildUtilization(
     }
   })
   const weeklyTotal = bars.reduce((sum, bar) => sum + bar.trips, 0)
-  const highest = Math.max(0, weekly.dailyGoal, ...bars.map((bar) => bar.trips))
+  const highest = Math.max(0, weekly.dailyGoal ?? 0, ...bars.map((bar) => bar.trips))
   const step = Math.max(1, Math.ceil(highest / CHART_TICK_COUNT))
   const scaleMax = step * CHART_TICK_COUNT
 
@@ -118,9 +119,9 @@ export function buildUtilization(
     dailyAverage: bars.length === 0 ? 0 : weeklyTotal / bars.length,
     dailyGoal: weekly.dailyGoal,
     variationPercent:
-      weekly.previousWeekTotal > 0
+      weekly.previousWeekTotal != null && weekly.previousWeekTotal > 0
         ? ((weeklyTotal - weekly.previousWeekTotal) / weekly.previousWeekTotal) * 100
-        : 0,
+        : null,
   }
 }
 
@@ -291,7 +292,7 @@ export function buildNextActions(
     .map((trip) => ({
       id: `viagem-${trip.id}`,
       text: `Acompanhar a rota ${trip.routeCode} (${trip.plate}), atrasada${
-        trip.delayMinutes > 0 ? ` ${trip.delayMinutes} min` : ''
+        (trip.delayMinutes ?? 0) > 0 ? ` ${trip.delayMinutes} min` : ''
       }`,
       to: '/viagens',
       tone: 'info',

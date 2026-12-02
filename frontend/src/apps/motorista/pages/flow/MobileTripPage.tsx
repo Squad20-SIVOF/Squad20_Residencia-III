@@ -8,12 +8,19 @@ import { formatKm } from '@/utils/format'
 import { confirmArrival } from '../../services/driverAppService'
 import { useDriverTrip } from './useDriverTrip'
 import { TripState } from './TripState'
+import { useTripLocation } from './useTripLocation'
 import styles from './DriverFlow.module.scss'
 export function MobileTripPage() {
   useDocumentTitle('Minha viagem')
   const result = useDriverTrip()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const activeTrip =
+    result.status === 'success' &&
+    ['Em deslocamento', 'Em andamento'].includes(result.data.status)
+      ? result.data.id
+      : undefined
+  const location = useTripLocation(activeTrip)
   if (result.status !== 'success')
     return (
       <TripState
@@ -51,10 +58,31 @@ export function MobileTripPage() {
         {trip.data_necessidade && (
           <p>Necessidade: {new Date(trip.data_necessidade).toLocaleString('pt-BR')}</p>
         )}
-        <p className={styles.muted}>
-          Rota e localização em tempo real não foram informadas para esta viagem.
-        </p>
+        {trip.origem && <p>Local de atendimento: {trip.origem}</p>}
+        {trip.destino && <p>Destino: {trip.destino}</p>}
       </Card>
+      {activeTrip && (
+        <Card title="Localização da viagem">
+          <div className={styles.panel}>
+            <p className={styles.muted}>
+              Compartilhe sua posição com a gestão. Mantenha esta tela aberta para
+              continuar enviando.
+            </p>
+            <output>{location.feedback}</output>
+            {location.error && (
+              <p role="alert" className={styles.error}>
+                {location.error}
+              </p>
+            )}
+            <Button
+              variant={location.sharing ? 'secondary' : 'primary'}
+              onClick={location.sharing ? location.stop : location.start}
+            >
+              {location.sharing ? 'Parar compartilhamento' : 'Compartilhar localização'}
+            </Button>
+          </div>
+        </Card>
+      )}
       <Card title="Quilometragem">
         <p>
           Inicial:{' '}

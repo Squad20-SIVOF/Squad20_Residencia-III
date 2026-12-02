@@ -21,6 +21,8 @@ export interface DriverTrip extends Omit<DriverVehicle, 'id'> {
   criado_em: string
   categoria: string | null
   flag_urgencia: boolean | null
+  origem?: string | null
+  destino?: string | null
 }
 export interface DriverHomeData {
   motorista: { id: string; nome: string }

@@ -334,6 +334,10 @@ button.footerItem {
   color: $color-on-navy;
 }
 
+.notificationsRead.navItemActive {
+  font-weight: 400;
+}
+
 .iconWrap {
   position: relative;
   display: inline-flex;

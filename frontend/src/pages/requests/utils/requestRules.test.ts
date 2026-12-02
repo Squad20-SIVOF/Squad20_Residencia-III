@@ -92,7 +92,7 @@ test('toRequestInput monta datas ISO locais e normaliza os campos', () => {
   ).toEqual({
     origin: 'Central SVO',
     destination: 'Hospital de Urgência',
-    sector: 'SVO',
+    sectorId: 'SVO',
     departureAt: '2026-10-27T08:30:00',
     returnAt: '2026-10-27T12:00:00',
     passengers: 2,

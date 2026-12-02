@@ -1,0 +1,69 @@
+@use '@/styles/tokens' as *;
+
+.parts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $space-3;
+}
+
+.part {
+  display: grid;
+  gap: $space-1;
+
+  label {
+    display: grid;
+    gap: $space-1;
+    padding: $space-2;
+    color: $color-text-muted;
+    background: $color-surface;
+    border: 1px solid $color-border;
+    border-radius: $radius-md;
+    font-size: $font-size-small;
+    text-align: center;
+  }
+
+  input {
+    width: 100%;
+    min-height: $touch-target;
+    padding: 0;
+    color: $color-primary;
+    background: transparent;
+    border: 0;
+    border-radius: $radius-sm;
+    font-size: 1.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    text-align: center;
+  }
+}
+
+.shortcuts {
+  min-width: 0;
+  margin: $space-3 0 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: $space-2;
+    padding: 0;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+  }
+
+  button.shortcut {
+    min-width: 0;
+    padding-inline: $space-1;
+  }
+
+  [aria-pressed='true'] {
+    color: $color-primary;
+    background: $color-primary-soft;
+    border-color: $color-primary;
+  }
+}
+
+.shortcutGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: $space-1;
+}

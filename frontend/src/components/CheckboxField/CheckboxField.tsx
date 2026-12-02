@@ -13,6 +13,7 @@ export interface CheckboxFieldProps {
   onChange: (checked: boolean) => void
   /** "highlight" (padrão) destaca a opção em amarelo; "plain" é só a caixa e o texto. */
   variant?: CheckboxFieldVariant
+  appearance?: 'native' | 'rounded'
   /** Ícone decorativo antes do texto. */
   iconStart?: ReactNode
   id?: string
@@ -26,6 +27,7 @@ export function CheckboxField({
   checked,
   onChange,
   variant = 'highlight',
+  appearance = 'native',
   iconStart,
   id,
   className,
@@ -41,7 +43,7 @@ export function CheckboxField({
       <input
         id={inputId}
         type="checkbox"
-        className={styles.input}
+        className={classNames(styles.input, appearance === 'rounded' && styles.rounded)}
         checked={checked}
         disabled={disabled}
         aria-describedby={description ? `${inputId}-description` : undefined}
