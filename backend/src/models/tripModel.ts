@@ -56,6 +56,10 @@ export const transitionInTransaction = async (
       [id, input.status],
     )
   ).rows[0];
+  if (input.status === "Finalizada" || input.status === "Cancelada")
+    await client.query("DELETE FROM viagens_localizacoes WHERE viagem_id=$1", [
+      id,
+    ]);
   await client.query(
     `INSERT INTO historico_status_viagem
      (viagem_id, status_anterior, status_novo, usuario_id, motivo)
@@ -124,16 +128,24 @@ const listMonitoring = async (userId: string) =>
         COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
         COALESCE(s.data_necessidade, a.criado_em) AS data_necessidade,
         COALESCE(u.nome, a.solicitante_nome) AS solicitante_nome,
-        COALESCE(se.nome, s.setor, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
-        r.geometria, r.distancia_m, r.duracao_s
+        COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome,
+          CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS setor_nome,
+        r.geometria, r.distancia_m, r.duracao_s,
+        CASE WHEN gps.viagem_id IS NOT NULL THEN jsonb_build_object(
+          'latitude', gps.latitude, 'longitude', gps.longitude,
+          'precisao_m', gps.precisao_m, 'medido_em', gps.medido_em
+        ) END AS localizacao
        FROM viagens v
        JOIN veiculos c ON c.id = v.veiculo_id AND c.deletado_em IS NULL
        LEFT JOIN motoristas m ON m.id = v.motorista_id AND m.deletado_em IS NULL
        LEFT JOIN solicitacoes s ON s.id = v.solicitacao_id
        LEFT JOIN atendimentos_svo a ON a.id = v.atendimento_svo_id
        LEFT JOIN usuarios u ON u.id = s.solicitante_id
-       LEFT JOIN setores se ON se.id = u.setor_id
+       LEFT JOIN setores request_sector ON request_sector.id = s.setor_id
+       LEFT JOIN setores user_sector ON user_sector.id = u.setor_id
        LEFT JOIN solicitacao_rotas r ON r.solicitacao_id = s.id
+       LEFT JOIN viagens_localizacoes gps ON gps.viagem_id = v.id
+         AND v.status IN ('Em deslocamento', 'Em andamento')
        WHERE v.status IN ('Agendada', 'Em deslocamento', 'Em andamento')
        ORDER BY CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 ELSE 2 END,
          COALESCE(s.data_necessidade, v.criado_em) ASC, v.id`,

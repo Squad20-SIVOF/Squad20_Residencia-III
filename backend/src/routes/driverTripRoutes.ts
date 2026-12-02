@@ -40,6 +40,13 @@ router.post(
     service.capture(idFrom(req), req.body, "fim", req.user?.id),
   ),
 );
+router.put(
+  "/viagens/:id/localizacao",
+  authorize("viagens:atualizar-proprias"),
+  handle((req: AuthenticatedRequest) =>
+    service.updateLocation(idFrom(req), req.body, req.user?.id),
+  ),
+);
 router.get(
   "/veiculo-sessao",
   authorize("viagens:ler-proprias"),

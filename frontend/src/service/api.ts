@@ -1,3 +1,5 @@
+import { ApiError } from './ApiError'
+
 const API_URL = (
   import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '/api' : 'http://localhost:3000')
 ).replace(/\/$/, '')
@@ -22,10 +24,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     const error = (await response.json().catch(() => null)) as {
       message?: unknown
     } | null
-    throw new Error(
+    throw new ApiError(
       typeof error?.message === 'string'
         ? error.message
         : 'Não foi possível concluir a operação.',
+      response.status,
     )
   }
   if (response.status === 204) return undefined as T

@@ -3,14 +3,14 @@ import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { useParams } from 'react-router-dom'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Badge } from '@/components/Badge'
+import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
-import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { TrackedTripPreview } from '../components/TrackedTripMap'
 import { BackLink } from '@/components/BackLink/BackLink'
-import { listTrackedTrips } from './services/trackedTripService'
+import { useTrackedTrips } from './hooks/useTrackedTrips'
 import {
   getTrackedTripStatusLabel,
   getTrackedTripStatusVariant,
@@ -37,7 +37,7 @@ function InfoCard({ title, rows }: { title: string; rows: [string, string][] }) 
 export function RouteDetailsPage() {
   const { tripId = '' } = useParams()
   const monitoringEnabled = useFeatureFlag('gestor_route_monitoring')
-  const result = useAsync(listTrackedTrips)
+  const result = useTrackedTrips()
   const trip =
     result.status === 'success'
       ? result.data.find((item) => item.id === tripId)
@@ -67,6 +67,11 @@ export function RouteDetailsPage() {
           </BackLink>
         }
       />
+      {result.refreshFailed && (
+        <Alert variant="warning">
+          Não foi possível atualizar a viagem. O mapa mostra os últimos dados recebidos.
+        </Alert>
+      )}
       {result.status === 'error' && (
         <StateMessage
           variant="error"
@@ -92,7 +97,11 @@ export function RouteDetailsPage() {
               </Badge>
             )}
           </div>
-          <TrackedTripPreview trip={trip} className={layout.map} />
+          <TrackedTripPreview
+            trip={trip}
+            checkedAt={result.checkedAt}
+            className={layout.map}
+          />
           <section className={layout.cards} aria-label="Informações da viagem">
             <InfoCard
               title="Rota"

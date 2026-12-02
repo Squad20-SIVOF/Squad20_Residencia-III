@@ -20,6 +20,7 @@ function lastMap() {
   if (!result) throw new Error('o mapa não foi criado')
   return result.value as unknown as {
     fitBounds: ReturnType<typeof vi.fn>
+    setView: ReturnType<typeof vi.fn>
     invalidateSize: ReturnType<typeof vi.fn>
     remove: ReturnType<typeof vi.fn>
   }
@@ -134,6 +135,25 @@ test('com progresso, posiciona o marcador na geometria recebida', () => {
   rerender(<RouteMap label="Mapa do veículo" points={SAMPLE_ROUTE} progress={1} />)
   expect(vehicle.setLatLng).toHaveBeenLastCalledWith(DESTINATION)
   // Andar com o veículo não recria o mapa.
+  expect(L.map).toHaveBeenCalledTimes(1)
+})
+
+test('mostra GPS sem trajeto planejado e atualiza o marcador preservando o enquadramento', () => {
+  const first = { lat: -10.91, lng: -37.05 }
+  const next = { lat: -10.92, lng: -37.06 }
+  const { rerender } = render(<RouteMap label="Mapa GPS" livePosition={first} />)
+
+  expect(markerPositions()).toEqual([[first.lat, first.lng]])
+  expect(L.polyline).not.toHaveBeenCalled()
+  const map = lastMap()
+  expect(map.setView).toHaveBeenCalledWith([first.lat, first.lng], 13)
+  const vehicle = vi.mocked(L.marker).mock.results[0]?.value as unknown as {
+    setLatLng: ReturnType<typeof vi.fn>
+  }
+  rerender(<RouteMap label="Mapa GPS" livePosition={next} />)
+
+  expect(vehicle.setLatLng).toHaveBeenLastCalledWith([next.lat, next.lng])
+  expect(map.setView).toHaveBeenCalledTimes(1)
   expect(L.map).toHaveBeenCalledTimes(1)
 })
 

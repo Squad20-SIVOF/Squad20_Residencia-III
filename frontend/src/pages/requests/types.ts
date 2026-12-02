@@ -1,5 +1,6 @@
 import type { Driver } from '@/pages/drivers/types'
 import type { Vehicle } from '@/pages/vehicles/types'
+import type { TripLocation } from '@/types/tripLocation'
 
 export type RequestSector = string
 
@@ -205,6 +206,7 @@ export interface TrackedTrip {
   destination: string
   status: TrackedTripStatus
   routePoints?: { lat: number; lng: number }[]
+  location?: TripLocation | null
   requesterName?: string
   requesterSector?: string
   category?: string
@@ -230,6 +232,7 @@ export interface TrackedTripResponse {
   flag_urgencia: boolean | null
   data_necessidade: string | null
   geometria: { type: 'LineString'; coordinates: [number, number][] } | null
+  localizacao?: TripLocation | null
   distancia_m: number | null
   duracao_s: number | null
 }

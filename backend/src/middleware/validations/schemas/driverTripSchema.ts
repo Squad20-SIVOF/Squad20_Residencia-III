@@ -22,5 +22,14 @@ export const driverTripCaptureSchema = z.union([
     })
     .strict(),
 ]);
+export const driverTripLocationSchema = z
+  .object({
+    latitude: z.number().min(-90).max(90),
+    longitude: z.number().min(-180).max(180),
+    precisao_m: z.number().min(0).max(10000),
+    medido_em: z.iso.datetime({ offset: true }),
+  })
+  .strict();
 export type DriverTripQuery = z.infer<typeof driverTripQuerySchema>;
 export type DriverTripCapture = z.infer<typeof driverTripCaptureSchema>;
+export type DriverTripLocation = z.infer<typeof driverTripLocationSchema>;
