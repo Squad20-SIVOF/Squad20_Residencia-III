@@ -52,6 +52,21 @@ test("sem par disponível falha antes de criar atendimento ou viagem", async () 
   );
 });
 
+test("aceite automático externo sem par disponível preserva o atendimento registrado", async () => {
+  query.mockResolvedValue({ rows: [] } as never);
+  await expect(
+    model.approveAutomatic("attendance", userId),
+  ).rejects.toMatchObject({ status: 409 });
+  expect(query.mock.calls[0]?.[0]).toBe(
+    "SELECT pg_advisory_xact_lock(2034, 30)",
+  );
+  expect(
+    query.mock.calls.some(([sql]) =>
+      /INSERT INTO|UPDATE atendimentos_svo/.test(String(sql)),
+    ),
+  ).toBe(false);
+});
+
 test("motorista sem acesso ao aplicativo não recebe despacho automático", async () => {
   jest
     .mocked(profiles.permissions)
@@ -143,4 +158,20 @@ test("criação interna aprova o primeiro par elegível e gera viagem na mesma o
     expect.stringContaining("INSERT INTO outbox_events"),
     ["Viagem", "trip", "ViagemSVOAgendada", expect.any(String)],
   );
+  query.mockClear();
+  await expect(
+    model.approveAutomatic("external-attendance", userId),
+  ).resolves.toMatchObject({ id: "trip", status: "Agendada" });
+  expect(query.mock.calls[0]?.[0]).toBe(
+    "SELECT pg_advisory_xact_lock(2034, 30)",
+  );
+  expect(query).toHaveBeenCalledWith(
+    expect.stringContaining("INSERT INTO viagens (atendimento_svo_id"),
+    ["external-attendance", "vehicle", "driver"],
+  );
+  expect(
+    query.mock.calls.some(([sql]) =>
+      String(sql).includes("WITH attendance AS"),
+    ),
+  ).toBe(false);
 });

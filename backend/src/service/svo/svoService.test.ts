@@ -6,6 +6,7 @@ jest.mock("../../models/svoModel", () => ({
   default: {
     create: jest.fn(),
     approve: jest.fn(),
+    approveAutomatic: jest.fn(),
     reject: jest.fn(),
     cancel: jest.fn(),
     list: jest.fn(),

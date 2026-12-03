@@ -120,6 +120,15 @@ const approve = async (id: string, body: unknown, userId?: string) => {
     model.approve(attendance.data, input.data, identity.data),
   );
 };
+const approveAutomatic = async (id: string, userId?: string) => {
+  const attendance = svoIdSchema.safeParse(id);
+  const identity = svoIdSchema.safeParse(userId);
+  if (!identity.success)
+    return { status: 401, message: "Autenticação necessária" };
+  if (!attendance.success)
+    return { status: 400, message: "Informe um atendimento válido" };
+  return execute(() => model.approveAutomatic(attendance.data, identity.data));
+};
 const reject = async (id: string, body: unknown, userId?: string) => {
   const attendance = svoIdSchema.safeParse(id);
   const identity = svoIdSchema.safeParse(userId);
@@ -160,6 +169,7 @@ const getDocument = async (id: string, tipo: string) => {
 export default {
   create,
   approve,
+  approveAutomatic,
   reject,
   cancel,
   list,

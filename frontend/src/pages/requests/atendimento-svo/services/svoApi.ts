@@ -105,6 +105,15 @@ export async function approveSvoAttendance(
   return message
 }
 
+export async function approveSvoAttendanceAutomatically(id: string) {
+  return (
+    await api<{ message: { id: string; status: string } }>(
+      `${path}/${encodeURIComponent(id)}/aprovar-automaticamente`,
+      { method: 'PATCH' },
+    )
+  ).message
+}
+
 export async function rejectSvoAttendance(id: string, motivo: string) {
   const { message } = await api<{ message: { id: string; status: string } }>(
     `${path}/${encodeURIComponent(id)}/recusar`,
