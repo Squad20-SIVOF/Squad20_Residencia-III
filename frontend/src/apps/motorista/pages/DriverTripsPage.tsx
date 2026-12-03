@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
-import { Link } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Card } from '@/components/Card'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
@@ -60,7 +60,9 @@ export function DriverTripsPage() {
                   {trip.km_inicial !== null && trip.km_final !== null && (
                     <p>{trip.km_final - trip.km_inicial} km percorridos</p>
                   )}
-                  <Link to={`/viagens/${trip.id}`}>Ver viagem</Link>
+                  <ButtonLink variant="secondary" to={`/viagens/${trip.id}`}>
+                    Ver viagem
+                  </ButtonLink>
                 </Card>
               </li>
             ))}

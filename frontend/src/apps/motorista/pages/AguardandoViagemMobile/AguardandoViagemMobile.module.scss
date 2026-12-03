@@ -101,7 +101,9 @@
 }
 
 .vehicleIdentification {
+  display: grid;
   flex-shrink: 0;
+  gap: $space-3;
   width: 100%;
   padding: $space-6 $space-6 calc($space-6 + env(safe-area-inset-bottom));
 }

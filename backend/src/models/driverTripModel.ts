@@ -96,6 +96,7 @@ const capture = (
   transaction(async (client) => {
     await authorizeTripActor(client, userId, true);
     const simulated = "simulada" in input;
+    const photoSkipped = "sem_foto" in input;
     if (
       simulated &&
       (process.env.ENABLE_PANEL_DEMO !== "true" ||
@@ -122,7 +123,7 @@ const capture = (
     const target = type === "inicio" ? "Em deslocamento" : "Finalizada";
     const previous = type === "inicio" ? "Agendada" : "Em andamento";
     const record = await client.query(
-      "SELECT km,foto,simulada FROM viagens_registros_painel WHERE viagem_id=$1 AND tipo=$2",
+      "SELECT km,foto,simulada,foto_pulada FROM viagens_registros_painel WHERE viagem_id=$1 AND tipo=$2",
       [id, type],
     );
     if (record.rows[0]) {
@@ -130,7 +131,8 @@ const capture = (
         trip.status === target &&
         record.rows[0].km === input.km &&
         record.rows[0].foto === photo &&
-        record.rows[0].simulada === simulated
+        record.rows[0].simulada === simulated &&
+        record.rows[0].foto_pulada === photoSkipped
       )
         return get(userId, id, client);
       throw new DomainError(
@@ -183,8 +185,8 @@ const capture = (
       [id, input.km],
     );
     await client.query(
-      "INSERT INTO viagens_registros_painel (viagem_id,usuario_id,tipo,km,foto,simulada) VALUES ($1,$2,$3,$4,$5,$6)",
-      [id, userId, type, input.km, photo, simulated],
+      "INSERT INTO viagens_registros_painel (viagem_id,usuario_id,tipo,km,foto,simulada,foto_pulada) VALUES ($1,$2,$3,$4,$5,$6,$7)",
+      [id, userId, type, input.km, photo, simulated, photoSkipped],
     );
     await client.query(
       "UPDATE veiculos SET quilometragem=$2,atualizado_em=NOW() WHERE id=$1",

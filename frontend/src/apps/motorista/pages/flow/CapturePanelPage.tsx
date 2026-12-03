@@ -44,6 +44,7 @@ export function CapturePanelPage() {
           tripId: trip.id,
           type,
           foto,
+          fotoDispensada: false,
           km: '',
           capturedAt: new Date().toISOString(),
         })
@@ -70,7 +71,7 @@ export function CapturePanelPage() {
         </p>
       ) : (
         <>
-          {draft && !draft.simulada && (
+          {draft && !draft.simulada && !draft.fotoDispensada && (
             <img
               src={draft.foto}
               className={styles.photo}
@@ -114,9 +115,24 @@ export function CapturePanelPage() {
               void choose(file)
             }}
           />
+          <Button
+            variant="secondary"
+            onClick={() =>
+              setCapture({
+                tripId: trip.id,
+                type,
+                foto: '',
+                fotoDispensada: true,
+                km: '',
+                capturedAt: new Date().toISOString(),
+              })
+            }
+          >
+            Continuar sem foto
+          </Button>
           <p>
-            Fotografe o hodômetro. A leitura da quilometragem será informada manualmente;
-            não há leitura automática nesta versão.
+            Se a câmera não estiver disponível, informe a quilometragem manualmente e
+            confirme o registro sem imagem na próxima etapa.
           </p>
           {error && (
             <p role="alert" className={styles.error}>

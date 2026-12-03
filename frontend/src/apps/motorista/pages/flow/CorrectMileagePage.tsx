@@ -1,10 +1,10 @@
+import { Delete } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useTripCapture } from '../../components/TripCaptureContext'
-import removeIcon from '../../assets/delete.svg'
 import styles from './DriverFlow.module.scss'
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete']
 export function CorrectMileagePage() {
@@ -18,21 +18,23 @@ export function CorrectMileagePage() {
   if (!draft)
     return (
       <section className={styles.content}>
-        <h1>Foto não disponível</h1>
+        <h1>Leitura não disponível</h1>
         <p>
-          A leitura não foi gravada. Ao recarregar a página é necessário fotografar
-          novamente.
+          A leitura não foi gravada. Retorne à etapa anterior para fotografar o painel ou
+          continuar sem foto.
         </p>
-        <Link to={`/viagens/${id}/${type}/painel`}>Fotografar painel</Link>
+        <Link to={`/viagens/${id}/${type}/painel`}>Voltar para o painel</Link>
       </section>
     )
   const valid = /^\d{1,10}$/.test(km) && Number(km) <= 2147483647
   return (
     <section className={styles.content}>
       <h1>Corrigir leitura</h1>
-      <p>Digite o valor exibido no hodômetro da foto.</p>
+      <p>Digite o valor exibido no hodômetro.</p>
       {draft.simulada ? (
         <p>Painel simulado · Informe uma leitura de teste.</p>
+      ) : draft.fotoDispensada ? (
+        <p>A leitura será registrada manualmente, sem foto do painel.</p>
       ) : (
         <img
           src={draft.foto}
@@ -61,7 +63,7 @@ export function CorrectMileagePage() {
           variant="secondary"
           onClick={() => navigate(`/viagens/${id}/${type}/painel`)}
         >
-          Fotografar novamente
+          {draft.fotoDispensada ? 'Adicionar foto (opcional)' : 'Fotografar novamente'}
         </Button>
       </div>
       <section className={styles.keypad} aria-label="Teclado numérico">
@@ -77,7 +79,7 @@ export function CorrectMileagePage() {
                 )
               }
             >
-              {key === 'delete' ? <img src={removeIcon} alt="" /> : key}
+              {key === 'delete' ? <Delete size={24} aria-hidden="true" /> : key}
             </button>
           ) : (
             <span key="spacer" />

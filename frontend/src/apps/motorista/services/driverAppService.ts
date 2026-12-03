@@ -18,15 +18,14 @@ export async function recordTripCapture(
   id: string,
   type: CaptureType,
   km: number,
-  foto: string,
-  simulada = false,
+  capture: { foto: string } | { simulada: true } | { sem_foto: true },
 ): Promise<DriverTrip> {
   return (
     await api<{ message: DriverTrip }>(
       `/motorista/viagens/${encodeURIComponent(id)}/${type === 'inicio' ? 'iniciar' : 'finalizar'}`,
       {
         method: 'POST',
-        body: JSON.stringify(simulada ? { km, simulada: true } : { km, foto }),
+        body: JSON.stringify({ km, ...capture }),
       },
     )
   ).message

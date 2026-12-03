@@ -18,6 +18,12 @@ export const driverTripCaptureSchema = z.union([
   z
     .object({
       km: z.number().int().min(0).max(2147483647),
+      sem_foto: z.literal(true),
+    })
+    .strict(),
+  z
+    .object({
+      km: z.number().int().min(0).max(2147483647),
       simulada: z.literal(true),
     })
     .strict(),

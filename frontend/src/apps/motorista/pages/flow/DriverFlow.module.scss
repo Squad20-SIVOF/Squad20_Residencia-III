@@ -126,6 +126,22 @@
   color: $color-text-muted;
   font-size: $font-size-small;
 }
+.noPhotoConfirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-2;
+  padding: $space-3;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background: $color-card;
+  line-height: 1.4;
+  input {
+    flex: 0 0 auto;
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.1rem;
+  }
+}
 .reading {
   font-size: 2rem;
   font-weight: 700;
@@ -136,16 +152,16 @@
   grid-template-columns: repeat(3, 1fr);
   gap: $space-2;
   button {
+    display: grid;
+    place-items: center;
     min-height: 3.5rem;
+    color: $color-text;
     font: inherit;
     font-size: 1.5rem;
     border: 1px solid $color-border;
     border-radius: $radius-md;
     background: $color-card;
     cursor: pointer;
-  }
-  img {
-    width: 1.5rem;
   }
 }
 input[type='file'] {
