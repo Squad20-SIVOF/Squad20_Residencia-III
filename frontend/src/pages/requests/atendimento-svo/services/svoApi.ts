@@ -33,6 +33,7 @@ interface SvoAttendanceDetails {
 }
 
 interface SvoAttendanceRow {
+  origem?: 'Interno' | 'Externo'
   id: string
   endereco_ocorrencia: string
   status: string
@@ -63,13 +64,27 @@ export async function createSvoAttendance(
     endereco_ocorrencia: string
     respostas_formulario: SvoFormResponses
     arquivos: { tipo: string; conteudo: string }[]
+    encaminhar_automaticamente?: boolean
   },
+  publicToken?: string,
 ) {
-  const { message } = await api<{ message: SvoAttendanceRow }>(path, {
-    method: 'POST',
-    body: JSON.stringify(input),
-  })
+  const { message } = await api<{ message: SvoAttendanceRow }>(
+    publicToken ? `/public/svo/${encodeURIComponent(publicToken)}` : path,
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  )
   return message
+}
+
+export async function createSvoPublicLink() {
+  return (
+    await api<{ message: { id: string; token: string; expiresAt: string } }>(
+      '/svo/links',
+      { method: 'POST' },
+    )
+  ).message
 }
 
 export async function getSvoAttendance(id: string) {
@@ -140,7 +155,8 @@ export async function listSvoRequests(
       categoria: 'SVO',
       solicitante_id: null,
       solicitante_nome: null,
-      setor_nome: 'SVO',
+      setor_nome:
+        row.origem === 'Externo' ? 'SVO · Solicitação externa' : 'SVO · Registro interno',
       flag_urgencia: false,
       data_necessidade: row.criado_em,
       origem: row.endereco_ocorrencia,

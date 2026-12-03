@@ -28,7 +28,11 @@ const fileFormats = [
   },
 ];
 
-const create = async (body: unknown, userId?: string) => {
+export const create = async (
+  body: unknown,
+  userId?: string,
+  save: typeof model.create = model.create,
+) => {
   const identity = svoIdSchema.safeParse(userId);
   if (!identity.success)
     return { status: 401, message: "Autenticação necessária" };
@@ -38,9 +42,13 @@ const create = async (body: unknown, userId?: string) => {
       status: 400,
       message: parsed.error.issues.map((issue) => issue.message).join("; "),
     };
+  if (parsed.data.encaminhar_automaticamente && parsed.data.atribuicao)
+    return {
+      status: 400,
+      message: "Escolha encaminhamento automático ou atribuição manual.",
+    };
   const { arquivos, ...input } = parsed.data;
-  if (!arquivos?.length)
-    return { status: 201, message: await model.create(input, identity.data) };
+  if (!arquivos?.length) return execute(() => save(input, identity.data), 201);
 
   const filenames = new Map(
     input.respostas_formulario?.documentos?.map(({ tipo, nome }) => [
@@ -48,7 +56,7 @@ const create = async (body: unknown, userId?: string) => {
       nome,
     ]),
   );
-  const stored = [];
+  const stored: { tipo: string; conteudo: string; mime: string }[] = [];
   const documentTypes = new Set<string>();
   for (const file of arquivos) {
     const name = filenames.get(file.tipo);
@@ -72,10 +80,7 @@ const create = async (body: unknown, userId?: string) => {
     documentTypes.add(file.tipo);
     stored.push({ ...file, mime: format.mime });
   }
-  return {
-    status: 201,
-    message: await model.create(input, identity.data, stored),
-  };
+  return execute(() => save(input, identity.data, stored), 201);
 };
 const list = async (query: unknown) => {
   const parsed = svoQuerySchema.safeParse(query);

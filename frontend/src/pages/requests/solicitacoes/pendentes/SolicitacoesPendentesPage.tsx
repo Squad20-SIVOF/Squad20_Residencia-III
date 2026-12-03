@@ -175,6 +175,7 @@ export default function SolicitacoesPendentesPage() {
           fields: isSvo
             ? [
                 ['Endereço da remoção', row.origem || 'Não informado'],
+                ['Origem do chamado', row.setor_nome || 'SVO'],
                 ['Status', row.status],
               ]
             : [
