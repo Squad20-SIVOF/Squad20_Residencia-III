@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { ButtonLink } from '@/components/ButtonLink'
 import { Alert } from '@/components/Alert'
 import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/Button'
@@ -227,19 +228,18 @@ export function RequestFormPage() {
 
   return (
     <div className={styles.page}>
-      <PageHeader
-        className={styles.header}
-        title="Solicitar Veículo"
-        breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
-        subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
-      />
-      {requestHistoryPath && (
-        <Link to={requestHistoryPath}>
-          {managesRequests
-            ? 'Ver solicitações pendentes'
-            : 'Acompanhar minhas solicitações'}
-        </Link>
-      )}
+      <div className={styles.header}>
+        <PageHeader
+          title="Solicitar Veículo"
+          breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
+          subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
+        />
+        {user.perfis?.includes('gestor_frota') && managesRequests && (
+          <ButtonLink variant="secondary" to="/viagens/solicitacoes">
+            Ver solicitações pendentes
+          </ButtonLink>
+        )}
+      </div>
 
       <RouteCard
         className={styles.route}

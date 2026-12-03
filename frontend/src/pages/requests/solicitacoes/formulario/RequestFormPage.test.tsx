@@ -7,6 +7,23 @@ import { AppRoutes } from '@/App'
 import { REDIRECT_DELAY_MS } from './RequestFormPage'
 import { createRequest } from '../../services/requestService'
 import { planRoute } from '../../services/routeService'
+import * as auth from '@/service/authService'
+
+test('administrador sem perfil de gestor não vê o atalho de solicitações pendentes', async () => {
+  const original = await auth.currentUser()
+  const spy = vi
+    .spyOn(auth, 'currentUser')
+    .mockResolvedValue({ ...original, perfis: ['administrador'] })
+  try {
+    renderAt('/viagens/solicitar')
+    await screen.findByRole('heading', { name: 'Solicitar Veículo' })
+    expect(
+      screen.queryByRole('link', { name: 'Ver solicitações pendentes' }),
+    ).not.toBeInTheDocument()
+  } finally {
+    spy.mockRestore()
+  }
+})
 
 // Expõe a URL atual para conferir redirecionamentos e navegações.
 function CurrentPath() {

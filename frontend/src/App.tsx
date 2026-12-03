@@ -128,6 +128,7 @@ function HomeRoute() {
 export function AppRoutes() {
   return (
     <Routes>
+      <Route path="/svo/externo/:token" element={<PublicSvoRequestPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/esqueci-minha-senha" element={<ForgotPasswordPage />} />
 
@@ -522,3 +523,4 @@ export function App() {
     </BrowserRouter>
   )
 }
+import { PublicSvoRequestPage } from '@/pages/requests/atendimento-svo/formulario/PublicSvoRequestPage'

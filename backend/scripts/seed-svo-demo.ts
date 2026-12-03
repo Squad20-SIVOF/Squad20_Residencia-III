@@ -7,7 +7,7 @@ async function main() {
   await pool.query(sql);
   const result = await pool.query(
     "SELECT placa, modelo, frota, exclusivo_svo FROM veiculos WHERE placa = ANY($1::text[]) ORDER BY placa",
-    [["SVO0A01", "SVO0A02", "SVO0A03"]],
+    [["SVO0B01", "SVO0B02", "SVO0B03"]],
   );
   console.table(result.rows);
 }

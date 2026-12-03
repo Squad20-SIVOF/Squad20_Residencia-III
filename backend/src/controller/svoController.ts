@@ -1,5 +1,6 @@
 import type { AuthenticatedRequest } from "../auth/session";
 import service from "../service/svo/svoService";
+import links from "../service/svo/svoPublicLinkService";
 import { createHandler, idFrom } from "../utils/controllerUtils";
 
 // Erros do PostgreSQL podem conter dados pessoais nos detalhes.
@@ -13,6 +14,10 @@ const handle = createHandler(
 );
 
 export default {
+  createLink: handle((req: AuthenticatedRequest) => links.create(req.user?.id)),
+  revokeLink: handle((req: AuthenticatedRequest) =>
+    links.remove(idFrom(req), req.user?.id),
+  ),
   create: handle((req: AuthenticatedRequest) =>
     service.create(req.body, req.user?.id),
   ),

@@ -6,6 +6,7 @@ export interface SessionUser {
   nome: string
   email: string
   permissoes: string[]
+  perfis?: string[]
   telefone?: string | null
   departamento?: string | null
   cargo?: string | null

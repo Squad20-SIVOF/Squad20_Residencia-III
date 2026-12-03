@@ -84,7 +84,16 @@ router.get("/me", authenticate, async (req, res) => {
       "SELECT id, nome, email, telefone, departamento, cargo, matricula, foto, senha_alterada_em, motorista_id FROM usuarios WHERE id = $1",
       [id],
     );
-    res.json({ ...rows[0], permissoes: await profileModel.permissions(id) });
+    const profiles = await pool.query<{ codigo: string }>(
+      `SELECT p.codigo FROM usuarios_perfis up JOIN perfis p ON p.id=up.perfil_id
+       WHERE up.usuario_id=$1`,
+      [id],
+    );
+    res.json({
+      ...rows[0],
+      perfis: profiles.rows.map((profile) => profile.codigo),
+      permissoes: await profileModel.permissions(id),
+    });
   } catch {
     res.status(500).json({ message: "Não foi possível consultar o usuário" });
   }

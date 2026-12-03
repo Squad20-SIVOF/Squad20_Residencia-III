@@ -17,6 +17,7 @@ import fuelRoutes from "./routes/fuelRoutes";
 import driverFuelRoutes from "./routes/driverFuelRoutes";
 import requestRoutes from "./routes/requestRoutes";
 import svoRoutes from "./routes/svoRoutes";
+import svoPublicRoutes from "./routes/svoPublicRoutes";
 import deathRoutes from "./routes/deathRoutes";
 import driverTripRoutes from "./routes/driverTripRoutes";
 import tripRoutes from "./routes/tripRoutes";
@@ -38,6 +39,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.use("/auth", authRoutes);
+app.use("/public/svo", svoPublicRoutes);
 
 app.use("/vehicles", authenticate, vehicleRoutes);
 app.use("/fornecedores", authenticate, fornecedorRoutes);

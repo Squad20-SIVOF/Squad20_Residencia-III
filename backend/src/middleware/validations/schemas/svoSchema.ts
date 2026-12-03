@@ -71,6 +71,10 @@ const formResponsesSchema = z.strictObject({
 
 export const svoAttendanceSchema = z
   .object({
+    encaminhar_automaticamente: z.boolean().optional(),
+    atribuicao: z
+      .strictObject({ veiculo_id: z.uuid(), motorista_id: z.uuid() })
+      .optional(),
     // null permite registrar rapidamente uma pessoa ainda não identificada.
     falecido_nome: z.string().trim().min(2).max(150).nullable(),
     solicitante_nome: z.string().trim().min(2).max(150),

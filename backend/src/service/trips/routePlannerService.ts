@@ -430,7 +430,9 @@ const searchAddresses = (body: unknown, userId?: string) =>
     const permissions = await profiles.permissions(zodUserId(userId));
     if (
       !permissions?.some((p) =>
-        ["solicitacoes:criar", "viagens:gerenciar"].includes(p),
+        ["solicitacoes:criar", "viagens:gerenciar", "svo:registrar"].includes(
+          p,
+        ),
       )
     )
       throw new DomainError(403, "Sem permissão para buscar endereços");
