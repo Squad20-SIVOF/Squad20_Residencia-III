@@ -23,11 +23,11 @@ const columns = `id, nome, cpf, cnh, categoria, telefone, email, foto,
   to_char(validade_cnh, 'YYYY-MM-DD') AS validade_cnh,
   motorista_coringa, frota, status, ativo, deletado_em, criado_em, atualizado_em,
   ARRAY(SELECT v.placa FROM motoristas_veiculos mv JOIN veiculos v ON v.id = mv.veiculo_id
-    WHERE mv.motorista_id = motoristas.id ORDER BY v.placa) AS veiculos`;
+    WHERE mv.motorista_id = motoristas.id AND v.deletado_em IS NULL ORDER BY v.placa) AS veiculos`;
 
 const getAllDrivers = async (): Promise<Driver[]> => {
   const result = await pool.query(
-    `SELECT ${columns} FROM motoristas ORDER BY nome, id`,
+    `SELECT ${columns} FROM motoristas WHERE deletado_em IS NULL ORDER BY nome, id`,
   );
   return result.rows;
 };

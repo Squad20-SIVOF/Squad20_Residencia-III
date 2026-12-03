@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { Car, Clock, Info } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
@@ -14,6 +14,7 @@ import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { listPendingRequests } from '@/pages/requests/services/requestApi'
 import {
   listSvoRequests,
@@ -126,6 +127,7 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
 export default function SolicitacoesPendentesPage() {
   const [params, setParams] = useSearchParams()
   const isSvo = params.get('tipo') === 'SVO'
+  const permissions = useOutletContext<AppLayoutContext | null>()?.user?.permissoes ?? []
   const statusParam = params.get('status')
   const status =
     SVO_STATUS_OPTIONS.find((option) => option.value === statusParam)?.value ??
@@ -224,7 +226,11 @@ export default function SolicitacoesPendentesPage() {
             ? 'Analise as novas solicitações e atribua veículos e motoristas.'
             : 'Consulte a situação dos atendimentos SVO.'
         }
-        breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
+        breadcrumb={
+          (!isSvo || permissions.includes('viagens:gerenciar')) && (
+            <BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>
+          )
+        }
       />
       {(isSvo || data) && (
         <div className={styles.filterBar}>

@@ -60,6 +60,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
         <div className={styles.formGrid}>
           <TextField
             label="Nome do fornecedor *"
+            placeholder="Ex.: Oficina Modelo Ltda."
             value={values.nome}
             maxLength={150}
             required
@@ -75,6 +76,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
           />
           <TextField
             label="CNPJ"
+            placeholder="Ex.: 00.000.000/0001-00"
             inputMode="numeric"
             maxLength={18}
             value={values.cnpj}
@@ -82,6 +84,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
           />
           <TextField
             label="Telefone"
+            placeholder="Ex.: (79) 99999-0000"
             inputMode="tel"
             maxLength={20}
             value={values.telefone}
@@ -89,6 +92,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
           />
           <TextField
             label="E-mail"
+            placeholder="Ex.: contato@example.com"
             type="email"
             maxLength={150}
             value={values.email}
@@ -96,6 +100,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
           />
           <TextField
             label="Referência do contrato"
+            placeholder="Ex.: Contrato nº 014/2026"
             maxLength={100}
             value={values.contrato_referencia}
             onChange={(contrato_referencia) =>
@@ -105,6 +110,7 @@ export function SupplierForm({ supplier, onCancel, onSave }: Props) {
           <TextField
             className={styles.fullWidth}
             label="Endereço"
+            placeholder="Ex.: Rua das Flores, 120, Centro, Aracaju/SE"
             maxLength={300}
             value={values.endereco}
             onChange={(endereco) => setValues((current) => ({ ...current, endereco }))}

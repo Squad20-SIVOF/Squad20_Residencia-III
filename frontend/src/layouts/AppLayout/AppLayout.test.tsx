@@ -113,6 +113,30 @@ test('gestor SVO entra direto na fila SVO e conserva o histórico próprio', asy
   expect(screen.getByRole('link', { name: 'Minhas solicitações' })).toBeVisible()
 })
 
+test('menu do administrador reúne os atalhos de viagens no Painel de Viagens', async () => {
+  await renderLayout(
+    makeUser([
+      'usuarios:gerenciar-perfis',
+      'viagens:gerenciar',
+      'solicitacoes:gerenciar',
+      'solicitacoes:criar',
+      'solicitacoes:ler-proprias',
+      'svo:ler',
+      'svo:registrar',
+      'svo:gerenciar',
+    ]),
+  )
+
+  expect(navLinks().map((link) => link.textContent)).toEqual([
+    'Início',
+    'Viagens',
+    'Relatórios',
+    'Configurações da frota',
+    'Perfil',
+    'Usuários e permissões',
+  ])
+})
+
 test('marca o item da rota atual como ativo', async () => {
   await renderLayout(makeUser(['veiculos:ler']), '/veiculos')
 

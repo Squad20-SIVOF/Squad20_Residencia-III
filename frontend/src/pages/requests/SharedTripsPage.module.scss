@@ -3,6 +3,7 @@
 .page {
   display: grid;
   gap: $space-4;
+  min-width: 0;
 }
 
 .toolbar,
@@ -13,7 +14,6 @@
   gap: $space-3;
 }
 
-.toolbar p,
 .cardHeading p,
 .request span,
 .routeSummary {
@@ -38,6 +38,7 @@
 
 .cardHeading h2 {
   margin: 0 0 $space-1;
+  color: $color-primary;
   font-size: $font-size-h2;
 }
 
@@ -55,6 +56,11 @@
   background: $color-surface;
   border: 1px solid $color-border-subtle;
   border-radius: $radius-md;
+  overflow-wrap: anywhere;
+
+  > a {
+    justify-self: start;
+  }
 }
 
 .metrics {
@@ -69,9 +75,11 @@
   padding: $space-3;
   border: 1px solid $color-border-subtle;
   border-radius: $radius-md;
+  background: $color-surface;
 }
 
 .metrics strong {
+  color: $color-heading;
   font-size: $font-size-h2;
 }
 
@@ -99,6 +107,8 @@
   padding: $space-2;
   border-inline-start: 3px solid $color-primary;
   background: $color-surface;
+  border-radius: $radius-md;
+  overflow-wrap: anywhere;
 }
 
 .stops span {
@@ -122,5 +132,18 @@
   .cardHeading {
     align-items: stretch;
     flex-direction: column;
+  }
+
+  .toolbar > :first-child,
+  .cardHeading > :last-child {
+    align-self: flex-start;
+  }
+
+  .stops li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions > button {
+    width: 100%;
   }
 }

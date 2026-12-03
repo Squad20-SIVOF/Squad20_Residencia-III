@@ -42,7 +42,8 @@ const columns = `
 
 const getAllVehicles = async () => {
   const result = await pool.query(
-    `SELECT ${columns}, foto IS NOT NULL AS tem_foto FROM veiculos ORDER BY modelo, id`,
+    `SELECT ${columns}, foto IS NOT NULL AS tem_foto
+     FROM veiculos WHERE deletado_em IS NULL ORDER BY modelo, id`,
   );
   return result.rows;
 };

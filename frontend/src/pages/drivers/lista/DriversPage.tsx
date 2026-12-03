@@ -6,6 +6,7 @@ import { ButtonLink } from '@/components/ButtonLink'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { TablePanel } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import headerStyles from '@/components/PageHeader/PageHeader.module.scss'
 import { Pagination } from '@/components/Pagination'
 import { StateMessage } from '@/components/StateMessage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -103,12 +104,12 @@ export function DriversPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.headerContainer}>
+      <div className={headerStyles.withAction}>
         <PageHeader
           title="Gerenciamento de Motoristas"
           subtitle="Motoristas cadastrados, vínculos com veículos e situação da CNH"
         />
-        <ButtonLink to="/motoristas/novo" className={styles.btnPrimary}>
+        <ButtonLink to="/motoristas/novo" className={headerStyles.primaryAction}>
           + Novo Motorista
         </ButtonLink>
       </div>

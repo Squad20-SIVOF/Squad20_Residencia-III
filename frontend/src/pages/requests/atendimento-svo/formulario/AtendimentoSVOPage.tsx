@@ -35,10 +35,13 @@ function readDocument(file: File): Promise<string> {
 export function AtendimentoSVOPage() {
   useDocumentTitle('Atendimento SVO')
   const navigate = useNavigate()
-  const canManage =
-    useOutletContext<AppLayoutContext | null>()?.user?.permissoes.includes(
-      'viagens:gerenciar',
-    )
+  const permissions = useOutletContext<AppLayoutContext | null>()?.user?.permissoes ?? []
+  const canManage = permissions.includes('viagens:gerenciar')
+  const backPath = canManage
+    ? '/viagens'
+    : permissions.includes('svo:ler')
+      ? '/viagens/solicitacoes?tipo=SVO'
+      : undefined
   const [stepIndex, setStepIndex] = useState(0)
   const [data, setData] = useState<Record<string, string>>({})
   const [files, setFiles] = useState<Record<string, File | undefined>>({})
@@ -166,9 +169,11 @@ export function AtendimentoSVOPage() {
         title="Atendimento SVO"
         subtitle="Preencha os dados da solicitação de remoção."
         breadcrumb={
-          canManage ? (
-            <BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>
-          ) : undefined
+          backPath && (
+            <BackLink to={backPath}>
+              {canManage ? 'Voltar para o Painel de Viagens' : 'Voltar para a fila SVO'}
+            </BackLink>
+          )
         }
       />
 
@@ -424,9 +429,11 @@ export function AtendimentoSVOPage() {
               Voltar
             </Button>
           ) : (
-            <ButtonLink variant="secondary" to="/viagens">
-              Cancelar
-            </ButtonLink>
+            backPath && (
+              <ButtonLink variant="secondary" to={backPath}>
+                Cancelar
+              </ButtonLink>
+            )
           )}
           <Button
             type="submit"

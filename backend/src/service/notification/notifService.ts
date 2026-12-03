@@ -24,9 +24,12 @@ const handleDuplicateKeyError = (cause: unknown) => {
   throw cause;
 };
 
-const getAllNotif = async (userId?: string) => {
+const getAllNotif = async (
+  userId?: string,
+  options?: { tripDecisionsOnly: boolean },
+) => {
   if (!userId) return error("Autenticação necessária", 401);
-  return success(await notifModel.getAllNotif(userId));
+  return success(await notifModel.getAllNotif(userId, options));
 };
 
 const getNotifById = async (id: string, userId?: string) => {

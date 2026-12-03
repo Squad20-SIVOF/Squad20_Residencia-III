@@ -1,14 +1,18 @@
 import { useCallback, useMemo, useState } from 'react'
+import { Badge } from '@/components/Badge'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { DataTable, TablePanel, type DataTableColumn } from '@/components/DataTable'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
+import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { PageHeader } from '@/components/PageHeader'
+import headerStyles from '@/components/PageHeader/PageHeader.module.scss'
 import { SelectField } from '@/components/SelectField'
 import { StateMessage } from '@/components/StateMessage'
 import { TextField } from '@/components/TextField'
-import { currentUser } from '@/service/authService'
+import { Toolbar } from '@/components/Toolbar'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { SupplierForm } from './SupplierForm'
@@ -26,17 +30,19 @@ export function SuppliersPage() {
   const [contract, setContract] = useState<ContractFilter>('todos')
   const [mutationError, setMutationError] = useState('')
   const [saving, setSaving] = useState(false)
-  const load = useCallback(async () => {
-    const user = await currentUser()
-    const canRead = user.permissoes.includes('fornecedores:ler')
-    const canManage = user.permissoes.includes('fornecedores:gerenciar')
-    return { canRead, canManage, rows: canRead ? await supplierService.list() : [] }
-  }, [])
+  const [page, setPage] = useState(1)
+  const permissions = useSessionUser()?.permissoes
+  const canRead = permissions?.includes('fornecedores:ler') === true
+  const canManage = permissions?.includes('fornecedores:gerenciar') === true
+  const load = useCallback(
+    () => (canRead ? supplierService.list() : Promise.resolve([])),
+    [canRead],
+  )
   const request = useAsync(load)
   const data = request.status === 'success' ? request.data : null
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR')
-    return (data?.rows ?? []).filter((row) => {
+    return (data ?? []).filter((row) => {
       const matchesContract = contract === 'todos' || row.tipo_contrato === contract
       const matchesSearch =
         !query ||
@@ -45,10 +51,17 @@ export function SuppliersPage() {
           .includes(query)
       return matchesContract && matchesSearch
     })
-  }, [contract, data?.rows, search])
+  }, [contract, data, search])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const visibleRows = filtered.slice(
+    (currentPage - 1) * TABLE_PAGE_SIZE,
+    currentPage * TABLE_PAGE_SIZE,
+  )
 
   async function save(input: SupplierInput) {
-    if (!data?.canManage || saving) return
+    if (!canManage || saving) return
     setSaving(true)
     setMutationError('')
     try {
@@ -67,7 +80,7 @@ export function SuppliersPage() {
   }
 
   async function remove() {
-    if (!deleting || !data?.canManage || saving) return
+    if (!deleting || !canManage || saving) return
     setSaving(true)
     setMutationError('')
     try {
@@ -88,6 +101,7 @@ export function SuppliersPage() {
     {
       key: 'name',
       header: 'Fornecedor',
+      minWidth: 10,
       isPrimary: true,
       isRowHeader: true,
       render: (row) => (
@@ -106,6 +120,7 @@ export function SuppliersPage() {
     {
       key: 'contact',
       header: 'Contato',
+      minWidth: 10,
       render: (row) => (
         <>
           <span>{row.telefone || '—'}</span>
@@ -116,23 +131,30 @@ export function SuppliersPage() {
     {
       key: 'state',
       header: 'Situação',
-      render: (row) => (row.ativo ? 'Ativo' : 'Inativo'),
+      render: (row) => (
+        <Badge variant={row.ativo ? 'success' : 'neutral'}>
+          {row.ativo ? 'Ativo' : 'Inativo'}
+        </Badge>
+      ),
     },
   ]
 
   if (request.status === 'loading')
-    return <LoadingState label="Carregando fornecedores" />
+    return <PageSkeleton layout="operationalList" label="Carregando fornecedores" />
   if (request.status === 'error') {
     return (
-      <StateMessage
-        variant="error"
-        title="Não foi possível carregar fornecedores"
-        description={request.error instanceof Error ? request.error.message : undefined}
-        action={<Button onClick={request.reload}>Tentar novamente</Button>}
-      />
+      <div className={styles.page}>
+        <PageHeader title="Fornecedores" />
+        <StateMessage
+          variant="error"
+          title="Não foi possível carregar fornecedores"
+          description={request.error instanceof Error ? request.error.message : undefined}
+          action={<Button onClick={request.reload}>Tentar novamente</Button>}
+        />
+      </div>
     )
   }
-  if (!data?.canRead) {
+  if (!canRead || !data) {
     return (
       <StateMessage
         variant="error"
@@ -144,17 +166,19 @@ export function SuppliersPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
+      <div className={headerStyles.withAction}>
         <PageHeader
           title="Fornecedores"
           subtitle="Consulte contratos e mantenha os contatos de prestadores da frota."
         />
-        {data.canManage && editing === undefined && (
-          <Button onClick={() => setEditing(null)}>Novo fornecedor</Button>
+        {canManage && editing === undefined && (
+          <Button className={headerStyles.primaryAction} onClick={() => setEditing(null)}>
+            + Novo fornecedor
+          </Button>
         )}
       </div>
       {mutationError && <Alert variant="danger">{mutationError}</Alert>}
-      {editing !== undefined && data.canManage && (
+      {editing !== undefined && canManage && (
         <SupplierForm
           supplier={editing}
           onCancel={() => setEditing(undefined)}
@@ -163,16 +187,18 @@ export function SuppliersPage() {
       )}
       {editing === undefined && (
         <>
-          <div className={styles.toolbar}>
+          <Toolbar label="Filtros de fornecedores">
             <TextField
-              className={styles.filter}
               label="Buscar fornecedor"
               type="search"
+              placeholder="Buscar nos registros..."
               value={search}
-              onChange={setSearch}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
             />
             <SelectField
-              className={styles.filter}
               label="Tipo de contrato"
               value={contract}
               options={[
@@ -184,44 +210,69 @@ export function SuppliersPage() {
                   }),
                 ),
               ]}
-              onChange={setContract}
+              onChange={(value) => {
+                setContract(value)
+                setPage(1)
+              }}
             />
-          </div>
-          {filtered.length === 0 ? (
-            <StateMessage
-              title={
-                data.rows.length
-                  ? 'Nenhum fornecedor encontrado'
-                  : 'Nenhum fornecedor cadastrado'
-              }
-              description={
-                data.rows.length
-                  ? 'Ajuste a busca ou o filtro.'
-                  : 'Cadastre fornecedores para associá-los aos veículos.'
-              }
-            />
-          ) : (
-            <DataTable
-              caption="Fornecedores cadastrados"
-              rows={filtered}
-              columns={columns}
-              getRowKey={(row) => row.id}
-              renderActions={
-                data.canManage
-                  ? (row) => (
-                      <div className={styles.actions}>
-                        <Button variant="secondary" onClick={() => setEditing(row)}>
-                          Editar
-                        </Button>
-                        <Button variant="danger" onClick={() => setDeleting(row)}>
-                          Remover
-                        </Button>
-                      </div>
-                    )
-                  : undefined
-              }
-            />
-          )}
+          </Toolbar>
+          <TablePanel
+            title="Fornecedores cadastrados"
+            recordCount={filtered.length}
+            footer={
+              <Pagination
+                itemLabel="fornecedores"
+                shownCount={visibleRows.length}
+                totalCount={filtered.length}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                hasPrevious={currentPage > 1}
+                hasNext={currentPage < totalPages}
+                onPrevious={() => setPage(currentPage - 1)}
+                onNext={() => setPage(currentPage + 1)}
+              />
+            }
+          >
+            {filtered.length === 0 ? (
+              <StateMessage
+                title={
+                  data.length
+                    ? 'Nenhum fornecedor encontrado'
+                    : 'Nenhum fornecedor cadastrado'
+                }
+                description={
+                  data.length
+                    ? 'Ajuste a busca ou o filtro.'
+                    : 'Cadastre fornecedores para associá-los aos veículos.'
+                }
+              />
+            ) : (
+              <DataTable
+                caption="Fornecedores cadastrados"
+                rows={visibleRows}
+                columns={columns}
+                getRowKey={(row) => row.id}
+                renderActions={
+                  canManage
+                    ? (row) => (
+                        <>
+                          <Button variant="secondary" onClick={() => setEditing(row)}>
+                            Editar
+                          </Button>
+                          <Button
+                            variant="danger-outline"
+                            data-table-destructive
+                            onClick={() => setDeleting(row)}
+                          >
+                            Remover
+                          </Button>
+                        </>
+                      )
+                    : undefined
+                }
+              />
+            )}
+          </TablePanel>
         </>
       )}
       <ConfirmDialog
