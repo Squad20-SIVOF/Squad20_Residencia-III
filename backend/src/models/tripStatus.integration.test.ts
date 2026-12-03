@@ -565,7 +565,7 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
   });
   it("contrato HTTP de detalhes, edição e cancelamento corresponde às ações da tela", async () => {
     await pool.query(
-      "UPDATE solicitacoes SET status='Pendente', solicitante_id=$1 WHERE id=$2",
+      "UPDATE solicitacoes SET status='Pendente', solicitante_id=$1, categoria='administrativa' WHERE id=$2",
       [driverUser, requestId],
     );
     await pool.query(
