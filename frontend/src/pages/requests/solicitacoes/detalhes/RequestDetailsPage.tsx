@@ -319,6 +319,7 @@ export function RequestDetailsPage() {
         subtitle={request ? `Solicitada em ${dateTime(request.criado_em)}` : undefined}
         breadcrumb={
           <BackLink
+            showWhenInSidebar={managesRequests}
             to={
               managesRequests ? '/viagens/solicitacoes' : '/viagens/minhas-solicitacoes'
             }

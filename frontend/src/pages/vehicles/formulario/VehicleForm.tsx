@@ -188,9 +188,11 @@ export function VehicleForm({ vehicle, onSave, onCancel, onBackToList }: Props) 
         className={styles.header}
         title={title}
         breadcrumb={
-          <BackLink to="/veiculos" onClick={onBackToList ?? onCancel}>
-            Voltar para Veículos
-          </BackLink>
+          onBackToList && (
+            <BackLink to="/veiculos" onClick={onBackToList}>
+              Voltar para Veículos
+            </BackLink>
+          )
         }
         subtitle={
           vehicle

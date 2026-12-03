@@ -64,7 +64,11 @@ export function SharedTripsPage() {
       <PageHeader
         title="Compartilhamento de viagens"
         subtitle="O sistema busca solicitações próximas no horário e na origem, calcula uma rota com paradas e estima a economia."
-        breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
+        breadcrumb={
+          <BackLink to="/viagens" showWhenInSidebar>
+            Voltar para o Painel de Viagens
+          </BackLink>
+        }
       />
       {result.status === 'error' && (
         <StateMessage

@@ -153,7 +153,7 @@ test('abre o formulário de Atendimento SVO pelo Painel de Viagens', async () =>
     screen.getByRole('textbox', { name: /Nome completo do solicitante/ }),
   ).toBeRequired()
 
-  await user.click(screen.getByRole('link', { name: /Voltar para o Painel de Viagens/ }))
+  await user.click(screen.getByRole('link', { name: 'Voltar para o Painel de Viagens' }))
   expect(await screen.findByRole('heading', { name: 'Painel de Viagens' })).toBeVisible()
 })
 
@@ -201,10 +201,9 @@ test('atendente SVO abre a fila e pode voltar a ela sem acessar o painel de viag
 
     await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
     await user.click(screen.getByRole('link', { name: 'Atendimento SVO' }))
-    expect(
-      await screen.findByRole('link', { name: 'Voltar para a fila SVO' }),
-    ).toBeVisible()
-    await user.click(screen.getByRole('link', { name: 'Cancelar' }))
+    const cancel = await screen.findByRole('link', { name: 'Cancelar' })
+    expect(screen.queryByText('Voltar para a fila SVO')).not.toBeInTheDocument()
+    await user.click(cancel)
     expect(await screen.findByRole('heading', queue)).toBeVisible()
   } finally {
     fetchMock.mockRestore()

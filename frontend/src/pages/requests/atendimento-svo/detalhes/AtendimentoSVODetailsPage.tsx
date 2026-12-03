@@ -112,6 +112,7 @@ export function AtendimentoSVODetailsPage() {
         breadcrumb={
           canManage || example ? (
             <BackLink
+              showWhenInSidebar={permissions.includes('viagens:gerenciar')}
               to={`/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`}
             >
               Voltar para solicitações SVO
