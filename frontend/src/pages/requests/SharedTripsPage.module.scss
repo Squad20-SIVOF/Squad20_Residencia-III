@@ -1,0 +1,126 @@
+@use '@/styles/tokens' as *;
+
+.page {
+  display: grid;
+  gap: $space-4;
+}
+
+.toolbar,
+.cardHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-3;
+}
+
+.toolbar p,
+.cardHeading p,
+.request span,
+.routeSummary {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.list {
+  display: grid;
+  gap: $space-3;
+}
+
+.card {
+  display: grid;
+  gap: $space-3;
+  padding: $space-4;
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.cardHeading h2 {
+  margin: 0 0 $space-1;
+  font-size: $font-size-h2;
+}
+
+.requests {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: $space-3;
+}
+
+.request {
+  display: grid;
+  align-content: start;
+  gap: $space-2;
+  padding: $space-3;
+  background: $color-surface;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: $space-2;
+}
+
+.metrics > div {
+  display: grid;
+  gap: $space-1;
+  padding: $space-3;
+  border: 1px solid $color-border-subtle;
+  border-radius: $radius-md;
+}
+
+.metrics strong {
+  font-size: $font-size-h2;
+}
+
+.metrics span {
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.routeSummary {
+  padding: $space-2 0;
+}
+
+.stops {
+  display: grid;
+  gap: $space-2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stops li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+  gap: $space-2;
+  padding: $space-2;
+  border-inline-start: 3px solid $color-primary;
+  background: $color-surface;
+}
+
+.stops span {
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.assignment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: $space-3;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 38rem) {
+  .toolbar,
+  .cardHeading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}

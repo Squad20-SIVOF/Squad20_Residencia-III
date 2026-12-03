@@ -74,9 +74,30 @@ const create = (input: RequestCreate, userId: string) =>
     )
       throw new DomainError(400, "O retorno deve ser posterior à saída");
     if (input.veiculo_preferencial_id) {
+      if (!input.data_retorno_prevista)
+        throw new DomainError(
+          400,
+          "Informe o retorno previsto para consultar a disponibilidade do veículo preferencial",
+        );
       const vehicle = await client.query<{ capacidade_maxima: number }>(
-        "SELECT capacidade_maxima FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
-        [input.veiculo_preferencial_id],
+        `SELECT capacidade_maxima FROM veiculos v
+         WHERE v.id=$1 AND v.ativo AND v.deletado_em IS NULL
+           AND v.status IN ('ativo', 'Disponível')
+           AND v.frota IS DISTINCT FROM 'SVO'
+           AND NOT COALESCE(v.exclusivo_svo, FALSE)
+           AND NOT EXISTS (
+             SELECT 1 FROM viagens t
+             WHERE t.veiculo_id=v.id AND t.saida_prevista IS NOT NULL
+               AND t.status NOT IN ('Cancelada', 'Finalizada')
+               AND tstzrange(t.saida_prevista,t.retorno_previsto,'[)') &&
+                   tstzrange($2::timestamptz,$3::timestamptz,'[)')
+           )
+         FOR SHARE OF v`,
+        [
+          input.veiculo_preferencial_id,
+          input.data_necessidade,
+          input.data_retorno_prevista,
+        ],
       );
       if (!vehicle.rows.length)
         throw new DomainError(400, "Veículo preferencial indisponível");
@@ -218,8 +239,8 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
     const trip = (
       await client.query(
         `INSERT INTO viagens
-    (solicitacao_id,veiculo_id,motorista_id,qtd_passageiros_obitos,saida_prevista,retorno_previsto)
-    VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+    (solicitacao_id,veiculo_id,motorista_id,qtd_passageiros_obitos,numero_passageiros,saida_prevista,retorno_previsto)
+    VALUES ($1,$2,$3,0,$4,$5,$6) RETURNING *`,
         [
           id,
           input.veiculo_id,
@@ -230,6 +251,10 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
         ],
       )
     ).rows[0];
+    await client.query(
+      "INSERT INTO viagem_solicitacoes(viagem_id,solicitacao_id) VALUES($1,$2) ON CONFLICT(solicitacao_id) DO NOTHING",
+      [trip.id, id],
+    );
     const updated = (
       await client.query(
         "UPDATE solicitacoes SET status='Agendada', data_retorno_prevista=$2, atualizado_em=NOW() WHERE id=$1 RETURNING *",

@@ -8,6 +8,7 @@ import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
 type GeocodedAddress = { latitude: number; longitude: number; label: string };
+type RouteCoordinate = { latitude: number; longitude: number };
 type PhotonResponse = {
   features: Array<{
     properties: Record<string, string>;
@@ -193,6 +194,62 @@ const calculate = async (
     throw new DomainError(
       422,
       "A rota calculada sai dos limites de Sergipe. Informe origem e destino dentro do estado.",
+    );
+  return route;
+};
+
+export const calculateSharedRoute = async (stops: RouteCoordinate[]) => {
+  if (stops.length < 2 || stops.length > 12)
+    throw new DomainError(
+      400,
+      "A rota compartilhada precisa ter de 2 a 12 paradas",
+    );
+  if (
+    stops.some(
+      ({ latitude, longitude }) =>
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        !isInsideSergipe(latitude, longitude),
+    )
+  )
+    throw new DomainError(422, "Todas as paradas precisam estar em Sergipe");
+  const base = ensureTrailingSlash(configuredUrl("ROUTING_ENGINE_URL"));
+  const coordinates = stops
+    .map(({ latitude, longitude }) => `${longitude},${latitude}`)
+    .join(";");
+  const url = new URL(`route/v1/driving/${coordinates}`, base);
+  url.searchParams.set("overview", "full");
+  url.searchParams.set("geometries", "geojson");
+  url.searchParams.set("steps", "false");
+  if (base.hostname === publicRouter) await waitForPublicRoutingSlot();
+  const response = await fetchJson<OsrmResponse>(
+    url,
+    "cálculo de rota compartilhada",
+  );
+  const route = response.routes?.[0];
+  if (response.code !== "Ok" || !route || route.geometry.coordinates.length < 2)
+    throw new DomainError(
+      422,
+      "Não foi possível calcular a rota compartilhada",
+    );
+  if (
+    !Number.isFinite(route.distance) ||
+    !Number.isFinite(route.duration) ||
+    route.distance <= 0 ||
+    route.duration <= 0
+  )
+    throw new DomainError(
+      502,
+      "O roteador retornou medidas inválidas para a rota compartilhada",
+    );
+  if (
+    route.geometry.coordinates.some(
+      ([longitude, latitude]) => !isInsideSergipe(latitude, longitude),
+    )
+  )
+    throw new DomainError(
+      422,
+      "A rota compartilhada sai dos limites de Sergipe",
     );
   return route;
 };

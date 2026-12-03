@@ -22,3 +22,8 @@ No celular conectado ao mesmo Wi-Fi do computador, abra:
 Use `hostname -I` no computador para consultar o IP da rede local.
 Mantenha o computador e os servidores ligados. A porta 5175 evita o conflito
 com outro projeto que utiliza a porta 5174 nesta máquina.
+
+## Backend e rotas em Docker
+
+O guia de [ambiente Docker local](infra/routing/README.md) explica como iniciar
+PostgreSQL e API para teste rápido, ou preparar OSRM com o mapa de Sergipe.

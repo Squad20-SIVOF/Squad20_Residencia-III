@@ -17,6 +17,17 @@ export interface RequestRecord {
   destino?: string | null
   setor_nome_legado?: string | null
   data_retorno_prevista?: string | null
+  numero_passageiros?: number | null
+  veiculo_preferencial_id?: string | null
+  viagem_compartilhada?: boolean
+  veiculo_preferencial?: {
+    id: string
+    marca: string | null
+    modelo: string
+    placa: string
+    capacidade_maxima: number
+    disponivel: boolean
+  } | null
   motivo_recusa?: string | null
 }
 export interface RequestDetails extends RequestRecord {

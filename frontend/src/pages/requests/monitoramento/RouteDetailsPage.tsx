@@ -143,6 +143,15 @@ export function RouteDetailsPage() {
                 ['Status', getTrackedTripStatusLabel(trip)],
               ]}
             />
+            {trip.stops && trip.stops.length > 0 && (
+              <InfoCard
+                title="Paradas da rota compartilhada"
+                rows={trip.stops.map((stop, index) => [
+                  `${index + 1}. ${stop.type === 'embarque' ? 'Embarque' : 'Desembarque'}`,
+                  stop.address,
+                ])}
+              />
+            )}
             <article>
               <h2>Veículo Atribuído</h2>
               {isAssigned ? (

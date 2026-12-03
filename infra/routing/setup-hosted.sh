@@ -4,7 +4,7 @@ set -euo pipefail
 routing_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 data_dir="$routing_dir/data"
 dataset="$data_dir/hosted"
-compose=(docker compose --project-name sivof-routing-hosted --profile local-geocoder
+compose=(docker compose --project-name sivof-routing-hosted --profile local-geocoder --profile local-routing
   --env-file "$routing_dir/.env" -f "$routing_dir/compose.yaml" -f "$routing_dir/compose.hosted.yaml")
 
 if [[ ! -f "$routing_dir/.env" ]]; then
@@ -70,5 +70,5 @@ else
 fi
 
 echo 'Iniciando o gateway HTTPS e os serviços. A primeira importação do Nominatim leva alguns minutos.'
-"${compose[@]}" up -d
+"${compose[@]}" up -d nominatim osrm caddy
 "${compose[@]}" ps

@@ -33,6 +33,12 @@
   height: $space-3;
 }
 
+.helper {
+  margin: -$space-2 0 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
 .status {
   display: flex;
   align-items: center;

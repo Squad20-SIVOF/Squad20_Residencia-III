@@ -28,6 +28,44 @@ export interface RequestValidationContext {
   vehicleCapacity?: number | undefined
 }
 
+export interface VehicleAvailabilityQuery {
+  departureAt: string
+  returnAt: string
+  passengers: number
+}
+
+/** Só consulta preferências quando há uma janela completa e uma lotação válida. */
+export function toVehicleAvailabilityQuery(
+  values: Pick<RequestFormValues, 'date' | 'departureTime' | 'returnTime' | 'passengers'>,
+): VehicleAvailabilityQuery | null {
+  const date = parseBrDate(values.date)
+  const departure = parseTime(values.departureTime)
+  const returnTime = parseTime(values.returnTime)
+  const passengers = Number(values.passengers)
+  if (
+    !date ||
+    departure === null ||
+    returnTime === null ||
+    returnTime <= departure ||
+    !/^\d+$/.test(values.passengers) ||
+    passengers < 1
+  )
+    return null
+
+  const toIso = (minutes: number) => {
+    const hour = String(Math.floor(minutes / 60)).padStart(2, '0')
+    const minute = String(minutes % 60).padStart(2, '0')
+    const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
+    return new Date(year, month - 1, day, Number(hour), Number(minute)).toISOString()
+  }
+
+  return {
+    departureAt: toIso(departure),
+    returnAt: toIso(returnTime),
+    passengers,
+  }
+}
+
 function toLocalDate(isoDate: string, minutes: number): Date {
   const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number)
   return new Date(year, month - 1, day, Math.floor(minutes / 60), minutes % 60)
@@ -68,6 +106,8 @@ export function validateRequestForm(
       errors.returnTime = 'O retorno deve ser depois do horário de saída.'
     }
   }
+  if (values.vehicleId && !values.returnTime)
+    errors.returnTime = 'Informe o retorno para verificar a disponibilidade do veículo.'
 
   const passengers = Number(values.passengers)
   if (!/^\d+$/.test(values.passengers) || passengers < 1) {

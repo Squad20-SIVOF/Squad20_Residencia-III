@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
@@ -8,7 +8,8 @@ import { BackLink } from '@/components/BackLink/BackLink'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
-import { useVehicles } from '@/pages/vehicles/hooks/useVehicles'
+import { getAvailableRequestVehicles } from '@/pages/vehicles/services/vehicleService'
+import type { Vehicle } from '@/pages/vehicles/types'
 import { RequestForm } from '../../components/RequestForm'
 import { RouteCard } from '../../components/RouteCard'
 import {
@@ -21,6 +22,7 @@ import { planRoute, type RoutePlan } from '../../services/routeService'
 import type { GeoPoint } from '../../utils/routeGeometry'
 import { canManageRequests } from '../../utils/requestPermissions'
 import type { RequestInput } from '../../types'
+import { toVehicleAvailabilityQuery } from '../../utils/requestRules'
 import styles from './RequestFormPage.module.scss'
 
 // Tempo para o aviso de envio ser lido (e anunciado) antes do redirecionamento.
@@ -54,15 +56,15 @@ export function RequestFormPage() {
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null)
   const [isPlanningRoute, setIsPlanningRoute] = useState(false)
   const [routeError, setRouteError] = useState('')
-  const vehiclesRequest = useVehicles(canSelectVehicle)
   const optionsRequest = useAsync(getRequestOptions)
-  // Só veículos disponíveis podem ser indicados como preferência.
-  const vehicles =
-    vehiclesRequest.status === 'success'
-      ? vehiclesRequest.data.filter((vehicle) => vehicle.status === 'ativo')
-      : []
+  const [availableVehicles, setAvailableVehicles] = useState<Vehicle[]>([])
+  const [vehicleAvailabilityStatus, setVehicleAvailabilityStatus] = useState<
+    'idle' | 'error' | 'loading' | 'success'
+  >('idle')
+  const [vehicleAvailabilityAttempt, setVehicleAvailabilityAttempt] = useState(0)
+  const [preferenceNotice, setPreferenceNotice] = useState('')
 
-  const form = useRequestForm(vehicles, async (input: RequestInput) => {
+  const form = useRequestForm(availableVehicles, async (input: RequestInput) => {
     if (!routePlan || new Date(routePlan.expiresAt).getTime() <= Date.now()) {
       setRoutePlan(null)
       throw new Error('Calcule a rota novamente antes de enviar a solicitação.')
@@ -70,6 +72,101 @@ export function RequestFormPage() {
     await createRequest(input, routePlan.id)
     setIsSent(true)
   })
+
+  const { date, departureTime, returnTime, passengers, vehicleId } = form.values
+  const { setField } = form
+  const vehicleIdRef = useRef(vehicleId)
+  const availabilityQuery = toVehicleAvailabilityQuery({
+    date,
+    departureTime,
+    returnTime,
+    passengers,
+  })
+  const availabilityKey = availabilityQuery
+    ? `${availabilityQuery.departureAt}|${availabilityQuery.returnAt}|${availabilityQuery.passengers}`
+    : ''
+  const [loadedAvailabilityKey, setLoadedAvailabilityKey] = useState('')
+  const displayedAvailabilityStatus = !availabilityQuery
+    ? 'idle'
+    : loadedAvailabilityKey !== availabilityKey
+      ? 'loading'
+      : vehicleAvailabilityStatus
+  const displayedVehicles =
+    loadedAvailabilityKey === availabilityKey ? availableVehicles : []
+  useEffect(() => {
+    if (!canSelectVehicle || !availabilityKey) {
+      return
+    }
+
+    let active = true
+    let inFlight = false
+
+    const refresh = async (attempt: number) => {
+      if (inFlight) return
+      inFlight = true
+      setVehicleAvailabilityStatus('loading')
+      try {
+        const query = toVehicleAvailabilityQuery({
+          date,
+          departureTime,
+          returnTime,
+          passengers,
+        })
+        if (!query) return
+        const vehicles = await getAvailableRequestVehicles(query)
+        if (active && attempt === vehicleAvailabilityAttempt) {
+          setAvailableVehicles(vehicles)
+          setLoadedAvailabilityKey(availabilityKey)
+          setVehicleAvailabilityStatus('success')
+          if (
+            vehicleIdRef.current &&
+            !vehicles.some((vehicle) => vehicle.id === vehicleIdRef.current)
+          ) {
+            vehicleIdRef.current = ''
+            setField('vehicleId', '')
+            setPreferenceNotice(
+              'O veículo escolhido deixou de estar disponível para esse período ou não comporta todos os passageiros. Escolha outra opção.',
+            )
+          } else setPreferenceNotice('')
+        }
+      } catch {
+        if (active && attempt === vehicleAvailabilityAttempt) {
+          setLoadedAvailabilityKey(availabilityKey)
+          setVehicleAvailabilityStatus('error')
+        }
+      } finally {
+        inFlight = false
+      }
+    }
+
+    const initialRefresh = window.setTimeout(
+      () => void refresh(vehicleAvailabilityAttempt),
+      250,
+    )
+    const poll = window.setInterval(
+      () => void refresh(vehicleAvailabilityAttempt),
+      30_000,
+    )
+    return () => {
+      active = false
+      window.clearTimeout(initialRefresh)
+      window.clearInterval(poll)
+    }
+  }, [
+    canSelectVehicle,
+    availabilityKey,
+    date,
+    departureTime,
+    returnTime,
+    passengers,
+    vehicleAvailabilityAttempt,
+    setField,
+  ])
+
+  const reloadVehicles = useCallback(
+    () => setVehicleAvailabilityAttempt((attempt) => attempt + 1),
+    [],
+  )
 
   async function calculateRoute() {
     setIsPlanningRoute(true)
@@ -98,11 +195,7 @@ export function RequestFormPage() {
     return () => clearTimeout(timer)
   }, [isSent, navigate, requestHistoryPath])
 
-  if (
-    !user ||
-    vehiclesRequest.status === 'loading' ||
-    optionsRequest.status === 'loading'
-  )
+  if (!user || optionsRequest.status === 'loading')
     return (
       <PageSkeleton layout="requestForm" label="Carregando dados da solicitação..." />
     )
@@ -156,16 +249,28 @@ export function RequestFormPage() {
         className={styles.form}
         form={form}
         sectors={sectors}
-        vehicles={vehicles}
+        vehicles={displayedVehicles}
         canSelectVehicle={canSelectVehicle}
-        vehiclesStatus={vehiclesRequest.status}
-        onReloadVehicles={vehiclesRequest.reload}
-        canSubmit={Boolean(routePlan) && optionsRequest.status === 'success'}
+        vehiclesStatus={displayedAvailabilityStatus}
+        onReloadVehicles={reloadVehicles}
+        onVehicleChange={(id) => {
+          vehicleIdRef.current = id
+          setField('vehicleId', id)
+        }}
+        canSubmit={
+          Boolean(routePlan) &&
+          optionsRequest.status === 'success' &&
+          (!form.values.vehicleId ||
+            (displayedAvailabilityStatus === 'success' &&
+              displayedVehicles.some((vehicle) => vehicle.id === form.values.vehicleId)))
+        }
         notice={
           isSent ? (
             <Alert variant="success">
               Solicitação enviada! Aguardando aprovação do gestor.
             </Alert>
+          ) : preferenceNotice ? (
+            <Alert variant="warning">{preferenceNotice}</Alert>
           ) : optionsRequest.status === 'error' ? (
             <Alert
               variant="warning"

@@ -38,12 +38,25 @@ export function DriverTripsPage() {
                 <Card>
                   <div className={styles.row}>
                     <strong>#{trip.id.slice(0, 8)}</strong>
-                    <Badge variant="info">{trip.status}</Badge>
+                    <div className={styles.row}>
+                      {(trip.paradas?.length ?? 0) > 2 && (
+                        <Badge variant="info">Rota compartilhada</Badge>
+                      )}
+                      <Badge variant="info">{trip.status}</Badge>
+                    </div>
                   </div>
                   <p>
                     {trip.modelo} · {trip.placa}
                   </p>
                   <p>{trip.categoria ?? 'Categoria não informada'}</p>
+                  {trip.origem && trip.destino && (
+                    <p>
+                      {trip.origem} → {trip.destino}
+                    </p>
+                  )}
+                  {trip.numero_passageiros != null && trip.numero_passageiros > 0 && (
+                    <p>{trip.numero_passageiros} passageiros</p>
+                  )}
                   {trip.km_inicial !== null && trip.km_final !== null && (
                     <p>{trip.km_final - trip.km_inicial} km percorridos</p>
                   )}

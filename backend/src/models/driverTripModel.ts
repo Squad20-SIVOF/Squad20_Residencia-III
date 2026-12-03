@@ -13,14 +13,17 @@ import type {
 
 const select = `SELECT v.id,v.veiculo_id,v.motorista_id,v.status,v.km_inicial,v.km_final,
   v.data_inicio,v.data_fim,v.criado_em,v.qtd_passageiros_obitos,
+  v.numero_passageiros,COALESCE(vr.paradas,'[]'::jsonb) AS paradas,
   c.placa,c.identificacao,c.modelo,c.quilometragem,c.tipo_combustivel,
-  COALESCE(s.origem,a.endereco_ocorrencia) AS origem,s.destino,
+  COALESCE(vr.paradas->0->>'endereco',s.origem,a.endereco_ocorrencia) AS origem,
+  COALESCE(vr.paradas->-1->>'endereco',s.destino) AS destino,
   COALESCE(s.categoria, CASE WHEN a.id IS NOT NULL THEN 'SVO' END) AS categoria,
   COALESCE(s.flag_urgencia, a.prioridade IN ('Urgente','Alta')) AS flag_urgencia,
   COALESCE(s.data_necessidade,a.criado_em) AS data_necessidade
   FROM viagens v JOIN veiculos c ON c.id=v.veiculo_id
   LEFT JOIN solicitacoes s ON s.id=v.solicitacao_id
   LEFT JOIN atendimentos_svo a ON a.id=v.atendimento_svo_id
+  LEFT JOIN viagens_rotas vr ON vr.viagem_id=v.id
   JOIN usuarios u ON u.motorista_id=v.motorista_id
   JOIN motoristas m ON m.id=u.motorista_id
   WHERE u.id=$1 AND u.ativo AND u.deletado_em IS NULL AND m.ativo AND m.deletado_em IS NULL`;

@@ -8,12 +8,17 @@ import { fleetSchema } from "../src/middleware/validations/schemas/fleetSchema";
 import { vehicleSchema } from "../src/middleware/validations/schemas/vehicleSchema";
 import { pool } from "../src/db";
 
-const importedDriverSchema = driverSchema.extend({
-  frota: fleetSchema,
-  ativo: z.boolean(),
-  motorista_coringa: z.boolean(),
-  veiculos: z.array(z.string().trim().toUpperCase().min(1).max(10)),
-});
+const importedDriverSchema = driverSchema
+  .extend({
+    frota: fleetSchema.nullable(),
+    ativo: z.boolean(),
+    motorista_coringa: z.boolean(),
+    veiculos: z.array(z.string().trim().toUpperCase().min(1).max(10)),
+  })
+  .refine((driver) => driver.motorista_coringa || driver.frota !== null, {
+    message: "Informe uma frota para motoristas que não são coringas.",
+    path: ["frota"],
+  });
 
 const importDocumentSchema = z
   .object({

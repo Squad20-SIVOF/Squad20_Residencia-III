@@ -47,6 +47,31 @@ const getAllVehicles = async () => {
   return result.rows;
 };
 
+const getAvailableForPeriod = async (
+  start: string,
+  end: string,
+  passengers: number,
+) => {
+  const result = await pool.query(
+    `SELECT ${columns}, foto IS NOT NULL AS tem_foto FROM veiculos v
+     WHERE v.ativo AND v.deletado_em IS NULL
+       AND v.status IN ('ativo', 'Disponível')
+       AND v.frota IS DISTINCT FROM 'SVO'
+       AND NOT COALESCE(v.exclusivo_svo, FALSE)
+       AND v.capacidade_maxima >= $3
+       AND NOT EXISTS (
+         SELECT 1 FROM viagens t
+         WHERE t.veiculo_id = v.id AND t.saida_prevista IS NOT NULL
+           AND t.status NOT IN ('Cancelada', 'Finalizada')
+           AND tstzrange(t.saida_prevista, t.retorno_previsto, '[)') &&
+               tstzrange($1::timestamptz, $2::timestamptz, '[)')
+       )
+     ORDER BY v.modelo, v.id`,
+    [start, end, passengers],
+  );
+  return result.rows;
+};
+
 const getVehicleById = async (id: string, includePhoto = false) => {
   const result = await pool.query(
     `SELECT ${columns}${includePhoto ? ", foto" : ""} FROM veiculos WHERE id = $1`,
@@ -158,6 +183,7 @@ const getVehicleTrips = async (id: string) => {
 export default {
   getVehicleTrips,
   getAllVehicles,
+  getAvailableForPeriod,
   getVehicleById,
   getNearMaintance,
   createVehicle,

@@ -1,4 +1,93 @@
 services:
+  db:
+    image: postgres:17.9-alpine
+    container_name: sivof-local-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sivof_dev
+      POSTGRES_USER: sivof
+      POSTGRES_PASSWORD: sivof_local_only
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - sivof-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sivof -d sivof_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+    image: sivof-backend:local
+    container_name: sivof-local-migrate
+    environment:
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+    command:
+      [
+        "./node_modules/.bin/node-pg-migrate",
+        "-j",
+        "sql",
+        "-m",
+        "migrations",
+        "up",
+        "--check-order=false",
+      ]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    image: sivof-backend:local
+    container_name: sivof-local-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5175
+      GEOCODING_BASE_URL: ${GEOCODING_BASE_URL:-https://nominatim.openstreetmap.org}
+      PHOTON_BASE_URL: ${PHOTON_BASE_URL:-https://photon.komoot.io/api/}
+      ROUTING_ENGINE_URL: ${ROUTING_ENGINE_URL:-https://router.project-osrm.org}
+      ROUTING_TIMEOUT_MS: 8000
+      ROUTING_USER_AGENT: SIVOF/1.0 (local development)
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  tools:
+    profiles: ["tools"]
+    build:
+      context: ../../backend
+      dockerfile: Dockerfile
+      target: tools
+    image: sivof-backend-tools:local
+    environment:
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrador local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   nominatim:
     profiles: ["local-geocoder"]
     image: mediagis/nominatim:5.3
@@ -27,6 +116,7 @@ services:
     shm_size: 256mb
 
   osrm:
+    profiles: ["local-routing"]
     image: ghcr.io/project-osrm/osrm-backend:latest
     container_name: sivof-osrm
     restart: unless-stopped
@@ -40,5 +130,6 @@ services:
       - ./data:/data:ro
 
 volumes:
+  sivof-db-data:
   nominatim-data:
   nominatim-flatnode:

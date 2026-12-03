@@ -1,6 +1,7 @@
 import { currentUser } from '@/service/authService'
 import { api } from '@/service/api'
 import type { Vehicle, VehicleDetails, VehicleResponse, VehicleStatus } from '../types'
+import type { VehicleAvailabilityQuery } from '@/pages/requests/utils/requestRules'
 
 const toVehicle = (row: VehicleResponse): Vehicle => ({
   id: row.id,
@@ -31,6 +32,18 @@ const toVehicle = (row: VehicleResponse): Vehicle => ({
 })
 export async function getVehicles(): Promise<Vehicle[]> {
   return (await api<{ message: VehicleResponse[] }>('/vehicles')).message.map(toVehicle)
+}
+export async function getAvailableRequestVehicles(
+  query: VehicleAvailabilityQuery,
+): Promise<Vehicle[]> {
+  const params = new URLSearchParams({
+    saida: query.departureAt,
+    retorno: query.returnAt,
+    passageiros: String(query.passengers),
+  })
+  return (
+    await api<{ message: VehicleResponse[] }>(`/vehicles/disponiveis?${params}`)
+  ).message.map(toVehicle)
 }
 export async function getVehicleDetails(id: string): Promise<VehicleDetails> {
   const row = (

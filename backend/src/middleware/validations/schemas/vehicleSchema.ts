@@ -61,6 +61,17 @@ export const vehicleSchema = z
   });
 
 export const vehicleIdSchema = z.string().uuid("ID inválido");
+export const vehicleAvailabilityQuerySchema = z
+  .object({
+    saida: z.iso.datetime({ offset: true }),
+    retorno: z.iso.datetime({ offset: true }),
+    passageiros: z.coerce.number().int().min(1).max(100),
+  })
+  .strict()
+  .refine((query) => new Date(query.retorno) > new Date(query.saida), {
+    message: "O retorno deve ser posterior à saída",
+    path: ["retorno"],
+  });
 export type VehicleInput = z.infer<typeof vehicleSchema>;
 
 export default vehicleSchema;

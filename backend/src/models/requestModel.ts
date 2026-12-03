@@ -108,14 +108,45 @@ const get = async (id: string, scope: RequestScope) => {
   const { rows } = await pool.query(
     `SELECT s.*, u.nome AS solicitante_nome,
        COALESCE(request_sector.nome, s.setor_nome_legado, user_sector.nome) AS setor_nome,
+       EXISTS (
+         SELECT 1 FROM viagem_solicitacoes vs
+         WHERE vs.solicitacao_id=s.id
+           AND (SELECT COUNT(*) FROM viagem_solicitacoes group_members
+                WHERE group_members.viagem_id=vs.viagem_id)>1
+       ) AS viagem_compartilhada,
+       (SELECT jsonb_build_object(
+         'id', preferred.id,
+         'marca', preferred.marca,
+         'modelo', preferred.modelo,
+         'placa', preferred.placa,
+         'capacidade_maxima', preferred.capacidade_maxima,
+         'disponivel', preferred.ativo AND preferred.deletado_em IS NULL
+           AND preferred.status IN ('ativo', 'Disponível')
+           AND preferred.frota IS DISTINCT FROM 'SVO'
+           AND NOT COALESCE(preferred.exclusivo_svo, FALSE)
+           AND s.data_retorno_prevista IS NOT NULL
+           AND NOT EXISTS (
+             SELECT 1 FROM viagens reserved
+             WHERE reserved.veiculo_id = preferred.id
+               AND reserved.solicitacao_id IS DISTINCT FROM s.id
+               AND reserved.saida_prevista IS NOT NULL
+               AND reserved.status NOT IN ('Cancelada', 'Finalizada')
+               AND tstzrange(reserved.saida_prevista,reserved.retorno_previsto,'[)') &&
+                   tstzrange(s.data_necessidade,s.data_retorno_prevista,'[)')
+           )
+       ) FROM veiculos preferred WHERE preferred.id = s.veiculo_preferencial_id)
+         AS veiculo_preferencial,
        (SELECT jsonb_build_object(
          'origem_resolvida', r.origem_resolvida,
          'destino_resolvido', r.destino_resolvido,
-         'geometria', r.geometria,
-         'distancia_m', r.distancia_m,
-         'duracao_s', r.duracao_s,
+         'geometria', COALESCE(shared_route.geometria,r.geometria),
+         'distancia_m', COALESCE(shared_route.distancia_m,r.distancia_m),
+         'duracao_s', COALESCE(shared_route.duracao_s,r.duracao_s),
          'provedor', r.provedor
-       ) FROM solicitacao_rotas r WHERE r.solicitacao_id = s.id) AS rota,
+       ) FROM solicitacao_rotas r
+       LEFT JOIN viagem_solicitacoes vs ON vs.solicitacao_id=s.id
+       LEFT JOIN viagens_rotas shared_route ON shared_route.viagem_id=vs.viagem_id
+       WHERE r.solicitacao_id = s.id) AS rota,
        (SELECT jsonb_build_object(
          'status', v.status,
          'atualizado_em', COALESCE(v.atualizado_em, v.criado_em),
@@ -126,7 +157,10 @@ const get = async (id: string, scope: RequestScope) => {
        FROM viagens v
        LEFT JOIN veiculos c ON c.id = v.veiculo_id
        LEFT JOIN motoristas m ON m.id = v.motorista_id
-       WHERE v.solicitacao_id = s.id
+       WHERE v.solicitacao_id = s.id OR EXISTS (
+         SELECT 1 FROM viagem_solicitacoes vs
+         WHERE vs.viagem_id=v.id AND vs.solicitacao_id=s.id
+       )
        ORDER BY v.criado_em DESC NULLS LAST, v.id DESC LIMIT 1) AS viagem,
        COALESCE((SELECT jsonb_agg(h ORDER BY h.data_hora, h.id)
          FROM historico_status_solicitacao h WHERE h.solicitacao_id = s.id), '[]'::jsonb) AS historico
@@ -144,6 +178,7 @@ const get = async (id: string, scope: RequestScope) => {
       rows[0].solicitante_id === scope.userId && rows[0].status === "Pendente",
     pode_cancelar:
       scope.manager &&
+      !rows[0].viagem_compartilhada &&
       ["Pendente", "Aprovada", "Agendada"].includes(rows[0].status),
   };
 };
@@ -215,8 +250,19 @@ const cancel = (id: string, motivo: string, scope: RequestScope) =>
     const request = await lock(client, id, scope);
     if (!["Pendente", "Aprovada", "Agendada"].includes(request.status))
       throw new RequestError(409, "O status atual não permite cancelamento");
+    const grouped = await client.query(
+      `SELECT vs.viagem_id FROM viagem_solicitacoes vs
+       WHERE vs.solicitacao_id=$1 GROUP BY vs.viagem_id
+       HAVING COUNT(*)>1 LIMIT 1`,
+      [id],
+    );
+    if (grouped.rows.length)
+      throw new RequestError(
+        409,
+        "Esta solicitação faz parte de uma viagem compartilhada; o gestor precisa replanejar o grupo inteiro",
+      );
     const trips = await client.query<{ id: string; status: string }>(
-      "SELECT id, status FROM viagens WHERE solicitacao_id = $1 ORDER BY id FOR UPDATE",
+      `SELECT id,status FROM viagens WHERE solicitacao_id=$1 ORDER BY id FOR UPDATE`,
       [id],
     );
     if (

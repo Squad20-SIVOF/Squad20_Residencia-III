@@ -22,8 +22,9 @@ export interface RequestFormProps {
   /** Veículos disponíveis para o campo "Veículo preferencial". */
   vehicles: Vehicle[]
   canSelectVehicle?: boolean
-  vehiclesStatus: 'error' | 'success'
+  vehiclesStatus: 'idle' | 'error' | 'loading' | 'success'
   onReloadVehicles: () => void
+  onVehicleChange: (vehicleId: string) => void
   canSubmit?: boolean
   /** Aviso exibido acima dos campos (ex.: confirmação de envio). */
   notice?: ReactNode
@@ -38,6 +39,7 @@ export function RequestForm({
   canSelectVehicle = true,
   vehiclesStatus,
   onReloadVehicles,
+  onVehicleChange,
   canSubmit = true,
   notice,
   className,
@@ -50,7 +52,7 @@ export function RequestForm({
   const vehicleOptions: SelectOption<string>[] = [
     ...vehicles.map((vehicle) => ({
       value: vehicle.id,
-      label: `${vehicle.model} · ${vehicle.plate} (até ${vehicle.maxCapacity} passageiros)`,
+      label: `${vehicle.model} · ${vehicle.plate} (${vehicle.maxCapacity} lugares; ${Math.max(0, vehicle.maxCapacity - Number(values.passengers || 0))} livres após este grupo)`,
     })),
   ]
 
@@ -136,10 +138,36 @@ export function RequestForm({
               label="Veículo preferencial"
               value={values.vehicleId}
               options={vehicleOptions}
-              placeholder="Selecione..."
-              onChange={(value) => setField('vehicleId', value)}
+              placeholder={
+                vehiclesStatus === 'idle'
+                  ? 'Informe saída, retorno e passageiros'
+                  : vehiclesStatus === 'loading'
+                    ? 'Atualizando disponibilidade...'
+                    : vehiclesStatus === 'error'
+                      ? 'Disponibilidade indisponível'
+                      : 'Selecione...'
+              }
+              onChange={onVehicleChange}
               errorMessage={errors.vehicleId}
+              disabled={vehiclesStatus !== 'success'}
             />
+            {vehiclesStatus === 'idle' && (
+              <p className={styles.helper}>
+                Informe saída, retorno e passageiros para consultar veículos livres no
+                período.
+              </p>
+            )}
+            {vehiclesStatus === 'success' && vehicles.length === 0 && (
+              <p className={styles.helper}>
+                Nenhum veículo com capacidade e disponibilidade para esse período.
+              </p>
+            )}
+            {vehiclesStatus === 'success' && vehicles.length > 0 && (
+              <p className={styles.helper}>
+                Disponibilidade atualizada periodicamente. A preferência não reserva o
+                veículo; o gestor confirma ao agendar.
+              </p>
+            )}
             {vehiclesStatus === 'error' && (
               <Alert
                 variant="warning"

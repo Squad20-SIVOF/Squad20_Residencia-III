@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Vehicle } from '@/pages/vehicles/types'
 import type { RequestFormErrors, RequestFormValues, RequestInput } from '../types'
@@ -36,19 +36,22 @@ export function useRequestForm(
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function setField<TKey extends keyof RequestFormValues>(
-    field: TKey,
-    value: RequestFormValues[TKey],
-  ) {
-    setValues((current) => ({ ...current, [field]: value }))
-    // Trocar o veículo muda a lotação máxima, que é validada no campo de passageiros.
-    setErrors((current) => ({
-      ...current,
-      [field]: undefined,
-      ...(field === 'vehicleId' ? { passengers: undefined } : {}),
-    }))
-    setSubmitError(null)
-  }
+  const setField = useCallback(
+    <TKey extends keyof RequestFormValues>(
+      field: TKey,
+      value: RequestFormValues[TKey],
+    ) => {
+      setValues((current) => ({ ...current, [field]: value }))
+      // Trocar o veículo muda a lotação máxima, que é validada no campo de passageiros.
+      setErrors((current) => ({
+        ...current,
+        [field]: undefined,
+        ...(field === 'vehicleId' ? { passengers: undefined } : {}),
+      }))
+      setSubmitError(null)
+    },
+    [],
+  )
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

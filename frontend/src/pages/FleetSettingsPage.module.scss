@@ -1,0 +1,56 @@
+@use '@/styles/tokens' as *;
+
+.page {
+  display: grid;
+  gap: $space-4;
+  width: min(100%, 70rem);
+  margin-inline: auto;
+}
+
+.form {
+  display: grid;
+  gap: $space-4;
+}
+
+.section {
+  display: grid;
+  gap: $space-3;
+  padding: $space-4;
+  background: $color-card;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+}
+
+.sectionHeading {
+  h2,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: $font-size-h2;
+  }
+
+  p {
+    margin-top: $space-1;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: $space-3;
+}
+
+.help {
+  margin: 0;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}

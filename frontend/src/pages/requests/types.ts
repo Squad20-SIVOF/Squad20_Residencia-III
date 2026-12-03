@@ -160,6 +160,13 @@ export interface AssignmentRequestSummary {
   destination: string | null
   cargo: string | null
   stops: string[] | null
+  passengers?: number | null
+  preferredVehicle?: {
+    model: string
+    plate: string
+    capacity: number
+    available: boolean
+  } | null
 }
 
 export interface TripAssignment {
@@ -214,6 +221,7 @@ export interface TrackedTrip {
   requestedAt?: string | null
   distanceMeters?: number | null
   durationSeconds?: number | null
+  stops?: { type: 'embarque' | 'desembarque'; address: string }[]
   delayMinutes?: number
 }
 
@@ -235,4 +243,5 @@ export interface TrackedTripResponse {
   localizacao?: TripLocation | null
   distancia_m: number | null
   duracao_s: number | null
+  paradas?: { tipo: 'embarque' | 'desembarque'; endereco: string }[] | null
 }

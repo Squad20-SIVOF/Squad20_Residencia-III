@@ -48,8 +48,10 @@ if ($LASTEXITCODE -ne 0) { throw "Falha no osrm-partition." }
 docker run --rm -t -v $mount $osrmImage osrm-customize /data/sergipe.osrm
 if ($LASTEXITCODE -ne 0) { throw "Falha no osrm-customize." }
 
-Write-Host "Iniciando Nominatim e OSRM. A primeira importacao do Nominatim pode demorar bastante."
-docker compose -f $composeFile up -d
+Write-Host "Iniciando banco, API e OSRM local..."
+$env:ROUTING_ENGINE_URL = "http://osrm:5000"
+docker compose --profile local-routing -f $composeFile up -d --build
 if ($LASTEXITCODE -ne 0) { throw "Falha ao iniciar os servicos de roteamento." }
+$env:ROUTING_ENGINE_URL = $null
 
-Write-Host "Setup iniciado. Confira o progresso com: docker compose -f infra/routing/compose.yaml logs -f nominatim"
+Write-Host "Setup iniciado. Confira os serviços com: docker compose --profile local-routing -f infra/routing/compose.yaml ps"
