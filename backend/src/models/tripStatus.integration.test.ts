@@ -14,6 +14,7 @@ const describeDatabase = url ? describe : describe.skip;
 const manager = "10000000-0000-4000-8000-000000000001";
 const driverUser = "10000000-0000-4000-8000-000000000002";
 const otherUser = "10000000-0000-4000-8000-000000000003";
+const attendant = "10000000-0000-4000-8000-000000000004";
 const driverId = "20000000-0000-4000-8000-000000000001";
 const vehicleId = "30000000-0000-4000-8000-000000000001";
 const tripId = "40000000-0000-4000-8000-000000000001";
@@ -94,9 +95,10 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     await pool.query(
       `INSERT INTO usuarios (id,nome,email,motorista_id) VALUES
       ($1,'Gestor teste','gestor@test.local',NULL),
-      ($2,'Motorista teste','motorista@test.local',$4),
-      ($3,'Outro usuário','outro@test.local',NULL)`,
-      [manager, driverUser, otherUser, driverId],
+      ($2,'Motorista teste','motorista@test.local',$5),
+      ($3,'Outro usuário','outro@test.local',NULL),
+      ($4,'Atendente SVO','atendente-svo@test.local',NULL)`,
+      [manager, driverUser, otherUser, attendant, driverId],
     );
     await pool.query(
       "INSERT INTO usuarios_perfis (usuario_id,perfil_id) SELECT $1,id FROM perfis WHERE codigo='motorista'",
@@ -105,6 +107,10 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     await pool.query(
       "INSERT INTO usuarios_perfis (usuario_id,perfil_id) SELECT $1,id FROM perfis WHERE codigo='gestor_frota'",
       [manager],
+    );
+    await pool.query(
+      "INSERT INTO usuarios_perfis (usuario_id,perfil_id) SELECT $1,id FROM perfis WHERE codigo='atendente_svo'",
+      [attendant],
     );
     await pool.query(
       "INSERT INTO usuarios_perfis (usuario_id,perfil_id) SELECT $1,id FROM perfis WHERE codigo='motorista'",
@@ -663,7 +669,7 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
   registerSvoWorkflowCases({
     pool: () => pool,
     base: () => new URL(base).origin,
-    manager,
+    attendant,
     driver: driverId,
     driverUser,
     vehicle: vehicleId,
