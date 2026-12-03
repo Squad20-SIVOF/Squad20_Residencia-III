@@ -136,11 +136,44 @@ test('gestor SVO vê apenas a fila SVO e o mapa no painel', async () => {
     await screen.findByRole('region', { name: 'Solicitações SVO Pendentes' }),
   ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Abrir mapa de rotas' })).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Gerenciar compartilhamentos' })).toBeNull()
   expect(
     screen.queryByRole('region', { name: 'Solicitações de Viagens Pendentes' }),
   ).toBeNull()
   expect(
     vi.mocked(api).mock.calls.some(([path]) => path.startsWith('/solicitacoes?')),
+  ).toBe(false)
+})
+
+test('gestor de frota tem as ações de viagens do administrador com apenas a fila institucional', async () => {
+  const user = {
+    id: 'gestor-frota',
+    nome: 'Gestor de Frota',
+    email: 'gestor@example.invalid',
+    permissoes: ['viagens:gerenciar', 'solicitacoes:gerenciar', 'solicitacoes:criar'],
+  }
+  render(
+    <MemoryRouter initialEntries={['/viagens']}>
+      <Routes>
+        <Route element={<Outlet context={user} />}>
+          <Route path="/viagens" element={<TripsPanelPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(await pendingTable()).toBeVisible()
+  const actions = within(screen.getByRole('region', { name: 'Ações Rápidas' }))
+  expect(
+    actions.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent),
+  ).toEqual(['Solicitar Veículo', 'Mapa de Rotas', 'Compartilhamento de viagens'])
+  expect(
+    actions.getByRole('link', { name: 'Gerenciar compartilhamentos' }),
+  ).toHaveAttribute('href', '/viagens/compartilhamento')
+  expect(screen.getByRole('region', { name: 'Viagens em acompanhamento' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Solicitações SVO Pendentes' })).toBeNull()
+  expect(
+    vi.mocked(api).mock.calls.some(([path]) => path.startsWith('/svo/atendimentos')),
   ).toBe(false)
 })
 

@@ -47,9 +47,7 @@ function minimumDateTime() {
 }
 
 function canCancelRequest(request: RequestDetails) {
-  return (
-    request.pode_cancelar && ['Pendente', 'Aprovada', 'Agendada'].includes(request.status)
-  )
+  return request.pode_cancelar && ['Aprovada', 'Agendada'].includes(request.status)
 }
 
 function RequestActions({

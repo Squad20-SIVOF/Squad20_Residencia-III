@@ -590,7 +590,7 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
     const detail = await (await fetch(target, { headers })).json();
     expect(detail.message).toMatchObject({
       id: requestId,
-      pode_editar: false,
+      pode_editar: true,
       pode_cancelar: true,
       historico: [],
     });
@@ -614,9 +614,20 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
       ).status,
     ).toBe(200);
     expect(
-      (await (await fetch(target, { headers: ownHeaders })).json()).message
-        .categoria,
-    ).toBe("administrativa");
+      (await (await fetch(target, { headers: ownHeaders })).json()).message,
+    ).toMatchObject({ categoria: "administrativa", flag_urgencia: true });
+    expect(
+      (
+        await fetch(target, {
+          method: "PUT",
+          headers,
+          body: JSON.stringify({ ...input, flag_urgencia: false }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await (await fetch(target, { headers: ownHeaders })).json()).message,
+    ).toMatchObject({ flag_urgencia: false });
     expect(
       (
         await fetch(`${target}/cancelar`, {

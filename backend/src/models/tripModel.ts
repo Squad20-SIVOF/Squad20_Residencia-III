@@ -179,9 +179,23 @@ const listMonitoring = async (userId: string) =>
     const permissions = await profiles.permissions(userId, client);
     if (permissions === null)
       throw new DomainError(401, "Usuário inativo ou inexistente");
-    const manager = permissions.includes("viagens:gerenciar");
-    const svoOnly = permissions.includes("viagens:acompanhar-svo");
-    if (!manager && !svoOnly)
+    const managesTrips = permissions.includes("viagens:gerenciar");
+    const svoAccess =
+      permissions.includes("viagens:acompanhar-svo") ||
+      (managesTrips && permissions.includes("svo:ler"));
+    const seesAllTrips =
+      managesTrips &&
+      (
+        await client.query<{ permitido: boolean }>(
+          `SELECT EXISTS (
+             SELECT 1 FROM usuarios_perfis up
+             JOIN perfis p ON p.id = up.perfil_id
+             WHERE up.usuario_id = $1 AND p.codigo IN ('gestor_frota', 'administrador')
+           ) AS permitido`,
+          [userId],
+        )
+      ).rows[0]?.permitido === true;
+    if (!seesAllTrips && !svoAccess)
       throw new DomainError(403, "Sem permissão para acompanhar viagens");
     const { rows } = await client.query(
       `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
@@ -220,7 +234,7 @@ const listMonitoring = async (userId: string) =>
            OR c.frota = 'SVO' OR COALESCE(c.exclusivo_svo, FALSE))
        ORDER BY CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 ELSE 2 END,
          COALESCE(s.data_necessidade, v.criado_em) ASC, v.id`,
-      [manager],
+      [seesAllTrips],
     );
     return rows;
   });

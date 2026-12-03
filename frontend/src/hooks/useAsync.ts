@@ -17,7 +17,10 @@ interface SettledRequest<TData> {
  * Executa `loader` e expõe os estados de carregamento, erro e sucesso.
  * O `loader` deve ser estável (função de módulo ou useCallback).
  */
-export function useAsync<TData>(loader: () => Promise<TData>): AsyncResult<TData> {
+export function useAsync<TData>(
+  loader: () => Promise<TData>,
+  { keepPreviousData = false } = {},
+): AsyncResult<TData> {
   const [attempt, setAttempt] = useState(0)
   const [settled, setSettled] = useState<SettledRequest<TData> | null>(null)
 
@@ -40,10 +43,13 @@ export function useAsync<TData>(loader: () => Promise<TData>): AsyncResult<TData
 
   const reload = useCallback(() => setAttempt((current) => current + 1), [])
 
-  // Enquanto a requisição atual não termina, o estado é "loading" (sem setState síncrono no efeito).
-  const isCurrent =
-    settled !== null && settled.loader === loader && settled.attempt === attempt
-  const state: AsyncState<TData> = isCurrent ? settled.state : { status: 'loading' }
+  const state: AsyncState<TData> =
+    settled &&
+    settled.loader === loader &&
+    (settled.attempt === attempt ||
+      (keepPreviousData && settled.state.status === 'success'))
+      ? settled.state
+      : { status: 'loading' }
 
   return { ...state, reload }
 }
