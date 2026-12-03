@@ -246,3 +246,8 @@
 .map {
   height: clamp(14rem, 36cqw, 22rem);
 }
+.publicPage {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
