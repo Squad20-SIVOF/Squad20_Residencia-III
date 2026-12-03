@@ -30,7 +30,10 @@ interface NavItem {
   availableInTripsPanel?: boolean
 }
 
-export type AppLayoutContext = NotificationOutletContext & { user: SessionUser | null }
+export type AppLayoutContext = NotificationOutletContext & {
+  user: SessionUser | null
+  sidebarPaths: string[]
+}
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -49,10 +52,10 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/fornecedores',
     label: 'Fornecedores',
-    icon: 'vehicles',
+    icon: 'suppliers',
     permission: 'fornecedores:ler',
   },
-  { to: '/multas', label: 'Multas', icon: 'alert', permission: 'multas:ler' },
+  { to: '/multas', label: 'Multas', icon: 'fines', permission: 'multas:ler' },
   {
     to: '/motoristas',
     label: 'Motoristas',
@@ -94,19 +97,19 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/viagens/solicitacoes?tipo=SVO',
     label: 'Fila SVO',
-    icon: 'trips',
+    icon: 'svoQueue',
     hasAccess: canReadSvo,
   },
   {
     to: '/viagens/monitoramento',
     label: 'Acompanhar rotas SVO',
-    icon: 'trips',
+    icon: 'svoTracking',
     permission: 'viagens:acompanhar-svo',
   },
   {
     to: '/viagens/atendimento-svo',
     label: 'Atendimento SVO',
-    icon: 'trips',
+    icon: 'svoAttendance',
     permission: 'svo:registrar',
     excludePermission: 'viagens:gerenciar',
   },
@@ -119,20 +122,20 @@ const NAV_ITEMS: NavItem[] = [
   {
     to: '/configuracoes-frota',
     label: 'Configurações da frota',
-    icon: 'maintenance',
+    icon: 'settings',
     permission: 'viagens:gerenciar',
   },
   {
     to: '/viagens/solicitar',
     label: 'Solicitar veículo',
-    icon: 'trips',
+    icon: 'requestVehicle',
     permission: 'solicitacoes:criar',
     availableInTripsPanel: true,
   },
   {
     to: '/viagens/minhas-solicitacoes',
     label: 'Minhas solicitações',
-    icon: 'trips',
+    icon: 'requestHistory',
     anyPermission: ['solicitacoes:ler-proprias', 'solicitacoes:ler-setor'],
     hasAccess: (permissions) => !canManageRequests(permissions),
   },
@@ -211,12 +214,6 @@ export function AppLayout({ children }: AppLayoutProps) {
   const { readIds, markAsRead } = useReadNotifications(notificationData?.storageKey)
   const notificationCount =
     notificationData?.notifications.filter(({ id }) => !readIds.has(id)).length ?? 0
-  const outletContext: AppLayoutContext = {
-    user,
-    result: notificationFeed,
-    readIds,
-    markAsRead,
-  }
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(readIsCollapsed)
   const { theme, toggleTheme } = useTheme()
@@ -230,6 +227,27 @@ export function AppLayout({ children }: AppLayoutProps) {
   const permissions = user?.permissoes ?? []
   const compactTravelMenu = permissions.includes('usuarios:gerenciar-perfis')
   const hasInstitutionalTripsPanel = tripsEnabled && canManageRequests(permissions)
+  const navItems = NAV_ITEMS.filter(
+    (item) =>
+      (tripsEnabled ||
+        (item.to !== '/viagens/atendimento-svo' &&
+          item.to !== '/viagens/compartilhamento' &&
+          !item.to.startsWith('/viagens/solicitacoes'))) &&
+      (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
+      (!compactTravelMenu || !item.to.startsWith('/viagens/')) &&
+      (!hasInstitutionalTripsPanel || !item.availableInTripsPanel) &&
+      (!item.hasAccess || item.hasAccess(permissions)) &&
+      (!item.permission || permissions.includes(item.permission)) &&
+      (!item.excludePermission || !permissions.includes(item.excludePermission)) &&
+      (!item.anyPermission || item.anyPermission.some((p) => permissions.includes(p))),
+  )
+  const outletContext: AppLayoutContext = {
+    user,
+    result: notificationFeed,
+    readIds,
+    markAsRead,
+    sidebarPaths: navItems.map((item) => item.to),
+  }
 
   useEffect(() => {
     if (onNotificationsPage && !wasOnNotificationsPage.current) reloadNotifications()
@@ -319,22 +337,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         >
           <nav aria-label="Menu principal">
             <ul className={styles.navList}>
-              {NAV_ITEMS.filter(
-                (item) =>
-                  (tripsEnabled ||
-                    (item.to !== '/viagens/atendimento-svo' &&
-                      item.to !== '/viagens/compartilhamento' &&
-                      !item.to.startsWith('/viagens/solicitacoes'))) &&
-                  (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
-                  (!compactTravelMenu || !item.to.startsWith('/viagens/')) &&
-                  (!hasInstitutionalTripsPanel || !item.availableInTripsPanel) &&
-                  (!item.hasAccess || item.hasAccess(permissions)) &&
-                  (!item.permission || permissions.includes(item.permission)) &&
-                  (!item.excludePermission ||
-                    !permissions.includes(item.excludePermission)) &&
-                  (!item.anyPermission ||
-                    item.anyPermission.some((p) => permissions.includes(p))),
-              ).map((item) => {
+              {navItems.map((item) => {
                 const label =
                   item.to === '/viagens/minhas-solicitacoes' &&
                   permissions.includes('solicitacoes:ler-setor')

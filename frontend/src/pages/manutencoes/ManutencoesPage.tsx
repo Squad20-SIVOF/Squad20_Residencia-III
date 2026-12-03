@@ -12,7 +12,6 @@ import { TextField } from '@/components/TextField'
 import { Toolbar } from '@/components/Toolbar'
 import { RecordDetailsDialog } from '@/components/RecordDetailsDialog/RecordDetailsDialog'
 import detailStyles from '@/components/RecordDetailsDialog/RecordDetailsDialog.module.scss'
-import { BackLink } from '@/components/BackLink/BackLink'
 import { MercosulPlate } from '@/pages/vehicles/components/MercosulPlate'
 import { CircleCheck, TriangleAlert, Upload } from 'lucide-react'
 import type { Vehicle } from './types/vehicle'
@@ -579,7 +578,6 @@ function MaintenanceForm({
         className={styles.formHeader}
         title={editing ? 'Editar manutenção' : 'Registrar manutenção'}
         subtitle="Planeje um serviço ou registre uma manutenção já realizada."
-        breadcrumb={<BackLink to="/manutencoes">Voltar para Manutenções</BackLink>}
       />
       {error && <Alert variant="danger">{error}</Alert>}
       <form className={styles.form} onSubmit={save} aria-busy={saving}>

@@ -90,28 +90,40 @@ test('renderiza o formulário de solicitação no item Viagens', async () => {
   expect(screen.queryByRole('option', { name: /Renault Master/ })).not.toBeInTheDocument()
 })
 
-test('mostra o link de voltar ao Painel de Viagens acima do título', async () => {
+test('Solicitar Veículo conserva o retorno direto ao Painel de Viagens', async () => {
   const user = userEvent.setup()
   renderAt('/viagens/solicitar')
 
   await screen.findByRole('heading', { level: 1, name: 'Solicitar Veículo' })
-  const backLink = await screen.findByRole('link', {
-    name: /voltar para o painel de viagens/i,
-  })
-  expect(backLink).toHaveAttribute('href', '/viagens')
-  expect(
-    backLink.compareDocumentPosition(
-      screen.getByRole('heading', { level: 1, name: 'Solicitar Veículo' }),
-    ) & Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBeTruthy()
-
-  await user.click(backLink)
+  const back = screen.getByRole('link', { name: 'Voltar para o Painel de Viagens' })
+  expect(back).toHaveAttribute('href', '/viagens')
+  await user.click(back)
   expect(screen.getByRole('status', { name: 'URL atual' })).toHaveTextContent(
     /^\/viagens$/,
   )
   expect(
     await screen.findByRole('heading', { level: 1, name: 'Painel de Viagens' }),
   ).toBeInTheDocument()
+})
+
+test('solicitante acessa o histórico pelo menu sem um segundo link no formulário', async () => {
+  const user = userEvent.setup()
+  const original = await auth.currentUser()
+  using session = vi.spyOn(auth, 'currentUser').mockResolvedValue({
+    ...original,
+    perfis: ['solicitante'],
+    permissoes: ['solicitacoes:criar', 'solicitacoes:ler-proprias'],
+  })
+  renderAt('/viagens/solicitar')
+
+  await screen.findByRole('heading', { name: 'Solicitar Veículo' })
+  expect(screen.queryByText('Voltar ao histórico das minhas solicitações')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
+  expect(screen.getByRole('link', { name: 'Minhas solicitações' })).toHaveAttribute(
+    'href',
+    '/viagens/minhas-solicitacoes',
+  )
+  expect(session).toHaveBeenCalled()
 })
 
 test('exige calcular uma rota antes de enviar a solicitação', async () => {

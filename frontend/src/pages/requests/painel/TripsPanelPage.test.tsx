@@ -152,11 +152,13 @@ test('gestor de frota tem as ações de viagens do administrador com apenas a fi
     email: 'gestor@example.invalid',
     permissoes: ['viagens:gerenciar', 'solicitacoes:gerenciar', 'solicitacoes:criar'],
   }
+  const events = userEvent.setup()
   render(
     <MemoryRouter initialEntries={['/viagens']}>
       <Routes>
         <Route element={<Outlet context={user} />}>
           <Route path="/viagens" element={<TripsPanelPage />} />
+          <Route path="/viagens/compartilhamento" element={<h1>Compartilhamento</h1>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -181,6 +183,8 @@ test('gestor de frota tem as ações de viagens do administrador com apenas a fi
   expect(
     vi.mocked(api).mock.calls.some(([path]) => path.startsWith('/svo/atendimentos')),
   ).toBe(false)
+  await events.click(actions.getByRole('link', { name: 'Gerenciar compartilhamentos' }))
+  expect(screen.getByRole('heading', { name: 'Compartilhamento' })).toBeVisible()
 })
 
 function renderPanel() {

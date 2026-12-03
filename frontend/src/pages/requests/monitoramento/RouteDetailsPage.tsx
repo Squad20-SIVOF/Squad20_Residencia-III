@@ -1,6 +1,6 @@
 import { CarFront, UserRound } from 'lucide-react'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
-import { useParams } from 'react-router-dom'
+import { useOutletContext, useParams } from 'react-router-dom'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Badge } from '@/components/Badge'
 import { Alert } from '@/components/Alert'
@@ -8,6 +8,7 @@ import { Button } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { TrackedTripPreview } from '../components/TrackedTripMap'
 import { BackLink } from '@/components/BackLink/BackLink'
 import { useTrackedTrips } from './hooks/useTrackedTrips'
@@ -36,6 +37,10 @@ function InfoCard({ title, rows }: { title: string; rows: [string, string][] }) 
 
 export function RouteDetailsPage() {
   const { tripId = '' } = useParams()
+  const panelAccess =
+    useOutletContext<AppLayoutContext | null>()?.user?.permissoes.includes(
+      'viagens:gerenciar',
+    )
   const monitoringEnabled = useFeatureFlag('gestor_route_monitoring')
   const result = useTrackedTrips()
   const trip =
@@ -60,7 +65,10 @@ export function RouteDetailsPage() {
         }
         className={layout.header}
         breadcrumb={
-          <BackLink to={monitoringEnabled ? '/viagens/monitoramento' : '/viagens'}>
+          <BackLink
+            to={monitoringEnabled ? '/viagens/monitoramento' : '/viagens'}
+            showWhenInSidebar={panelAccess ?? false}
+          >
             {monitoringEnabled
               ? 'Voltar para o Monitoramento de Viagens'
               : 'Voltar para o Painel de Viagens'}

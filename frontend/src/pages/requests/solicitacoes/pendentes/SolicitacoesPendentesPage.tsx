@@ -233,7 +233,9 @@ export default function SolicitacoesPendentesPage() {
         }
         breadcrumb={
           (!isSvo || permissions.includes('viagens:gerenciar')) && (
-            <BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>
+            <BackLink to="/viagens" showWhenInSidebar>
+              Voltar para o Painel de Viagens
+            </BackLink>
           )
         }
       />
