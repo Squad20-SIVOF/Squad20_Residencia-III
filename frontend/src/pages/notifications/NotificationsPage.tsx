@@ -27,10 +27,12 @@ function NotificationsContent({
   markAsRead: NotificationOutletContext['markAsRead']
   onRetry: () => void
 }) {
-  const { notifications, updatedAt, hasPartialError } = data
+  const { notifications, updatedAt, hasPartialError, tripDecisionsOnly } = data
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const unread = notifications.filter((item) => !readIds.has(item.id))
-  const pendingAlerts = unread.filter((item) => item.tone !== 'success').length
+  const pendingAlerts = unread.filter(
+    (item) => !item.decisionLabel && item.tone !== 'success',
+  ).length
   const visible = filter === 'all' ? notifications : unread
 
   return (
@@ -38,7 +40,11 @@ function NotificationsContent({
       <div className={styles.header}>
         <PageHeader
           title="Notificações"
-          subtitle="Acompanhe os alertas e as atividades importantes da sua frota."
+          subtitle={
+            tripDecisionsOnly
+              ? 'Acompanhe as aprovações e recusas das suas solicitações de viagem.'
+              : 'Acompanhe os alertas e as atividades importantes da sua frota.'
+          }
         />
         <Button
           variant="secondary"
@@ -93,7 +99,9 @@ function NotificationsContent({
               Não lidas ({unread.length})
             </Button>
           </fieldset>
-          <span>Prioridade primeiro</span>
+          <span>
+            {tripDecisionsOnly ? 'Mais recentes primeiro' : 'Prioridade primeiro'}
+          </span>
         </div>
 
         <div className={styles.list}>
@@ -121,7 +129,9 @@ function NotificationsContent({
                     {item.context && <p className={styles.context}>{item.context}</p>}
                   </div>
                   <div className={styles.status}>
-                    <Badge variant={item.tone}>{severity[item.tone].label}</Badge>
+                    <Badge variant={item.tone}>
+                      {item.decisionLabel ?? severity[item.tone].label}
+                    </Badge>
                     {isRead ? (
                       <span>Lida</span>
                     ) : (

@@ -1,28 +1,32 @@
 import { useCallback, useMemo, useState } from 'react'
+import { Badge } from '@/components/Badge'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
-import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { LoadingState } from '@/components/LoadingState/LoadingState'
+import { DataTable, TablePanel, type DataTableColumn } from '@/components/DataTable'
+import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
+import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { PageHeader } from '@/components/PageHeader'
+import headerStyles from '@/components/PageHeader/PageHeader.module.scss'
 import { SelectField } from '@/components/SelectField'
 import { StateMessage } from '@/components/StateMessage'
 import { TextField } from '@/components/TextField'
-import { currentUser } from '@/service/authService'
+import { Toolbar } from '@/components/Toolbar'
+import { useSessionUser } from '@/layouts/AppLayout/useSessionUser'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { FineForm } from './FineForm'
 import { fineService } from './services/fineService'
-import type { Fine, FineInput, FineOptions, FineStatus } from './types'
+import type { Fine, FineInput, FineStatus } from './types'
 import styles from './FinesPage.module.scss'
 
 type FineFilter = 'Todas' | FineStatus
-interface PageData {
-  canRead: boolean
-  canManage: boolean
-  rows: Fine[]
-  options: FineOptions | null
-}
+const statusVariant = {
+  Pendente: 'warning',
+  Paga: 'success',
+  Recurso: 'info',
+  Cancelada: 'neutral',
+} as const
 
 const money = (value: number | string) =>
   Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -35,22 +39,25 @@ export function FinesPage() {
   const [status, setStatus] = useState<FineFilter>('Todas')
   const [mutationError, setMutationError] = useState('')
   const [saving, setSaving] = useState(false)
-  const load = useCallback(async (): Promise<PageData> => {
-    const user = await currentUser()
-    const canRead = user.permissoes.includes('multas:ler')
-    const canManage = user.permissoes.includes('multas:gerenciar')
-    if (!canRead) return { canRead, canManage, rows: [], options: null }
-    const [rows, options] = await Promise.all([
-      fineService.list(),
-      canManage ? fineService.options() : Promise.resolve(null),
-    ])
-    return { canRead, canManage, rows, options }
-  }, [])
+  const [page, setPage] = useState(1)
+  const permissions = useSessionUser()?.permissoes
+  const canRead = permissions?.includes('multas:ler') === true
+  const canManage = permissions?.includes('multas:gerenciar') === true
+  const load = useCallback(
+    () => (canRead ? fineService.list() : Promise.resolve([])),
+    [canRead],
+  )
   const request = useAsync(load)
   const data = request.status === 'success' ? request.data : null
+  const isEditing = editing !== undefined && canManage
+  const loadOptions = useCallback(
+    () => (isEditing ? fineService.options() : Promise.resolve(null)),
+    [isEditing],
+  )
+  const options = useAsync(loadOptions)
   const filtered = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR')
-    return (data?.rows ?? []).filter((row) => {
+    return (data ?? []).filter((row) => {
       const matchesStatus = status === 'Todas' || row.status === status
       const matchesSearch =
         !query ||
@@ -59,10 +66,17 @@ export function FinesPage() {
           .includes(query)
       return matchesStatus && matchesSearch
     })
-  }, [data?.rows, search, status])
+  }, [data, search, status])
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const visibleRows = filtered.slice(
+    (currentPage - 1) * TABLE_PAGE_SIZE,
+    currentPage * TABLE_PAGE_SIZE,
+  )
 
   async function save(input: FineInput) {
-    if (!data?.canManage || saving) return
+    if (!canManage || saving) return
     setSaving(true)
     setMutationError('')
     try {
@@ -81,7 +95,7 @@ export function FinesPage() {
   }
 
   async function remove() {
-    if (!deleting || !data?.canManage || saving) return
+    if (!deleting || !canManage || saving) return
     setSaving(true)
     setMutationError('')
     try {
@@ -102,6 +116,7 @@ export function FinesPage() {
     {
       key: 'date',
       header: 'Infração',
+      minWidth: 8,
       isPrimary: true,
       isRowHeader: true,
       render: (row) => (
@@ -118,6 +133,7 @@ export function FinesPage() {
     {
       key: 'vehicle',
       header: 'Veículo',
+      minWidth: 8,
       render: (row) => `${row.placa ?? 'Veículo removido'} · ${row.modelo ?? ''}`,
     },
     {
@@ -138,22 +154,26 @@ export function FinesPage() {
     {
       key: 'status',
       header: 'Situação',
-      render: (row) => <span className={styles.status}>{row.status}</span>,
+      render: (row) => <Badge variant={statusVariant[row.status]}>{row.status}</Badge>,
     },
   ]
 
-  if (request.status === 'loading') return <LoadingState label="Carregando multas" />
+  if (request.status === 'loading')
+    return <PageSkeleton layout="operationalList" label="Carregando multas" />
   if (request.status === 'error') {
     return (
-      <StateMessage
-        variant="error"
-        title="Não foi possível carregar multas"
-        description={request.error instanceof Error ? request.error.message : undefined}
-        action={<Button onClick={request.reload}>Tentar novamente</Button>}
-      />
+      <div className={styles.page}>
+        <PageHeader title="Multas" />
+        <StateMessage
+          variant="error"
+          title="Não foi possível carregar multas"
+          description={request.error instanceof Error ? request.error.message : undefined}
+          action={<Button onClick={request.reload}>Tentar novamente</Button>}
+        />
+      </div>
     )
   }
-  if (!data?.canRead) {
+  if (!canRead || !data) {
     return (
       <StateMessage
         variant="error"
@@ -165,78 +185,133 @@ export function FinesPage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.header}>
+      <div className={headerStyles.withAction}>
         <PageHeader
           title="Multas"
           subtitle="Registre infrações e acompanhe pagamentos e recursos."
         />
-        {data.canManage && editing === undefined && (
-          <Button onClick={() => setEditing(null)}>Registrar multa</Button>
+        {isEditing && options.status !== 'success' && (
+          <Button variant="secondary" onClick={() => setEditing(undefined)}>
+            Voltar à lista
+          </Button>
+        )}
+        {canManage && editing === undefined && (
+          <Button className={headerStyles.primaryAction} onClick={() => setEditing(null)}>
+            + Registrar multa
+          </Button>
         )}
       </div>
       {mutationError && <Alert variant="danger">{mutationError}</Alert>}
-      {editing !== undefined && data.canManage && data.options && (
+      {isEditing && options.status === 'loading' && (
+        <PageSkeleton layout="maintenanceForm" label="Carregando formulário de multa" />
+      )}
+      {isEditing && options.status === 'error' && (
+        <Alert
+          variant="danger"
+          action={
+            <Button variant="secondary" onClick={options.reload}>
+              Tentar novamente
+            </Button>
+          }
+        >
+          Não foi possível carregar os veículos e motoristas para o formulário.
+        </Alert>
+      )}
+      {isEditing && options.status === 'success' && options.data && (
         <FineForm
-          fine={editing}
-          options={data.options}
+          fine={editing ?? null}
+          options={options.data}
           onCancel={() => setEditing(undefined)}
           onSave={save}
         />
       )}
-      <div className={styles.toolbar}>
-        <TextField
-          className={styles.filter}
-          label="Buscar multa"
-          type="search"
-          value={search}
-          onChange={setSearch}
-        />
-        <SelectField
-          className={styles.filter}
-          label="Situação"
-          value={status}
-          options={[
-            { value: 'Todas', label: 'Todas as situações' },
-            ...(['Pendente', 'Paga', 'Recurso', 'Cancelada'] as const).map((value) => ({
-              value,
-              label: value,
-            })),
-          ]}
-          onChange={setStatus}
-        />
-      </div>
-      {filtered.length === 0 ? (
-        <StateMessage
-          title={
-            data.rows.length ? 'Nenhuma multa encontrada' : 'Nenhuma multa registrada'
-          }
-          description={
-            data.rows.length
-              ? 'Ajuste a busca ou o filtro.'
-              : 'Registre uma infração para acompanhar sua situação.'
-          }
-        />
-      ) : (
-        <DataTable
-          caption="Multas registradas"
-          rows={filtered}
-          columns={columns}
-          getRowKey={(row) => row.id}
-          renderActions={
-            data.canManage
-              ? (row) => (
-                  <div className={styles.actions}>
-                    <Button variant="secondary" onClick={() => setEditing(row)}>
-                      Editar
-                    </Button>
-                    <Button variant="danger" onClick={() => setDeleting(row)}>
-                      Excluir
-                    </Button>
-                  </div>
-                )
-              : undefined
-          }
-        />
+      {!isEditing && (
+        <>
+          <Toolbar label="Filtros de multas">
+            <TextField
+              label="Buscar multa"
+              type="search"
+              placeholder="Buscar nos registros..."
+              value={search}
+              onChange={(value) => {
+                setSearch(value)
+                setPage(1)
+              }}
+            />
+            <SelectField
+              label="Situação"
+              value={status}
+              options={[
+                { value: 'Todas', label: 'Todas as situações' },
+                ...(['Pendente', 'Paga', 'Recurso', 'Cancelada'] as const).map(
+                  (value) => ({
+                    value,
+                    label: value,
+                  }),
+                ),
+              ]}
+              onChange={(value) => {
+                setStatus(value)
+                setPage(1)
+              }}
+            />
+          </Toolbar>
+          <TablePanel
+            title="Multas registradas"
+            recordCount={filtered.length}
+            footer={
+              <Pagination
+                itemLabel="multas"
+                shownCount={visibleRows.length}
+                totalCount={filtered.length}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                hasPrevious={currentPage > 1}
+                hasNext={currentPage < totalPages}
+                onPrevious={() => setPage(currentPage - 1)}
+                onNext={() => setPage(currentPage + 1)}
+              />
+            }
+          >
+            {filtered.length === 0 ? (
+              <StateMessage
+                title={
+                  data.length ? 'Nenhuma multa encontrada' : 'Nenhuma multa registrada'
+                }
+                description={
+                  data.length
+                    ? 'Ajuste a busca ou o filtro.'
+                    : 'Registre uma infração para acompanhar sua situação.'
+                }
+              />
+            ) : (
+              <DataTable
+                caption="Multas registradas"
+                rows={visibleRows}
+                columns={columns}
+                getRowKey={(row) => row.id}
+                renderActions={
+                  canManage
+                    ? (row) => (
+                        <>
+                          <Button variant="secondary" onClick={() => setEditing(row)}>
+                            Editar
+                          </Button>
+                          <Button
+                            variant="danger-outline"
+                            data-table-destructive
+                            onClick={() => setDeleting(row)}
+                          >
+                            Excluir
+                          </Button>
+                        </>
+                      )
+                    : undefined
+                }
+              />
+            )}
+          </TablePanel>
+        </>
       )}
       <ConfirmDialog
         isOpen={deleting !== null}

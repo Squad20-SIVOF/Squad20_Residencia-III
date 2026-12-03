@@ -22,12 +22,19 @@ const columns = `
   ativo
 `;
 
-const getAllNotif = async (userId: string) => {
+const tripDecisionPattern =
+  "^Sua solicitação #[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} foi (aprovada|recusada)[ .]";
+
+const getAllNotif = async (
+  userId: string,
+  { tripDecisionsOnly = false } = {},
+) => {
   const result = await pool.query(
     `SELECT ${columns} FROM notificacoes
      WHERE usuario_id = $1 AND ativo = TRUE
+       ${tripDecisionsOnly ? "AND tipo_alerta = 'sistema' AND mensagem ~* $2" : ""}
      ORDER BY criado_em DESC, id DESC LIMIT 100`,
-    [userId],
+    tripDecisionsOnly ? [userId, tripDecisionPattern] : [userId],
   );
   return result.rows;
 };

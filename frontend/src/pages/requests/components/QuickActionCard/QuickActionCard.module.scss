@@ -78,6 +78,7 @@
 }
 
 .arrow {
+  flex-shrink: 0;
   width: $space-3;
   height: $space-3;
 }

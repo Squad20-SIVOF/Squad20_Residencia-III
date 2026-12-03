@@ -100,6 +100,19 @@ function MapPlaceholder() {
 }
 
 const layouts = {
+  operationalList: (
+    <>
+      <Fields count={2} filters />
+      <Table />
+    </>
+  ),
+  fleetSettings: (
+    <>
+      <FormSection fields={2} />
+      <FormSection fields={5} />
+    </>
+  ),
+  sharedTrips: <List count={2} />,
   dashboard: (
     <>
       <Cards count={4} />

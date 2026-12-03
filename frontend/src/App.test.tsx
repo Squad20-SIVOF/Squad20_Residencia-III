@@ -5,6 +5,7 @@ import { Link, MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { getReport } from '@/pages/relatorios/reportService'
+import * as authService from '@/service/authService'
 
 vi.mock('@/pages/relatorios/reportService', () => ({
   getReport: vi.fn<typeof getReport>(),
@@ -154,6 +155,61 @@ test('abre o formulário de Atendimento SVO pelo Painel de Viagens', async () =>
 
   await user.click(screen.getByRole('link', { name: /Voltar para o Painel de Viagens/ }))
   expect(await screen.findByRole('heading', { name: 'Painel de Viagens' })).toBeVisible()
+})
+
+test('dashboard reaproveita a sessão já validada para carregar os indicadores', async () => {
+  const session = vi.spyOn(authService, 'currentUser').mockResolvedValue({
+    id: 'gestor',
+    nome: 'Gestor',
+    email: 'gestor@example.invalid',
+    permissoes: ['veiculos:ler'],
+  })
+
+  try {
+    renderAt('/')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Dashboard Principal' }),
+    ).toBeVisible()
+    expect(session).toHaveBeenCalledTimes(1)
+  } finally {
+    session.mockRestore()
+  }
+})
+
+test('atendente SVO abre a fila e pode voltar a ela sem acessar o painel de viagens', async () => {
+  const session = vi.spyOn(authService, 'currentUser').mockResolvedValue({
+    id: 'atendente',
+    nome: 'Atendente SVO',
+    email: 'svo@example.invalid',
+    permissoes: ['svo:ler', 'svo:registrar', 'viagens:acompanhar-svo'],
+  })
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () =>
+      Response.json({ message: { dados: [], total: 0, pagina: 1, limite: 5 } }),
+    )
+
+  try {
+    const user = userEvent.setup()
+    renderAt('/')
+    const queue = { name: 'Solicitações SVO Pendentes', level: 1 }
+    expect(await screen.findByRole('heading', queue)).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: 'Voltar para o Painel de Viagens' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Abrir menu' }))
+    await user.click(screen.getByRole('link', { name: 'Atendimento SVO' }))
+    expect(
+      await screen.findByRole('link', { name: 'Voltar para a fila SVO' }),
+    ).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Cancelar' }))
+    expect(await screen.findByRole('heading', queue)).toBeVisible()
+  } finally {
+    fetchMock.mockRestore()
+    session.mockRestore()
+  }
 })
 
 test('preenche e conclui o exemplo SVO sem enviar um atendimento', async () => {
