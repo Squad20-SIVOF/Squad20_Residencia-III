@@ -308,7 +308,8 @@ const cancel = (id: string, reason: string, userId: string) =>
         client,
         attendance.viagem_id,
         { status: "Cancelada", motivo: reason },
-        { userId, manager: true },
+        { userId, manager: false },
+        { allowSvoCancellation: true },
       );
     } else {
       await client.query(

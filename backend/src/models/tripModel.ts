@@ -24,24 +24,36 @@ export const transitionInTransaction = async (
   id: string,
   input: TripTransition,
   scope: TripScope,
+  options: { allowSvoCancellation?: boolean } = {},
 ) => {
   // O escopo calculado antes de BEGIN não autoriza a gravação.
-  scope = await authorizeTripActor(client, scope.userId, scope.ownOnly);
+  const actor = await authorizeTripActor(
+    client,
+    scope.userId,
+    scope.ownOnly,
+    options.allowSvoCancellation,
+  );
   await lockSvoAttendanceForTrip(client, id);
   const trip = (
     await client.query<TripRow>(
       `SELECT v.id, v.atendimento_svo_id, v.status, v.data_inicio, v.data_fim, v.atualizado_em
        FROM viagens v
-       WHERE v.id = $1 AND ($2::boolean OR EXISTS (
+       WHERE v.id = $1 AND ($2::boolean OR ($4::boolean AND v.atendimento_svo_id IS NOT NULL) OR EXISTS (
          SELECT 1 FROM usuarios u JOIN motoristas m ON m.id = u.motorista_id
          WHERE u.id = $3 AND u.ativo AND u.deletado_em IS NULL
          AND m.ativo AND m.deletado_em IS NULL AND m.id = v.motorista_id
        )) FOR UPDATE OF v`,
-      [id, scope.manager, scope.userId],
+      [id, actor.manager, actor.userId, actor.svoManager],
     )
   ).rows[0];
   if (!trip) throw new DomainError(404, "Viagem não encontrada");
-  if (!scope.manager && input.status === "Cancelada")
+  if (actor.svoManager && !actor.manager && input.status !== "Cancelada")
+    throw new DomainError(403, "Atendente SVO só pode cancelar viagens SVO");
+  if (
+    !actor.manager &&
+    !(actor.svoManager && trip.atendimento_svo_id) &&
+    input.status === "Cancelada"
+  )
     throw new DomainError(403, "Somente um gestor pode cancelar a viagem");
   if (!validateTransition(trip.status, input.status, !!trip.atendimento_svo_id))
     return trip;

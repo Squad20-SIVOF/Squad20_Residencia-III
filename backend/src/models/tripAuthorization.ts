@@ -8,6 +8,7 @@ export const authorizeTripActor = async (
   client: PoolClient,
   userId: string,
   ownOnly = false,
+  allowSvoCancellation = false,
 ) => {
   await client.query("SELECT pg_advisory_xact_lock_shared(2034, 1)");
   const { rows } = await client.query<{ motorista_id: string | null }>(
@@ -18,9 +19,17 @@ export const authorizeTripActor = async (
   const permissions = await profiles.permissions(userId, client);
   const manager =
     !ownOnly && (permissions?.includes("viagens:gerenciar") ?? false);
-  if (!manager && !permissions?.includes("viagens:atualizar-proprias"))
+  const svoManager =
+    !ownOnly &&
+    allowSvoCancellation &&
+    (permissions?.includes("svo:gerenciar") ?? false);
+  if (
+    !manager &&
+    !svoManager &&
+    !permissions?.includes("viagens:atualizar-proprias")
+  )
     throw new DomainError(403, "Sem permissão para alterar viagens");
-  if (!manager) {
+  if (!manager && !svoManager) {
     const driver = await client.query(
       "SELECT id FROM motoristas WHERE id=$1 AND ativo AND deletado_em IS NULL FOR SHARE",
       [rows[0].motorista_id],
@@ -28,5 +37,5 @@ export const authorizeTripActor = async (
     if (!driver.rows.length)
       throw new DomainError(404, "Viagem não encontrada");
   }
-  return { userId, manager };
+  return { userId, manager, svoManager };
 };
