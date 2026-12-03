@@ -108,14 +108,16 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   const visibleDrivers = allDrivers.filter((driver) =>
     matchesDriverSearch(driver, driverSearch),
   )
-  const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === vehicleId)
-  const selectedDriver = allDrivers.find((driver) => driver.id === driverId)
   const activeQrLinks = qrLinks?.status === 'success' ? qrLinks.data : []
   const suggestedQrLink = activeQrLinks.find(
     (link) =>
       allVehicles.some((vehicle) => vehicle.id === link.veiculoId) &&
       allDrivers.some((driver) => driver.id === link.motoristaId),
   )
+  const effectiveVehicleId = vehicleId ?? suggestedQrLink?.veiculoId
+  const effectiveDriverId = driverId ?? suggestedQrLink?.motoristaId
+  const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === effectiveVehicleId)
+  const selectedDriver = allDrivers.find((driver) => driver.id === effectiveDriverId)
   const vehicleLabel =
     selectedVehicle &&
     `${getVehicleName(selectedVehicle)} · ${formatPlate(selectedVehicle.plate)}`
@@ -129,12 +131,6 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
     const timer = setTimeout(() => navigate(returnPath), REDIRECT_DELAY_MS)
     return () => clearTimeout(timer)
   }, [saveStatus, returnPath, navigate])
-
-  useEffect(() => {
-    if (example || vehicleId || driverId || !suggestedQrLink) return
-    setVehicleId(suggestedQrLink.veiculoId)
-    setDriverId(suggestedQrLink.motoristaId)
-  }, [example, vehicleId, driverId, suggestedQrLink])
 
   async function handleConfirm() {
     if (!selectedVehicle || !selectedDriver || saveStatus !== 'idle') return
@@ -245,7 +241,7 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             <VehicleOption
               key={vehicle.id}
               vehicle={vehicle}
-              isSelected={vehicle.id === vehicleId}
+              isSelected={vehicle.id === effectiveVehicleId}
               onSelect={setVehicleId}
               qrLinkedDriver={
                 activeQrLinks.find((link) => link.veiculoId === vehicle.id)?.motoristaNome
@@ -273,7 +269,7 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             <DriverOption
               key={driver.id}
               driver={driver}
-              isSelected={driver.id === driverId}
+              isSelected={driver.id === effectiveDriverId}
               onSelect={setDriverId}
               qrLinkedVehicle={
                 activeQrLinks
