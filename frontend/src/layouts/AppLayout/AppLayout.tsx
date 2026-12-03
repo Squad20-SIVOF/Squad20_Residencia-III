@@ -7,6 +7,7 @@ import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
 import {
   loadNotifications,
+  ownTripDecisionsPermission,
   type NotificationOutletContext,
 } from '@/pages/notifications/notificationFeed'
 import { useReadNotifications } from '@/pages/notifications/useReadNotifications'
@@ -181,7 +182,13 @@ export function AppLayout({ children }: AppLayoutProps) {
     notificationsEnabled &&
     (canReadAlerts ||
       (canReadFuel && fuelEnabled) ||
-      Boolean(user?.permissoes.includes('notificacoes:ler')))
+      Boolean(
+        user?.permissoes.some(
+          (permission) =>
+            permission === 'notificacoes:ler' ||
+            permission === ownTripDecisionsPermission,
+        ),
+      ))
   const loadFeed = useCallback(
     async () =>
       user && canViewNotifications
@@ -212,9 +219,8 @@ export function AppLayout({ children }: AppLayoutProps) {
   const onNotificationsPage = pathname === '/notificacoes'
   const wasOnNotificationsPage = useRef(onNotificationsPage)
   const userName = user?.nome ?? 'Usuário'
-  const compactTravelMenu = Boolean(
-    user?.permissoes.includes('usuarios:gerenciar-perfis'),
-  )
+  const permissions = user?.permissoes ?? []
+  const compactTravelMenu = permissions.includes('usuarios:gerenciar-perfis')
 
   useEffect(() => {
     if (onNotificationsPage && !wasOnNotificationsPage.current) reloadNotifications()
@@ -299,59 +305,46 @@ export function AppLayout({ children }: AppLayoutProps) {
                       !item.to.startsWith('/viagens/solicitacoes'))) &&
                   (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
                   (!compactTravelMenu || !item.to.startsWith('/viagens/')) &&
-                  (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
-                  (!item.permission || user?.permissoes.includes(item.permission)) &&
+                  (!item.hasAccess || item.hasAccess(permissions)) &&
+                  (!item.permission || permissions.includes(item.permission)) &&
                   (!item.excludePermission ||
-                    !user?.permissoes.includes(item.excludePermission)) &&
+                    !permissions.includes(item.excludePermission)) &&
                   (!item.anyPermission ||
-                    item.anyPermission.some((p) => user?.permissoes.includes(p))),
-              ).map((item) => (
-                <li key={item.to}>
-                  <NavLink
-                    to={item.to}
-                    end={item.to === '/' || item.to === '/viagens'}
-                    aria-label={
-                      isCollapsed
-                        ? item.to === '/viagens/minhas-solicitacoes' &&
-                          user?.permissoes.includes('solicitacoes:ler-setor')
-                          ? 'Solicitações do setor'
-                          : item.label
-                        : undefined
-                    }
-                    data-tooltip={
-                      item.to === '/viagens/minhas-solicitacoes' &&
-                      user?.permissoes.includes('solicitacoes:ler-setor')
-                        ? 'Solicitações do setor'
-                        : item.label
-                    }
-                    className={({ isActive }) =>
-                      classNames(
-                        styles.navItem,
-                        styles.hasTooltip,
-                        isActive && styles.navItemActive,
-                      )
-                    }
-                    onClick={() => setIsMenuOpen(false)}
-                  >
-                    <SidebarIcon name={item.icon} className={styles.icon} />
-                    <span className={styles.label}>
-                      {item.to === '/viagens/minhas-solicitacoes' &&
-                      user?.permissoes.includes('solicitacoes:ler-setor')
-                        ? 'Solicitações do setor'
-                        : item.label}
-                    </span>
-                  </NavLink>
-                </li>
-              ))}
+                    item.anyPermission.some((p) => permissions.includes(p))),
+              ).map((item) => {
+                const label =
+                  item.to === '/viagens/minhas-solicitacoes' &&
+                  permissions.includes('solicitacoes:ler-setor')
+                    ? 'Solicitações do setor'
+                    : item.label
+
+                return (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/' || item.to === '/viagens'}
+                      aria-label={isCollapsed ? label : undefined}
+                      title={isCollapsed ? label : undefined}
+                      className={({ isActive }) =>
+                        classNames(styles.navItem, isActive && styles.navItemActive)
+                      }
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      <SidebarIcon name={item.icon} className={styles.icon} />
+                      <span className={styles.label}>{label}</span>
+                    </NavLink>
+                  </li>
+                )
+              })}
             </ul>
           </nav>
 
           <div className={styles.footer}>
             <button
               type="button"
-              className={classNames(styles.footerItem, styles.hasTooltip)}
+              className={styles.footerItem}
               aria-label={isCollapsed ? themeLabel : undefined}
-              data-tooltip={themeLabel}
+              title={isCollapsed ? themeLabel : undefined}
               onClick={toggleTheme}
             >
               <SidebarIcon
@@ -364,7 +357,7 @@ export function AppLayout({ children }: AppLayoutProps) {
             {canViewNotifications ? (
               <NavLink
                 to="/notificacoes"
-                data-tooltip="Notificações"
+                title={isCollapsed ? 'Notificações' : undefined}
                 onClick={() => setIsMenuOpen(false)}
                 className={({ isActive }) =>
                   classNames(
@@ -372,7 +365,6 @@ export function AppLayout({ children }: AppLayoutProps) {
                     notificationCount > 0
                       ? styles.footerItemStrong
                       : styles.notificationsRead,
-                    styles.hasTooltip,
                     isActive && styles.navItemActive,
                   )
                 }
@@ -394,8 +386,8 @@ export function AppLayout({ children }: AppLayoutProps) {
               </NavLink>
             ) : (
               <p
-                className={classNames(styles.footerItem, styles.hasTooltip)}
-                data-tooltip="Notificações"
+                className={styles.footerItem}
+                title={isCollapsed ? 'Notificações' : undefined}
               >
                 <SidebarIcon name="alert" className={styles.icon} />
                 <span className={styles.label}>Notificações</span>
@@ -408,8 +400,8 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <span className={styles.userName}>{userName}</span>
                 <button
                   type="button"
-                  className={classNames(styles.logout, styles.hasTooltip)}
-                  data-tooltip="Sair"
+                  className={styles.logout}
+                  title={isCollapsed ? 'Sair' : undefined}
                   onClick={handleLogout}
                 >
                   <SidebarIcon name="logout" className={styles.logoutIcon} />

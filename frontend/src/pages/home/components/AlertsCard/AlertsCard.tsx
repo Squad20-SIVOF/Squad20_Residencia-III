@@ -9,6 +9,8 @@ import styles from './AlertsCard.module.scss'
 
 export interface AlertsCardProps {
   alerts: FleetAlert[]
+  canOpenDrivers: boolean
+  canOpenReports: boolean
   className?: string
 }
 
@@ -36,7 +38,12 @@ function ReportIcon() {
 }
 
 /** A lista acompanha a quantidade de alertas: sem alertas, fica só a faixa de status. */
-export function AlertsCard({ alerts, className }: AlertsCardProps) {
+export function AlertsCard({
+  alerts,
+  canOpenDrivers,
+  canOpenReports,
+  className,
+}: AlertsCardProps) {
   const hasCritical = alerts.some((alert) => alert.isCritical)
 
   return (
@@ -62,25 +69,31 @@ export function AlertsCard({ alerts, className }: AlertsCardProps) {
                 )}
               />
               <div className={styles.text}>
-                <Link to={alert.to} className={styles.title}>
-                  {alert.title}
-                </Link>
+                {alert.kind !== 'cnh' || canOpenDrivers ? (
+                  <Link to={alert.to} className={styles.title}>
+                    {alert.title}
+                  </Link>
+                ) : (
+                  <span className={styles.title}>{alert.title}</span>
+                )}
                 <span className={styles.detail}>{alert.detail}</span>
               </div>
               <div className={styles.actions}>
                 <Badge variant={alert.badgeVariant}>{alert.badgeLabel}</Badge>
-                <ButtonLink
-                  to="/relatorios"
-                  variant="secondary"
-                  iconStart={<ReportIcon />}
-                  className={styles.report}
-                >
-                  Relatório
-                  <span className={styles.srOnly}>
-                    {' '}
-                    de {alert.title}: {alert.detail}
-                  </span>
-                </ButtonLink>
+                {canOpenReports && (
+                  <ButtonLink
+                    to="/relatorios"
+                    variant="secondary"
+                    iconStart={<ReportIcon />}
+                    className={styles.report}
+                  >
+                    Relatório
+                    <span className={styles.srOnly}>
+                      {' '}
+                      de {alert.title}: {alert.detail}
+                    </span>
+                  </ButtonLink>
+                )}
               </div>
             </li>
           ))}

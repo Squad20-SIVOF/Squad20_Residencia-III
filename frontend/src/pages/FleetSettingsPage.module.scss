@@ -1,10 +1,10 @@
 @use '@/styles/tokens' as *;
 
 .page {
+  container-type: inline-size;
   display: grid;
   gap: $space-4;
-  width: min(100%, 70rem);
-  margin-inline: auto;
+  min-width: 0;
 }
 
 .form {
@@ -12,23 +12,29 @@
   gap: $space-4;
 }
 
-.section {
-  display: grid;
-  gap: $space-3;
-  padding: $space-4;
-  background: $color-card;
-  border: 1px solid $color-border;
-  border-radius: $radius-lg;
+.form .section {
+  gap: $space-4;
+  padding: clamp(0.875rem, 2cqi, 1.25rem);
+  background-color: $color-card;
+  box-shadow: $shadow-subtle;
 }
 
 .sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+  padding-bottom: $space-3;
+  border-bottom: 1px solid $color-border-subtle;
+
   h2,
   p {
     margin: 0;
   }
 
   h2 {
-    font-size: $font-size-h2;
+    color: $color-heading;
+    font-size: $font-size-card-title;
+    line-height: 1.25;
   }
 
   p {
@@ -38,19 +44,90 @@
   }
 }
 
+.sectionIcon {
+  display: grid;
+  flex: 0 0 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  color: $color-primary;
+  background-color: $color-primary-soft;
+  border-radius: $radius-md;
+}
+
+.options,
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: $space-3;
+
+  @container (width >= 36rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.options > .option {
+  --checkbox-description-color: #{$color-text-muted};
+
+  align-items: flex-start;
+  min-width: 0;
+  padding: $space-3;
+  background: $color-surface;
+  border: 1px solid $color-border;
+  line-height: $line-height-body;
+
+  &:has(input:checked) {
+    background: $color-primary-soft;
+  }
+}
+
+.thresholds {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: $space-3;
+    padding: 0;
+    color: $color-heading;
+    font-size: $font-size-small;
+    font-weight: 700;
+  }
+
+  @container (width >= 54rem) {
+    .fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
 }
 
 .help {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-2;
   margin: 0;
+  padding: $space-3;
   color: $color-text-muted;
   font-size: $font-size-small;
+  line-height: $line-height-body;
+  background: $color-surface;
+  border-radius: $radius-md;
+
+  svg {
+    flex-shrink: 0;
+    color: $color-primary;
+  }
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
+  padding-top: $space-3;
+  border-top: 1px solid $color-border;
+
+  @media (max-width: 36rem) {
+    > button {
+      width: 100%;
+    }
+  }
 }

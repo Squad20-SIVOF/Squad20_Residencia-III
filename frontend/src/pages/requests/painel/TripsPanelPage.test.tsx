@@ -191,8 +191,17 @@ test('mostra o título, as ações rápidas e os links após carregar o Painel d
       'Gerencie solicitações, acompanhe rotas e inicie novos atendimentos de viagens.',
     ),
   ).toBeInTheDocument()
-  for (const title of ['Solicitar Veículo', 'Mapa de Rotas', 'Novo Atendimento SVO'])
-    expect(screen.getByRole('heading', { level: 3, name: title })).toBeInTheDocument()
+  const quickActions = within(screen.getByRole('region', { name: 'Ações Rápidas' }))
+  expect(
+    quickActions
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual([
+    'Solicitar Veículo',
+    'Mapa de Rotas',
+    'Novo Atendimento SVO',
+    'Compartilhamento de viagens',
+  ])
 
   expect(screen.getByRole('link', { name: 'Acessar mapa' })).toHaveAttribute(
     'href',

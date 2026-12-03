@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from 'react'
+import { ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { Card } from '@/components/Card'
 import { CheckboxField } from '@/components/CheckboxField'
+import { SelectField } from '@/components/SelectField'
+import { TextAreaField } from '@/components/TextAreaField'
 import styles from './ProfilesPanel.module.scss'
 
 export interface Profile {
@@ -149,54 +152,54 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
   return (
     <Card className={styles.card}>
       <header className={styles.header}>
+        <span className={styles.icon} aria-hidden="true">
+          <ShieldCheck size={22} />
+        </span>
         <div>
           <h2>Perfis e permissões</h2>
-          <p>
-            Edite o conjunto de acessos do perfil. As permissões individuais delegadas a
-            cada usuário continuam sendo configuradas separadamente.
-          </p>
+          <p>Defina os acessos compartilhados pelos usuários de cada perfil.</p>
         </div>
-        <Badge variant="info">Acesso por perfil</Badge>
       </header>
 
       {!profiles.length ? (
         <p className={styles.empty}>Nenhum perfil disponível para edição.</p>
       ) : (
         <form onSubmit={submit} className={styles.form}>
-          <label className={styles.field} htmlFor="profile-permission-select">
-            <span>Perfil de sistema ou personalizado</span>
-            <select
+          <div className={styles.profileFields}>
+            <SelectField
               id="profile-permission-select"
+              label="Perfil de sistema ou personalizado"
+              placeholder="Selecione um perfil"
               value={selectedId}
               disabled={saving}
-              onChange={(event) => setSelectedId(event.target.value)}
-            >
-              <option value="">Selecione um perfil</option>
-              {profiles.map((profile) => (
-                <option key={profile.id} value={profile.id}>
-                  {profile.nome} {profile.codigo ? '(sistema)' : '(personalizado)'}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {selected && activeDraft && (
-            <>
-              <label className={styles.field} htmlFor="profile-description">
-                <span>Descrição</span>
-                <textarea
+              options={profiles.map(({ id, nome, codigo }) => ({
+                value: id,
+                label: nome,
+                description: codigo ? 'Perfil de sistema' : 'Perfil personalizado',
+              }))}
+              onChange={setSelectedId}
+            />
+            {selected && activeDraft && (
+              <div className={styles.descriptionField}>
+                <TextAreaField
                   id="profile-description"
-                  rows={3}
+                  label="Descrição"
+                  rows={2}
                   maxLength={255}
                   value={description}
                   disabled={saving}
-                  onChange={(event) =>
-                    setDraft({ ...activeDraft, description: event.target.value })
-                  }
+                  aria-describedby="profile-description-count"
+                  onChange={(value) => setDraft({ ...activeDraft, description: value })}
                 />
-                <small>{description.length}/255 caracteres</small>
-              </label>
+                <small id="profile-description-count">
+                  {description.length}/255 caracteres
+                </small>
+              </div>
+            )}
+          </div>
 
+          {selected && activeDraft && (
+            <>
               <div className={styles.permissionHeading}>
                 <div>
                   <h3>Permissões do perfil</h3>
@@ -204,7 +207,10 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
                     As alterações passam a valer para todos os usuários com este perfil.
                   </p>
                 </div>
-                <Badge variant="neutral">{permissions.length} selecionadas</Badge>
+                <Badge variant="info">
+                  {permissions.length}{' '}
+                  {permissions.length === 1 ? 'selecionada' : 'selecionadas'}
+                </Badge>
               </div>
 
               {requiredAdmin && (
@@ -217,21 +223,27 @@ export function ProfilesPanel({ profiles, saving, onSave }: Props) {
                 {PERMISSION_GROUPS.map((group) => (
                   <fieldset key={group.title} className={styles.group} disabled={saving}>
                     <legend>{group.title}</legend>
-                    {group.permissions.map(([permission, label]) => {
-                      const required =
-                        requiredAdmin && ADMIN_REQUIRED.includes(permission)
-                      return (
-                        <CheckboxField
-                          key={permission}
-                          variant="plain"
-                          label={label}
-                          description={permission}
-                          checked={permissions.includes(permission)}
-                          disabled={required || saving}
-                          onChange={(checked) => toggle(permission, checked)}
-                        />
-                      )
-                    })}
+                    <div className={styles.permissionsGrid}>
+                      {group.permissions.map(([permission, label]) => {
+                        const required =
+                          requiredAdmin && ADMIN_REQUIRED.includes(permission)
+                        return (
+                          <CheckboxField
+                            key={permission}
+                            className={styles.permission}
+                            variant="plain"
+                            appearance="rounded"
+                            label={label}
+                            description={
+                              required ? 'Obrigatória para o Administrador' : undefined
+                            }
+                            checked={permissions.includes(permission)}
+                            disabled={required || saving}
+                            onChange={(checked) => toggle(permission, checked)}
+                          />
+                        )
+                      })}
+                    </div>
                   </fieldset>
                 ))}
               </div>

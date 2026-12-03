@@ -1,4 +1,24 @@
 @use '../../styles/tokens' as *;
+@use '../../styles/dark';
+
+.withAction {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $space-4;
+
+  > .primaryAction {
+    color: white;
+    padding: 0.6rem 1.2rem;
+    border-radius: 6px;
+    font-weight: 600;
+
+    &:hover {
+      background-color: light-dark(#1d4ed8, dark.$primary-fill);
+    }
+  }
+}
 
 .header {
   display: flex;

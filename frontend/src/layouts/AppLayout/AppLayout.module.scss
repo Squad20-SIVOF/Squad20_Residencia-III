@@ -54,6 +54,7 @@
 
   @include up(lg) {
     position: relative;
+    flex-shrink: 0;
     min-height: calc(2 * #{$space-4} + #{$touch-target});
     align-items: flex-start;
     padding: calc(#{$space-4} + (#{$touch-target} - #{$sidebar-logo-size}) / 2)
@@ -198,23 +199,23 @@
   padding: $space-2 $space-gutter-xs;
   padding-bottom: calc(#{$space-3} + env(safe-area-inset-bottom));
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
   background-color: $color-primary-dark;
   box-shadow: $shadow-drawer;
+
+  > * {
+    flex-shrink: 0;
+  }
 
   @include up(lg) {
     display: flex;
     position: static;
     flex: 1;
     height: auto;
+    min-height: 0;
     padding: 0 $space-2 $space-4;
     box-shadow: none;
-  }
-
-  // Recolhido, o painel deixa as dicas (tooltips) passarem da borda.
-  .layoutCollapsed & {
-    @include up(lg) {
-      overflow: visible;
-    }
   }
 }
 
@@ -381,41 +382,6 @@ button.footerItem {
     @include up(lg) {
       opacity: 0;
       transform: translateX(-0.375rem);
-    }
-  }
-}
-
-.hasTooltip {
-  position: relative;
-
-  @include up(lg) {
-    &::after {
-      position: absolute;
-      top: 50%;
-      left: calc(100% + #{$space-2});
-      z-index: 20;
-      padding: $space-1 $space-2;
-      font-size: $font-size-xsmall;
-      font-weight: 500;
-      color: $color-on-navy;
-      white-space: nowrap;
-      background-color: $color-navy-mid;
-      border-radius: $radius-sm;
-      box-shadow: $shadow-drawer;
-      visibility: hidden;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(-50%);
-      transition: opacity var(--menu-duration) var(--menu-easing);
-    }
-
-    .layoutCollapsed &::after {
-      content: attr(data-tooltip) / '';
-    }
-
-    .layoutCollapsed &:is(:hover, :focus-visible)::after {
-      visibility: visible;
-      opacity: 1;
     }
   }
 }

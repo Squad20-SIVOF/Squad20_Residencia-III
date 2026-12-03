@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { Check, Info, Route, Wrench } from 'lucide-react'
 import { Alert } from '@/components/Alert'
 import { Button } from '@/components/Button'
+import { Card } from '@/components/Card'
 import { CheckboxField } from '@/components/CheckboxField'
+import { StateMessage } from '@/components/StateMessage'
 import { PageHeader } from '@/components/PageHeader'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { TextField } from '@/components/TextField'
@@ -63,10 +66,15 @@ function SettingsForm({ initial }: { initial: FleetSettings }) {
       {error && <Alert variant="danger">{error}</Alert>}
       {saved && <Alert variant="success">Configurações da frota salvas.</Alert>}
 
-      <section className={styles.section} aria-labelledby="maintenance-settings-title">
+      <Card className={styles.section}>
         <div className={styles.sectionHeading}>
-          <h2 id="maintenance-settings-title">Alertas de manutenção</h2>
-          <p>O gestor define o ciclo e a antecedência dos alertas por quilometragem.</p>
+          <span className={styles.sectionIcon} aria-hidden="true">
+            <Wrench size={19} />
+          </span>
+          <div>
+            <h2>Alertas de manutenção</h2>
+            <p>Defina o intervalo entre revisões e a antecedência dos alertas.</p>
+          </div>
         </div>
         <div className={styles.fields}>
           <TextField
@@ -90,100 +98,109 @@ function SettingsForm({ initial }: { initial: FleetSettings }) {
             onChange={(value) => updateMaintenance('warningKm', value)}
           />
         </div>
-        <p className={styles.help}>
-          Os valores iniciais vêm de MAINTENANCE_INTERVAL_KM e MAINTENANCE_WARN_KM. Após
-          salvar, o banco passa a ser a configuração ativa.
-        </p>
-      </section>
+      </Card>
 
-      <section className={styles.section} aria-labelledby="sharing-settings-title">
+      <Card className={styles.section}>
         <div className={styles.sectionHeading}>
-          <h2 id="sharing-settings-title">Compartilhamento de viagens</h2>
-          <p>
-            Define quando solicitações podem usar um único veículo e uma rota com paradas.
-          </p>
+          <span className={styles.sectionIcon} aria-hidden="true">
+            <Route size={19} />
+          </span>
+          <div>
+            <h2>Compartilhamento de viagens</h2>
+            <p>
+              Defina quando solicitações podem usar o mesmo veículo em uma única rota.
+            </p>
+          </div>
         </div>
-        <CheckboxField
-          label="Ativar busca de viagens compatíveis"
-          description="O sistema compara horários, origens, destinos, assentos e economia estimada."
-          checked={settings.routeSharing.enabled}
-          onChange={(checked) => updateSharing('enabled', checked)}
-          variant="plain"
-          appearance="rounded"
-        />
-        <CheckboxField
-          label="Exigir validação manual do gestor"
-          description="Desativada: combinações dentro dos limites são aceitas automaticamente; o gestor só escolhe veículo e motorista. Ativada: o gestor pode revisar também exceções aos limites."
-          checked={settings.routeSharing.manualValidation}
-          onChange={(checked) => updateSharing('manualValidation', checked)}
-          variant="plain"
-          appearance="rounded"
-        />
-        <div className={styles.fields}>
-          <TextField
-            label="Distância máxima entre embarques (km)"
-            type="number"
-            min={1}
-            max={100}
-            step={1}
-            required
-            value={String(settings.routeSharing.maxPickupDistanceKm)}
-            onChange={(value) => updateSharing('maxPickupDistanceKm', value)}
+        <div className={styles.options}>
+          <CheckboxField
+            className={styles.option}
+            label="Ativar busca de viagens compatíveis"
+            description="Compara horários, trajetos, assentos e economia estimada."
+            checked={settings.routeSharing.enabled}
+            onChange={(checked) => updateSharing('enabled', checked)}
+            variant="plain"
+            appearance="rounded"
           />
-          <TextField
-            label="Diferença máxima de saída (minutos)"
-            type="number"
-            min={0}
-            max={240}
-            step={5}
-            required
-            value={String(settings.routeSharing.maxDepartureGapMinutes)}
-            onChange={(value) => updateSharing('maxDepartureGapMinutes', value)}
-          />
-          <TextField
-            label="Desvio máximo da rota (%)"
-            type="number"
-            min={0}
-            max={100}
-            step={5}
-            required
-            value={String(settings.routeSharing.maxDetourPercent)}
-            onChange={(value) => updateSharing('maxDetourPercent', value)}
-          />
-          <TextField
-            label="Tempo adicional máximo (minutos)"
-            type="number"
-            min={0}
-            max={240}
-            step={5}
-            required
-            value={String(settings.routeSharing.maxExtraMinutes)}
-            onChange={(value) => updateSharing('maxExtraMinutes', value)}
-          />
-          <TextField
-            label="Economia mínima estimada (%)"
-            type="number"
-            min={0}
-            max={80}
-            step={1}
-            required
-            value={String(settings.routeSharing.minSavingsPercent)}
-            onChange={(value) => updateSharing('minSavingsPercent', value)}
+          <CheckboxField
+            className={styles.option}
+            label="Exigir validação manual do gestor"
+            description="Permite revisar exceções aos limites. Com a opção desativada, o sistema aceita combinações dentro dos limites automaticamente, e o gestor escolhe veículo e motorista."
+            checked={settings.routeSharing.manualValidation}
+            onChange={(checked) => updateSharing('manualValidation', checked)}
+            variant="plain"
+            appearance="rounded"
           />
         </div>
+        <fieldset className={styles.thresholds}>
+          <legend>Limites do compartilhamento</legend>
+          <div className={styles.fields}>
+            <TextField
+              label="Distância máxima entre embarques (km)"
+              type="number"
+              min={1}
+              max={100}
+              step={1}
+              required
+              value={String(settings.routeSharing.maxPickupDistanceKm)}
+              onChange={(value) => updateSharing('maxPickupDistanceKm', value)}
+            />
+            <TextField
+              label="Diferença máxima de saída (minutos)"
+              type="number"
+              min={0}
+              max={240}
+              step={5}
+              required
+              value={String(settings.routeSharing.maxDepartureGapMinutes)}
+              onChange={(value) => updateSharing('maxDepartureGapMinutes', value)}
+            />
+            <TextField
+              label="Desvio máximo da rota (%)"
+              type="number"
+              min={0}
+              max={100}
+              step={5}
+              required
+              value={String(settings.routeSharing.maxDetourPercent)}
+              onChange={(value) => updateSharing('maxDetourPercent', value)}
+            />
+            <TextField
+              label="Tempo adicional máximo (minutos)"
+              type="number"
+              min={0}
+              max={240}
+              step={5}
+              required
+              value={String(settings.routeSharing.maxExtraMinutes)}
+              onChange={(value) => updateSharing('maxExtraMinutes', value)}
+            />
+            <TextField
+              label="Economia mínima estimada (%)"
+              type="number"
+              min={0}
+              max={80}
+              step={1}
+              required
+              value={String(settings.routeSharing.minSavingsPercent)}
+              onChange={(value) => updateSharing('minSavingsPercent', value)}
+            />
+          </div>
+        </fieldset>
         <p className={styles.help}>
-          A economia considera distância e tempo do roteador. Litros e reais são
-          estimativas calculadas pelo hodômetro e pelos abastecimentos registrados; como o
-          sistema não marca tanque cheio, esses valores não substituem uma medição de
-          consumo.
+          <Info size={16} aria-hidden="true" />
+          <span>
+            A economia considera a distância e o tempo da rota. Os valores em litros e
+            reais são estimados pelo hodômetro e pelo histórico de abastecimentos.
+          </span>
         </p>
-      </section>
+      </Card>
 
-      <div className={styles.actions}>
-        <Button type="submit" isLoading={saving}>
+      <footer className={styles.actions}>
+        <Button type="submit" isLoading={saving} iconStart={<Check size={16} />}>
           Salvar configurações
         </Button>
-      </div>
+      </footer>
     </form>
   )
 }
@@ -193,25 +210,8 @@ export function FleetSettingsPage() {
   const settings = useAsync(getFleetSettings)
 
   if (settings.status === 'loading')
-    return <PageSkeleton layout="profile" label="Carregando configurações da frota..." />
-  if (settings.status === 'error')
     return (
-      <div className={styles.page}>
-        <PageHeader
-          title="Configurações da frota"
-          subtitle="Parâmetros operacionais e de compartilhamento."
-        />
-        <Alert
-          variant="danger"
-          action={
-            <Button variant="secondary" onClick={settings.reload}>
-              Tentar novamente
-            </Button>
-          }
-        >
-          Não foi possível carregar as configurações.
-        </Alert>
-      </div>
+      <PageSkeleton layout="fleetSettings" label="Carregando configurações da frota..." />
     )
 
   return (
@@ -220,7 +220,19 @@ export function FleetSettingsPage() {
         title="Configurações da frota"
         subtitle="Ajuste os critérios de manutenção e de compartilhamento de viagens."
       />
-      <SettingsForm key={JSON.stringify(settings.data)} initial={settings.data} />
+      {settings.status === 'error' ? (
+        <StateMessage
+          variant="error"
+          title="Não foi possível carregar as configurações da frota"
+          action={
+            <Button variant="secondary" onClick={settings.reload}>
+              Tentar novamente
+            </Button>
+          }
+        />
+      ) : (
+        <SettingsForm key={JSON.stringify(settings.data)} initial={settings.data} />
+      )}
     </div>
   )
 }

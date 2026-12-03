@@ -1,6 +1,6 @@
 @use '../../../styles/tokens' as *;
 
-// Mobile: tudo em uma coluna. Desktop: ações rápidas em 3 colunas e viagens em 4.
+// As grades se adaptam à largura disponível no painel.
 .page {
   display: flex;
   flex-direction: column;
@@ -56,8 +56,31 @@
   grid-template-columns: minmax(0, 1fr);
   gap: $space-3;
 
-  @container (width >= 42rem) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  @container (width >= 34rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+
+    > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container (34rem <= width < 46rem) {
+    > :nth-child(3):last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @container (width >= 46rem) {
+    &:has(> :nth-child(3):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @container (width >= 68rem) {
+    &:has(> :nth-child(4)) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 }
 
