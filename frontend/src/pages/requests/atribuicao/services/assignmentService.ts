@@ -6,6 +6,7 @@ import type { Vehicle } from '@/pages/vehicles/types'
 import type {
   AssignmentRequestSummary,
   AssignmentResources,
+  AssignmentQrLink,
   TripAssignment,
 } from '../../types'
 import { isDriverAvailable, isVehicleAvailable } from '../../utils/assignmentRules'
@@ -98,6 +99,27 @@ export async function getAvailableVehicles(): Promise<Vehicle[]> {
 
 export async function getAvailableDrivers(): Promise<Driver[]> {
   return (await getDrivers()).filter((driver) => isDriverAvailable(driver))
+}
+
+export async function getActiveQrLinks(): Promise<AssignmentQrLink[]> {
+  const { message } = await api<{
+    message: {
+      motorista_id: string
+      motorista_nome: string
+      veiculo_id: string
+      veiculo_modelo: string
+      veiculo_placa: string
+      vinculado_em: string
+    }[]
+  }>('/vehicles/vinculos-qr-ativos')
+  return message.map((row) => ({
+    motoristaId: row.motorista_id,
+    motoristaNome: row.motorista_nome,
+    veiculoId: row.veiculo_id,
+    veiculoModelo: row.veiculo_modelo,
+    veiculoPlaca: row.veiculo_placa,
+    vinculadoEm: row.vinculado_em,
+  }))
 }
 
 /** Aprova e agenda a solicitação na mesma transação do backend. */

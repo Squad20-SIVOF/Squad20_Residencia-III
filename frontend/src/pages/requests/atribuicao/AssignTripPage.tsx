@@ -73,7 +73,7 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   useDocumentTitle('Atribuir veículo e motorista')
   const navigate = useNavigate()
   const { id = '' } = useParams()
-  const { example, request, vehicles, drivers } = useTripAssignment(id, isSvo)
+  const { example, request, vehicles, drivers, qrLinks } = useTripAssignment(id, isSvo)
   const pendingPath = isSvo
     ? `/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`
     : '/viagens/solicitacoes?exemplos=1'
@@ -110,6 +110,12 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   )
   const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === vehicleId)
   const selectedDriver = allDrivers.find((driver) => driver.id === driverId)
+  const activeQrLinks = qrLinks?.status === 'success' ? qrLinks.data : []
+  const suggestedQrLink = activeQrLinks.find(
+    (link) =>
+      allVehicles.some((vehicle) => vehicle.id === link.veiculoId) &&
+      allDrivers.some((driver) => driver.id === link.motoristaId),
+  )
   const vehicleLabel =
     selectedVehicle &&
     `${getVehicleName(selectedVehicle)} · ${formatPlate(selectedVehicle.plate)}`
@@ -123,6 +129,12 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
     const timer = setTimeout(() => navigate(returnPath), REDIRECT_DELAY_MS)
     return () => clearTimeout(timer)
   }, [saveStatus, returnPath, navigate])
+
+  useEffect(() => {
+    if (example || vehicleId || driverId || !suggestedQrLink) return
+    setVehicleId(suggestedQrLink.veiculoId)
+    setDriverId(suggestedQrLink.motoristaId)
+  }, [example, vehicleId, driverId, suggestedQrLink])
 
   async function handleConfirm() {
     if (!selectedVehicle || !selectedDriver || saveStatus !== 'idle') return
@@ -179,6 +191,18 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
           gravada.
         </Alert>
       )}
+      {activeQrLinks.length > 0 && (
+        <Alert variant="info">
+          <strong>Vínculos temporários por QR ativos</strong>
+          <br />
+          {activeQrLinks
+            .map(
+              (link) =>
+                `${link.motoristaNome} — ${link.veiculoModelo} · ${link.veiculoPlaca}`,
+            )
+            .join(' | ')}
+        </Alert>
+      )}
 
       {request.status === 'error' && (
         <StateMessage
@@ -223,6 +247,9 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
               vehicle={vehicle}
               isSelected={vehicle.id === vehicleId}
               onSelect={setVehicleId}
+              qrLinkedDriver={
+                activeQrLinks.find((link) => link.veiculoId === vehicle.id)?.motoristaNome
+              }
             />
           ))}
         </ResourceColumn>
@@ -248,6 +275,9 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
               driver={driver}
               isSelected={driver.id === driverId}
               onSelect={setDriverId}
+              qrLinkedVehicle={activeQrLinks
+                .filter((link) => link.motoristaId === driver.id)
+                .map((link) => `${link.veiculoModelo} · ${link.veiculoPlaca}`)[0]}
             />
           ))}
         </ResourceColumn>

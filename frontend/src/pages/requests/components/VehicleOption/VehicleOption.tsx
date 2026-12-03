@@ -13,6 +13,7 @@ export interface VehicleOptionProps {
   specifications?: string | undefined
   isSelected: boolean
   onSelect: (vehicleId: string) => void
+  qrLinkedDriver?: string
 }
 
 export function VehicleOption({
@@ -20,6 +21,7 @@ export function VehicleOption({
   specifications,
   isSelected,
   onSelect,
+  qrLinkedDriver,
 }: VehicleOptionProps) {
   return (
     <ResourceOption
@@ -35,6 +37,9 @@ export function VehicleOption({
         {specifications ??
           `${getVehicleKind(vehicle.maxCapacity)} · Capacidade: ${vehicle.maxCapacity} lugares · CNH ${getRequiredCnh(vehicle.maxCapacity)}`}
       </span>
+      {qrLinkedDriver && (
+        <span className={styles.qrLink}>Vinculado por QR a {qrLinkedDriver}</span>
+      )}
     </ResourceOption>
   )
 }
