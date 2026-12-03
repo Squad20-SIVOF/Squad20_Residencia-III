@@ -112,11 +112,9 @@ test("planeja e persiste a rota Geoapify no formato usado pelo mapa", async () =
     GEOAPIFY_API_KEY: "chave-ficticia",
   });
   jest.mocked(profiles.permissions).mockResolvedValue(["solicitacoes:criar"]);
-  jest
-    .mocked(pool.query)
-    .mockResolvedValue({
-      rows: [{ id: "rota-de-teste", expira_em: new Date() }],
-    } as never);
+  jest.mocked(pool.query).mockResolvedValue({
+    rows: [{ id: "rota-de-teste", expira_em: new Date() }],
+  } as never);
   const origin = [-37.0595, -10.943];
   const middle = [-37.054, -10.94];
   const destination = [-37.0478, -10.9454];
@@ -189,20 +187,18 @@ test("o gateway continua calculando rotas com paradas pelo OSRM", async () => {
     [-37.054, -10.94],
     [-37.0478, -10.9454],
   ];
-  const fetcher = jest
-    .spyOn(global, "fetch")
-    .mockResolvedValue(
-      Response.json({
-        code: "Ok",
-        routes: [
-          {
-            distance: 2600,
-            duration: 300,
-            geometry: { type: "LineString", coordinates },
-          },
-        ],
-      }),
-    );
+  const fetcher = jest.spyOn(global, "fetch").mockResolvedValue(
+    Response.json({
+      code: "Ok",
+      routes: [
+        {
+          distance: 2600,
+          duration: 300,
+          geometry: { type: "LineString", coordinates },
+        },
+      ],
+    }),
+  );
   await expect(
     calculateSharedRoute(
       coordinates.map(([longitude, latitude]) => ({ longitude, latitude })),
