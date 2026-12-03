@@ -18,6 +18,7 @@ export function ConfirmMileagePage() {
   const draft = capture?.tripId === id && capture.type === type ? capture : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [acknowledged, setAcknowledged] = useState(false)
   const navigate = useNavigate()
   if (result.status !== 'success')
     return (
@@ -37,13 +38,19 @@ export function ConfirmMileagePage() {
     )
   const km = Number(draft.km)
   const minimum = Math.max(trip.quilometragem, trip.km_inicial ?? 0)
-  const valid = km >= minimum && km <= 2147483647
+  const mileageValid = km >= minimum && km <= 2147483647
+  const valid = mileageValid && (!draft.fotoDispensada || acknowledged)
   async function confirm() {
     if (!draft || saving || !valid) return
     setSaving(true)
     setError('')
     try {
-      await recordTripCapture(id, type, km, draft.foto, draft.simulada)
+      const evidence = draft.simulada
+        ? { simulada: true as const }
+        : draft.fotoDispensada
+          ? { sem_foto: true as const }
+          : { foto: draft.foto }
+      await recordTripCapture(id, type, km, evidence)
       setCapture(null)
       navigate(`/viagens/${id}`, { replace: true })
     } catch (cause) {
@@ -64,6 +71,11 @@ export function ConfirmMileagePage() {
           confirmação altera o status e a quilometragem reais desta base de
           desenvolvimento.
         </output>
+      ) : draft.fotoDispensada ? (
+        <output>
+          Sem foto do painel. Confira a quilometragem digitada e confirme que o registro
+          manual está correto.
+        </output>
       ) : (
         <img
           src={draft.foto}
@@ -81,7 +93,17 @@ export function ConfirmMileagePage() {
           {new Date(draft.capturedAt).toLocaleString('pt-BR')}
         </time>
       </Card>
-      {!valid && (
+      {draft.fotoDispensada && (
+        <label className={styles.noPhotoConfirmation}>
+          <input
+            type="checkbox"
+            checked={acknowledged}
+            onChange={(event) => setAcknowledged(event.target.checked)}
+          />
+          Confirmo que conferi e informei manualmente a quilometragem, sem foto do painel.
+        </label>
+      )}
+      {!mileageValid && (
         <p role="alert" className={styles.error}>
           A quilometragem deve ser igual ou superior à última leitura registrada e estar
           no limite permitido.
