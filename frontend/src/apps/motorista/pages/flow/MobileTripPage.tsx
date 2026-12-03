@@ -6,6 +6,7 @@ import { Card } from '@/components/Card'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { formatKm } from '@/utils/format'
 import { confirmArrival } from '../../services/driverAppService'
+import { RouteMap } from '@/pages/requests/components/RouteMap'
 import { useDriverTrip } from './useDriverTrip'
 import { TripState } from './TripState'
 import { useTripLocation } from './useTripLocation'
@@ -29,6 +30,8 @@ export function MobileTripPage() {
       />
     )
   const trip = result.data
+  const routePoints =
+    trip.geometria?.coordinates.map(([lng, lat]) => ({ lat, lng })) ?? []
   async function arrive() {
     if (saving) return
     setSaving(true)
@@ -64,6 +67,24 @@ export function MobileTripPage() {
           <p>Passageiros nesta viagem: {trip.numero_passageiros}</p>
         )}
       </Card>
+      {routePoints.length >= 2 && (
+        <Card title="Rota planejada">
+          {trip.distancia_m != null && trip.duracao_s != null && (
+            <p className={styles.muted}>
+              {(trip.distancia_m / 1000).toLocaleString('pt-BR', {
+                maximumFractionDigits: 1,
+              })}{' '}
+              km · {Math.ceil(trip.duracao_s / 60)} min estimados
+            </p>
+          )}
+          <RouteMap
+            className={styles.routeMap}
+            label="Rota planejada da viagem"
+            points={routePoints}
+            livePosition={location.position ?? undefined}
+          />
+        </Card>
+      )}
       {(trip.paradas?.length ?? 0) > 2 && (
         <Card title="Roteiro compartilhado">
           <ol className={styles.panel}>

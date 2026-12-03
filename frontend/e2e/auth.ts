@@ -25,6 +25,37 @@ export async function mockApi(page: Page) {
       'abastecimentos:criar-proprio',
     ],
   }
+  // The production preview proxies `/api` to the locally running backend.
+  // Keep E2E requests isolated from that process: an unmocked 401 clears the
+  // synthetic session and makes otherwise unrelated scenarios flaky.
+  await page.route('**/api/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/api(?=\/|$)/, '')
+    if (path === '/alerts/resume') {
+      const emptyGroup = { total: 0, criticas: 0, itens: [] }
+      await route.fulfill({
+        json: { message: { cnh: emptyGroup, manutencao: emptyGroup } },
+      })
+      return
+    }
+    if (path === '/viagens/acompanhamento') {
+      await route.fulfill({ json: { message: [] } })
+      return
+    }
+    if (path === '/viagens/historico') {
+      await route.fulfill({
+        json: { message: { dias: [], semana_anterior: 0 } },
+      })
+      return
+    }
+    if (path === '/maintance' || path === '/abastecimentos') {
+      await route.fulfill({ json: { message: [] } })
+      return
+    }
+    await route.fulfill({
+      status: 503,
+      json: { message: 'Endpoint sem mock neste teste.' },
+    })
+  })
   await page.route('**/auth/**', async (route) => {
     const request = route.request()
     if (!['fetch', 'xhr'].includes(request.resourceType())) {
