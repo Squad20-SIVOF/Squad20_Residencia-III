@@ -298,8 +298,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                       item.to !== '/viagens/compartilhamento' &&
                       !item.to.startsWith('/viagens/solicitacoes'))) &&
                   (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
-                  (!compactTravelMenu ||
-                    (!item.to.startsWith('/viagens/') && item.to !== '/relatorios')) &&
+                  (!compactTravelMenu || !item.to.startsWith('/viagens/')) &&
                   (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
                   (!item.excludePermission ||
