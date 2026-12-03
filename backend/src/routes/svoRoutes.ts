@@ -10,6 +10,11 @@ router.post("/atendimentos", authorize("svo:registrar"), controller.create);
 router.get("/atendimentos", authorize("svo:ler"), controller.list);
 router.get("/recursos", authorize("svo:gerenciar"), controller.resources);
 router.patch(
+  "/atendimentos/:id/aprovar-automaticamente",
+  authorize("svo:gerenciar"),
+  controller.approveAutomatic,
+);
+router.patch(
   "/atendimentos/:id/aprovar",
   authorize("svo:gerenciar"),
   controller.approve,

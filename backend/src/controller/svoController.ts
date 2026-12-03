@@ -24,6 +24,9 @@ export default {
   approve: handle((req: AuthenticatedRequest) =>
     service.approve(idFrom(req), req.body, req.user?.id),
   ),
+  approveAutomatic: handle((req: AuthenticatedRequest) =>
+    service.approveAutomatic(idFrom(req), req.user?.id),
+  ),
   reject: handle((req: AuthenticatedRequest) =>
     service.reject(idFrom(req), req.body, req.user?.id),
   ),

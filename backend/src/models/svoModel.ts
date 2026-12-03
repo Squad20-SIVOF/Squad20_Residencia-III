@@ -145,6 +145,27 @@ export const createInTransaction = async (
   return rows[0];
 };
 
+const automaticAssignment = async (
+  client: PoolClient,
+  userId: string,
+): Promise<SvoApproval> => {
+  const available = await resourcesInTransaction(client, userId, true);
+  for (const driver of available.motoristas) {
+    const vehicle = available.veiculos.find((item) =>
+      item.capacidade_maxima <= 8
+        ? ["B", "AB", "C", "AC", "D", "AD", "E", "AE"].includes(
+            driver.categoria,
+          )
+        : ["D", "AD", "E", "AE"].includes(driver.categoria),
+    );
+    if (vehicle) return { veiculo_id: vehicle.id, motorista_id: driver.id };
+  }
+  throw new DomainError(
+    409,
+    "Não há motorista e veículo exclusivo SVO disponíveis para encaminhar o atendimento.",
+  );
+};
+
 const create = (
   input: SvoAttendanceInput,
   userId: string,
@@ -157,25 +178,7 @@ const create = (
       await requireSvoManager(client, userId);
     }
     if (input.encaminhar_automaticamente) {
-      const available = await resourcesInTransaction(client, userId, true);
-      for (const driver of available.motoristas) {
-        const vehicle = available.veiculos.find((item) =>
-          item.capacidade_maxima <= 8
-            ? ["B", "AB", "C", "AC", "D", "AD", "E", "AE"].includes(
-                driver.categoria,
-              )
-            : ["D", "AD", "E", "AE"].includes(driver.categoria),
-        );
-        if (vehicle) {
-          assignment = { veiculo_id: vehicle.id, motorista_id: driver.id };
-          break;
-        }
-      }
-      if (!assignment)
-        throw new DomainError(
-          409,
-          "Não há motorista e veículo exclusivo SVO disponíveis para encaminhar o atendimento.",
-        );
+      assignment = await automaticAssignment(client, userId);
     }
     const attendance = await createInTransaction(
       client,
@@ -184,7 +187,13 @@ const create = (
       documents,
     );
     if (assignment) {
-      await approveInTransaction(client, attendance.id, assignment, userId);
+      await approveInTransaction(
+        client,
+        attendance.id,
+        assignment,
+        userId,
+        Boolean(input.encaminhar_automaticamente),
+      );
       return { ...attendance, status: "Agendada" };
     }
     return attendance;
@@ -195,6 +204,7 @@ export const approveInTransaction = async (
   id: string,
   input: SvoApproval,
   userId: string,
+  exclusiveOnly = false,
 ) => {
   await requireSvoManager(client, userId);
   await lockSvoAttendance(client, id);
@@ -248,8 +258,9 @@ export const approveInTransaction = async (
 
   const vehicle = await client.query(
     `SELECT id FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL
-         AND frota='SVO' AND lower(status) IN ('ativo','disponível') FOR UPDATE`,
-    [input.veiculo_id],
+         AND frota='SVO' AND lower(status) IN ('ativo','disponível')
+         AND (NOT $2::boolean OR exclusivo_svo) FOR UPDATE`,
+    [input.veiculo_id, exclusiveOnly],
   );
   if (!vehicle.rows.length)
     throw new DomainError(409, "Veículo SVO indisponível");
@@ -302,6 +313,13 @@ const approve = (id: string, input: SvoApproval, userId: string) =>
   transaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(2034, 30)");
     return approveInTransaction(client, id, input, userId);
+  });
+
+const approveAutomatic = (id: string, userId: string) =>
+  transaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(2034, 30)");
+    const assignment = await automaticAssignment(client, userId);
+    return approveInTransaction(client, id, assignment, userId, true);
   });
 
 const reject = (id: string, reason: string, userId: string) =>
@@ -454,6 +472,7 @@ const getDocument = async (id: string, tipo: string) => {
 export default {
   create,
   approve,
+  approveAutomatic,
   reject,
   cancel,
   list,

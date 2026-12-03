@@ -105,10 +105,14 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
           <ButtonLink
             variant={isSvo ? 'success' : 'primary-outline'}
             to={row.assignmentPath}
-            aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
+            aria-label={
+              isSvo
+                ? `Analisar solicitação ${row.code}`
+                : `Atribuir veículo e motorista à solicitação ${row.code}`
+            }
             iconStart={<Car size={16} />}
           >
-            {isSvo ? 'Aprovar e atribuir' : 'Atribuir'}
+            {isSvo ? 'Analisar solicitação' : 'Atribuir'}
           </ButtonLink>
         )}
         <ButtonLink
@@ -169,7 +173,7 @@ export default function SolicitacoesPendentesPage() {
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}`,
           assignmentPath: isSvo
             ? row.status === 'Registrada'
-              ? svoAssignmentPath(row.id)
+              ? svoDetailsPath(row.id)
               : undefined
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}/atribuir`,
           fields: isSvo

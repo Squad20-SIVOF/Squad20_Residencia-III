@@ -12,6 +12,7 @@ jest.mock("../models/svoModel", () => ({
   default: {
     create: jest.fn(),
     approve: jest.fn(),
+    approveAutomatic: jest.fn(),
     reject: jest.fn(),
     cancel: jest.fn(),
     list: jest.fn(),
@@ -129,6 +130,19 @@ describe("acesso e privacidade das rotas SVO", () => {
       { veiculo_id: userId, motorista_id: userId },
       userId,
     );
+  });
+  it("aprova e despacha automaticamente sem pedir veículo ou motorista ao analista", async () => {
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
+    const path = `${url}/${userId}/aprovar-automaticamente`;
+    expect((await fetch(path, { method: "PATCH", headers })).status).toBe(403);
+    expect(model.approveAutomatic).not.toHaveBeenCalled();
+    jest.mocked(profileModel.permissions).mockResolvedValue(["svo:gerenciar"]);
+    jest
+      .mocked(model.approveAutomatic)
+      .mockResolvedValue({ id: userId, status: "Agendada" });
+    const response = await fetch(path, { method: "PATCH", headers });
+    expect(response.status).toBe(200);
+    expect(model.approveAutomatic).toHaveBeenCalledWith(userId, userId);
   });
   it("ler não concede permissão para registrar", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);

@@ -8,8 +8,11 @@ O formulário em `/svo/externo/:token` dispensa login e permite enviar os dados 
 O token fica armazenado como hash. Links expirados, usados ou revogados não permitem novos envios nem consulta dos dados enviados.
 
 O pedido aparece na fila SVO como `Registrada`, identificado como solicitação externa.
-O atendente analisa e pode recusar com justificativa ou aprovar e atribuir os recursos.
-A aprovação cria a viagem acompanhada pelo motorista no aplicativo existente.
+O atendente analisa e pode recusar com justificativa ou aprovar e despachar automaticamente.
+A aprovação escolhe o primeiro motorista SVO/coringa disponível e um veículo exclusivo SVO,
+seguindo a mesma regra do registro interno. Ela cria a viagem acompanhada pelo motorista
+no aplicativo existente, sem uma etapa de seleção manual.
+Se não houver um par disponível, o pedido continua registrado e o analista pode tentar novamente.
 
 ## Registro pelo atendente
 
