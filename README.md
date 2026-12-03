@@ -27,3 +27,12 @@ com outro projeto que utiliza a porta 5174 nesta máquina.
 
 O guia de [ambiente Docker local](infra/routing/README.md) explica como iniciar
 PostgreSQL e API para teste rápido, ou preparar OSRM com o mapa de Sergipe.
+
+## Testes de integração PostgreSQL
+
+A suíte de fluxo de viagens é opt-in e usa somente `TRIP_TEST_DATABASE_URL`.
+Ela aplica migrations e limpa tabelas em `public`; no Neon, a URL deve apontar
+para uma branch descartável separada da branch usada pela aplicação. Defina
+`TRIP_TEST_NEON_HOST_CONFIRM` com o hostname exato dessa branch antes de executar
+`npm run test -- --runInBand src/models/tripStatus.integration.test.ts` no
+diretório `backend`. Não use o endpoint da branch principal.
