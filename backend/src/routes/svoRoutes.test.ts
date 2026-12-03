@@ -87,7 +87,7 @@ describe("acesso e privacidade das rotas SVO", () => {
     ).toBe(403);
     expect(model.create).not.toHaveBeenCalled();
   });
-  it("exige permissão de gestão de viagens para decidir e cancelar atendimentos", async () => {
+  it("exige permissão de gestão SVO para decidir e cancelar atendimentos", async () => {
     jest.mocked(profileModel.permissions).mockResolvedValue(["svo:ler"]);
     expect(
       (
@@ -102,6 +102,19 @@ describe("acesso e privacidade das rotas SVO", () => {
     jest
       .mocked(profileModel.permissions)
       .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+    expect(
+      (
+        await fetch(`${url}/${userId}/aprovar`, {
+          method: "PATCH",
+          headers,
+          body: JSON.stringify({ veiculo_id: userId, motorista_id: userId }),
+        })
+      ).status,
+    ).toBe(403);
+
+    jest
+      .mocked(profileModel.permissions)
+      .mockResolvedValue(["svo:ler", "svo:gerenciar"]);
     jest
       .mocked(model.approve)
       .mockResolvedValue({ id: userId, status: "Agendada" });
@@ -137,7 +150,7 @@ describe("acesso e privacidade das rotas SVO", () => {
 
     jest
       .mocked(profileModel.permissions)
-      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+      .mockResolvedValue(["svo:ler", "svo:gerenciar"]);
     jest
       .mocked(model.resources)
       .mockResolvedValue({ veiculos: [], motoristas: [] });
@@ -148,7 +161,7 @@ describe("acesso e privacidade das rotas SVO", () => {
   it("devolve conflitos de decisão com a mensagem do domínio", async () => {
     jest
       .mocked(profileModel.permissions)
-      .mockResolvedValue(["svo:ler", "viagens:gerenciar"]);
+      .mockResolvedValue(["svo:ler", "svo:gerenciar"]);
     jest
       .mocked(model.cancel)
       .mockRejectedValue(new DomainError(409, "Atendimento já finalizado"));

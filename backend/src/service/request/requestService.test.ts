@@ -61,7 +61,7 @@ describe("solicitações: validação e acesso", () => {
       (await service.list({ solicitante: requestId }, userId)).status,
     ).toBe(200);
     expect(model.list).toHaveBeenCalledWith(
-      { userId, manager: false, sectorId: null },
+      { userId, manager: false, sectorId: null, hideSvo: true },
       { pagina: 1, limite: 20, solicitante: requestId },
     );
   });
@@ -70,7 +70,7 @@ describe("solicitações: validação e acesso", () => {
     jest.mocked(model.isManager).mockResolvedValue(true);
     expect((await service.list({}, userId)).status).toBe(200);
     expect(model.list).toHaveBeenCalledWith(
-      { userId, manager: true, sectorId: null },
+      { userId, manager: true, sectorId: null, hideSvo: true },
       { pagina: 1, limite: 20 },
     );
   });
@@ -100,6 +100,7 @@ describe("solicitações: validação e acesso", () => {
       userId,
       manager: true,
       sectorId: null,
+      hideSvo: true,
     });
   });
   it("rejeita UUID inválido antes de consultar a solicitação", async () => {
@@ -126,6 +127,7 @@ describe("solicitações: validação e acesso", () => {
         userId,
         manager: false,
         sectorId: null,
+        hideSvo: true,
       },
     );
   });
