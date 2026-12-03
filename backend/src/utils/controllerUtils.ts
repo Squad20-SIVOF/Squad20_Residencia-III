@@ -17,7 +17,8 @@ export const createHandler =
     if (options.noStore) res.setHeader("Cache-Control", "no-store");
     try {
       const { message, status } = await operation(req);
-      res.status(status).json({ message });
+      if (!res.destroyed && !res.writableEnded)
+        res.status(status).json({ message });
     } catch (err) {
       if (options.logError !== false) console.error(`${errorMessage}:`, err);
       res.status(500).json({ message: errorMessage });
