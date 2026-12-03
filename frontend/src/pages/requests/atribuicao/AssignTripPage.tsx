@@ -3,7 +3,6 @@ import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
-import { BackLink } from '@/components/BackLink/BackLink'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
 import { PageHeader } from '@/components/PageHeader'
@@ -82,11 +81,6 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
     : isSvo
       ? svoDetailsPath(id)
       : `/viagens/solicitacoes/${encodeURIComponent(id)}`
-  const returnLabel = example
-    ? 'Voltar para as solicitações pendentes'
-    : isSvo
-      ? 'Voltar para os detalhes do atendimento'
-      : 'Voltar para os detalhes da solicitação'
 
   const [vehicleSearch, setVehicleSearch] = useState('')
   const [driverSearch, setDriverSearch] = useState('')
@@ -179,7 +173,6 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             ? 'Selecione os recursos disponíveis para o atendimento SVO.'
             : 'Selecione os recursos disponíveis para realizar esta viagem.'
         }
-        breadcrumb={<BackLink to={returnPath}>{returnLabel}</BackLink>}
       />
       {example && (
         <Alert variant="info">
@@ -300,14 +293,16 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
         </Alert>
       )}
 
-      <AssignmentFooter
-        vehicleLabel={vehicleLabel}
-        driverLabel={selectedDriver?.name}
-        cancelTo={returnPath}
-        canConfirm={canConfirm}
-        isSaving={saveStatus === 'saving'}
-        onConfirm={handleConfirm}
-      />
+      {saveStatus !== 'saved' && (
+        <AssignmentFooter
+          vehicleLabel={vehicleLabel}
+          driverLabel={selectedDriver?.name}
+          cancelTo={returnPath}
+          canConfirm={canConfirm}
+          isSaving={saveStatus === 'saving'}
+          onConfirm={handleConfirm}
+        />
+      )}
     </div>
   )
 }

@@ -64,7 +64,10 @@ export function RouteMonitoringPage() {
         subtitle="Acompanhe o status, a rota planejada e a localização compartilhada pelo motorista."
         className={styles.header}
         breadcrumb={
-          <BackLink to={isSvoAttendant ? '/viagens/solicitacoes?tipo=SVO' : '/viagens'}>
+          <BackLink
+            to={isSvoAttendant ? '/viagens/solicitacoes?tipo=SVO' : '/viagens'}
+            showWhenInSidebar={!isSvoAttendant}
+          >
             {isSvoAttendant
               ? 'Voltar para a fila SVO'
               : 'Voltar para o Painel de Viagens'}

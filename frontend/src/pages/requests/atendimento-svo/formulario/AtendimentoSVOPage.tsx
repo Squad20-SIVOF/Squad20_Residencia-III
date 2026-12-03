@@ -243,8 +243,9 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
         title="Atendimento SVO"
         subtitle="Preencha os dados da solicitação de remoção."
         breadcrumb={
-          backPath && (
-            <BackLink to={backPath}>
+          backPath &&
+          (canManage || stepIndex > 0 || sent) && (
+            <BackLink to={backPath} showWhenInSidebar={canManage}>
               {canManage ? 'Voltar para o Painel de Viagens' : 'Voltar para a fila SVO'}
             </BackLink>
           )
@@ -533,7 +534,8 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
                   Voltar
                 </Button>
               ) : (
-                backPath && (
+                backPath &&
+                !canManage && (
                   <ButtonLink variant="secondary" to={backPath}>
                     Cancelar
                   </ButtonLink>

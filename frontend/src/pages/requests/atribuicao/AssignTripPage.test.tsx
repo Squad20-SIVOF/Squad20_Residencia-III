@@ -420,16 +420,14 @@ test('falha ao registrar mostra o erro e permanece na tela', async () => {
   expect(currentPath()).toHaveTextContent(ASSIGN_PATH)
 })
 
-test('Cancelar e o link de voltar levam aos detalhes da solicitação', async () => {
+test('Cancelar é a ação de retorno aos detalhes da solicitação', async () => {
   renderAt()
 
-  expect(
-    await screen.findByRole('link', { name: /Voltar para os detalhes da solicitação/ }),
-  ).toHaveAttribute('href', DETAILS_PATH)
-  expect(screen.getByRole('link', { name: 'Cancelar' })).toHaveAttribute(
+  expect(await screen.findByRole('link', { name: 'Cancelar' })).toHaveAttribute(
     'href',
     DETAILS_PATH,
   )
+  expect(screen.queryByText('Voltar para os detalhes da solicitação')).toBeNull()
   expect(await screen.findByRole('radio', { name: 'Fiat Ducato' })).toBeInTheDocument()
 })
 

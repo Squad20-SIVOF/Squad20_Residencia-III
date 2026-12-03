@@ -27,11 +27,12 @@ function NotificationsContent({
   markAsRead: NotificationOutletContext['markAsRead']
   onRetry: () => void
 }) {
-  const { notifications, updatedAt, hasPartialError, tripDecisionsOnly } = data
+  const { notifications, updatedAt, hasPartialError, tripDecisionsOnly, svoPendingOnly } =
+    data
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const unread = notifications.filter((item) => !readIds.has(item.id))
   const pendingAlerts = unread.filter(
-    (item) => !item.decisionLabel && item.tone !== 'success',
+    (item) => !item.statusLabel && item.tone !== 'success',
   ).length
   const visible = filter === 'all' ? notifications : unread
 
@@ -41,9 +42,11 @@ function NotificationsContent({
         <PageHeader
           title="Notificações"
           subtitle={
-            tripDecisionsOnly
-              ? 'Acompanhe as aprovações e recusas das suas solicitações de viagem.'
-              : 'Acompanhe os alertas e as atividades importantes da sua frota.'
+            svoPendingOnly
+              ? 'Acompanhe os atendimentos SVO que aguardam análise.'
+              : tripDecisionsOnly
+                ? 'Acompanhe as aprovações e recusas das suas solicitações de viagem.'
+                : 'Acompanhe os alertas e as atividades importantes da sua frota.'
           }
         />
         <Button
@@ -100,7 +103,9 @@ function NotificationsContent({
             </Button>
           </fieldset>
           <span>
-            {tripDecisionsOnly ? 'Mais recentes primeiro' : 'Prioridade primeiro'}
+            {tripDecisionsOnly || svoPendingOnly
+              ? 'Mais recentes primeiro'
+              : 'Prioridade primeiro'}
           </span>
         </div>
 
@@ -130,7 +135,7 @@ function NotificationsContent({
                   </div>
                   <div className={styles.status}>
                     <Badge variant={item.tone}>
-                      {item.decisionLabel ?? severity[item.tone].label}
+                      {item.statusLabel ?? severity[item.tone].label}
                     </Badge>
                     {isRead ? (
                       <span>Lida</span>

@@ -196,3 +196,58 @@ test('solicitante vê decisões próprias e abre a solicitação marcando a noti
   expect(screen.getByRole('heading', { name: 'Detalhes da viagem' })).toBeVisible()
   expect(notificationLink).toHaveTextContent('1 notificação não lida')
 })
+
+test('atendente é avisado sobre atendimentos SVO na fila de pendentes', async () => {
+  sessionStorage.clear()
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'atendente',
+    nome: 'Atendente SVO',
+    email: 'atendente@example.invalid',
+    permissoes: ['svo:registrar', 'svo:ler', 'obitos:ler'],
+  })
+  const id = '11111111-1111-4111-8111-111111111111'
+  using api = vi
+    .spyOn(apiService, 'api')
+    .mockResolvedValueOnce({
+      message: {
+        dados: [{ id, status: 'Registrada', criado_em: '2026-12-03T14:00:00Z' }],
+        total: 1,
+        pagina: 1,
+        limite: 100,
+      },
+    })
+    .mockResolvedValue({
+      message: { dados: [], total: 0, pagina: 1, limite: 100 },
+    })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/notificacoes']}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/notificacoes" element={<NotificationsPage />} />
+          <Route
+            path="/viagens/atendimento-svo/:id"
+            element={<h1>Detalhes do atendimento</h1>}
+          />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  expect(
+    await screen.findByRole('heading', { name: 'Solicitação SVO pendente' }),
+  ).toBeVisible()
+  expect(api).toHaveBeenCalledWith('/svo/atendimentos?pagina=1&limite=100')
+  const notificationLink = within(screen.getByRole('complementary'))
+    .getByText('Notificações')
+    .closest('a')
+  expect(notificationLink).toHaveTextContent('1 notificação não lida')
+  const attendance = screen.getByRole('link', { name: 'Ver atendimento' })
+  expect(attendance).toHaveAttribute('href', `/viagens/atendimento-svo/${id}`)
+  await user.click(attendance)
+  expect(screen.getByRole('heading', { name: 'Detalhes do atendimento' })).toBeVisible()
+  expect(notificationLink).toHaveTextContent(/^Notificações$/)
+
+  await user.click(notificationLink!)
+  expect(await screen.findByText('Nenhuma notificação encontrada.')).toBeVisible()
+})

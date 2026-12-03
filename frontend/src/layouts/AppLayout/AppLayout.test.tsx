@@ -137,6 +137,33 @@ test('menu do administrador reúne os atalhos de viagens no Painel de Viagens', 
   ])
 })
 
+test('menu do gestor de frota omite atalhos que já aparecem no Painel de Viagens', async () => {
+  await renderLayout(
+    makeUser(['viagens:gerenciar', 'solicitacoes:gerenciar', 'solicitacoes:criar']),
+  )
+
+  expect(navLinks().map((link) => link.textContent)).toEqual([
+    'Início',
+    'Viagens',
+    'Relatórios',
+    'Configurações da frota',
+    'Perfil',
+  ])
+  expect(screen.getByRole('link', { name: 'Viagens' })).toHaveAttribute(
+    'href',
+    '/viagens',
+  )
+})
+
+test('o menu do solicitante mantém o acesso a Solicitar veículo', async () => {
+  await renderLayout(makeUser(['solicitacoes:criar', 'solicitacoes:ler-proprias']))
+
+  expect(screen.getByRole('link', { name: 'Solicitar veículo' })).toHaveAttribute(
+    'href',
+    '/viagens/solicitar',
+  )
+})
+
 test('marca o item da rota atual como ativo', async () => {
   await renderLayout(makeUser(['veiculos:ler']), '/veiculos')
 

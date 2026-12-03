@@ -47,9 +47,7 @@ function minimumDateTime() {
 }
 
 function canCancelRequest(request: RequestDetails) {
-  return (
-    request.pode_cancelar && ['Pendente', 'Aprovada', 'Agendada'].includes(request.status)
-  )
+  return request.pode_cancelar && ['Aprovada', 'Agendada'].includes(request.status)
 }
 
 function RequestActions({
@@ -321,6 +319,7 @@ export function RequestDetailsPage() {
         subtitle={request ? `Solicitada em ${dateTime(request.criado_em)}` : undefined}
         breadcrumb={
           <BackLink
+            showWhenInSidebar={managesRequests}
             to={
               managesRequests ? '/viagens/solicitacoes' : '/viagens/minhas-solicitacoes'
             }

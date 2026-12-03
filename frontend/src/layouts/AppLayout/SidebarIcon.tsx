@@ -3,10 +3,18 @@ import type { ReactNode } from 'react'
 export type SidebarIconName =
   | 'home'
   | 'vehicles'
+  | 'suppliers'
+  | 'fines'
   | 'drivers'
   | 'fuel'
   | 'maintenance'
+  | 'settings'
   | 'trips'
+  | 'requestVehicle'
+  | 'requestHistory'
+  | 'svoQueue'
+  | 'svoTracking'
+  | 'svoAttendance'
   | 'reports'
   | 'profile'
   | 'users'
@@ -37,6 +45,18 @@ const PATHS: Record<SidebarIconName, ReactNode> = {
       <circle cx="15.5" cy="14.75" r="0.75" />
     </>
   ),
+  suppliers: (
+    <>
+      <path d="M5 11v9h14v-9M10 20v-5h4v5M5 5h14l2 5a3 3 0 0 1-5 2 3 3 0 0 1-4 0 3 3 0 0 1-4 0 3 3 0 0 1-5-2Z" />
+      <path d="m9 5-1 5m7-5 1 5M12 5v5" />
+    </>
+  ),
+  fines: (
+    <>
+      <path d="M6 3h8l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+      <path d="M14 3v5h4M11 11v4m0 3h.01" />
+    </>
+  ),
   drivers: (
     <>
       <circle cx="9" cy="8" r="3" />
@@ -52,11 +72,47 @@ const PATHS: Record<SidebarIconName, ReactNode> = {
   maintenance: (
     <path d="M14.5 4.5a4.5 4.5 0 0 0-4.9 6l-5.3 5.3a1.6 1.6 0 0 0 2.3 2.3l5.3-5.3a4.5 4.5 0 0 0 6-4.9l-2.7 2.7-2.4-.5-.5-2.4Z" />
   ),
+  settings: (
+    <>
+      <path d="M4 6h5m4 0h7M4 12h10m4 0h2M4 18h2m4 0h10" />
+      <circle cx="11" cy="6" r="2" />
+      <circle cx="16" cy="12" r="2" />
+      <circle cx="8" cy="18" r="2" />
+    </>
+  ),
   trips: (
     <>
       <circle cx="6" cy="18" r="2" />
       <circle cx="18" cy="6" r="2" />
       <path d="M8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16" />
+    </>
+  ),
+  requestVehicle: (
+    <path d="M3 17h13v-4l-2-4H5l-2 4v4Zm0-4h13M5 17v2m9-2v2m-8.5-4h.01m8 0h.01M19 3v6m-3-3h6" />
+  ),
+  requestHistory: (
+    <>
+      <path d="M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+      <path d="M8.5 8h.01m3 0h4m-7 4h.01m3 0h4m-7 4h.01m3 0h4" />
+    </>
+  ),
+  svoQueue: (
+    <>
+      <path d="M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3" />
+      <rect x="9" y="3" width="6" height="4" rx="1" />
+      <path d="M8.5 11h.01m3 0h4m-7 4h.01m3 0h4" />
+    </>
+  ),
+  svoTracking: (
+    <>
+      <path d="M19 9c0 5-7 11.5-7 11.5S5 14 5 9a7 7 0 0 1 14 0Z" />
+      <circle cx="12" cy="9" r="2.5" />
+    </>
+  ),
+  svoAttendance: (
+    <>
+      <path d="M6 3h8l4 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
+      <path d="M14 3v5h4m-9.5 6h5m-2.5-2.5v5" />
     </>
   ),
   reports: <path d="M4 20h16M7 16v-4M11 16V8M15 16v-6M19 16V5" />,

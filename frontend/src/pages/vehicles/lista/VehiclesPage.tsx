@@ -91,10 +91,12 @@ export function VehiclesPage() {
     return (
       <VehicleForm
         vehicle={editingVehicle}
-        onBackToList={() => {
-          setEditingVehicle(undefined)
-          setSelectedVehicleId(null)
-        }}
+        {...(selectedVehicleId !== null && {
+          onBackToList: () => {
+            setEditingVehicle(undefined)
+            setSelectedVehicleId(null)
+          },
+        })}
         onCancel={() => setEditingVehicle(undefined)}
         onSave={() => {
           setEditingVehicle(undefined)

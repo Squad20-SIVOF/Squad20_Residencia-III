@@ -171,7 +171,8 @@ test('edição envia somente os campos suportados pela API', async () => {
     }),
   )
 })
-test('quem gerencia solicitações institucionais e viagens pode atribuir e cancelar', async () => {
+test('gestor pode atribuir, recusar e editar uma solicitação pendente', async () => {
+  editable = true
   vi.mocked(currentUser).mockResolvedValue({
     id: 'gestor',
     nome: 'Gestor',
@@ -187,7 +188,10 @@ test('quem gerencia solicitações institucionais e viagens pode atribuir e canc
     'href',
     `/viagens/solicitacoes/${id}/atribuir`,
   )
-  expect(screen.getByRole('button', { name: 'Cancelar solicitação' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Recusar' })).toBeEnabled()
+  expect(screen.queryByRole('button', { name: 'Cancelar solicitação' })).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Editar' }))
+  expect(await screen.findByRole('combobox', { name: 'Categoria' })).toBeVisible()
 })
 test('gestor SVO com leitura própria não pode decidir a solicitação institucional', async () => {
   vi.mocked(currentUser).mockResolvedValue({

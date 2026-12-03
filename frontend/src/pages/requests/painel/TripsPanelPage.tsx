@@ -26,7 +26,7 @@ const loadPendingSvoRequests = () => listSvoRequests(1)
 
 const QUICK_ACTIONS: (QuickActionCardProps & {
   permission?: string
-  adminOnly?: boolean
+  hasAccess?: (permissions: string[]) => boolean
 })[] = [
   {
     icon: 'car',
@@ -56,8 +56,7 @@ const QUICK_ACTIONS: (QuickActionCardProps & {
     description: 'Organize solicitações compatíveis em uma única viagem.',
     linkLabel: 'Gerenciar compartilhamentos',
     to: '/viagens/compartilhamento',
-    permission: 'viagens:gerenciar',
-    adminOnly: true,
+    hasAccess: canManageRequests,
   },
 ]
 
@@ -80,7 +79,10 @@ export function TripsPanelPage() {
     return <PageSkeleton layout="trips" label="Carregando painel de viagens" />
 
   const permissions = user.permissoes
-  const isCompactTravelAdmin = permissions.includes('usuarios:gerenciar-perfis')
+  const showInstitutionalQueue = canManageRequests(permissions)
+  const showSvoQueue =
+    canManageSvo(permissions) &&
+    (!showInstitutionalQueue || permissions.includes('usuarios:gerenciar-perfis'))
   const renderTrips = () => {
     if (trips.status === 'error') {
       return (
@@ -136,7 +138,7 @@ export function TripsPanelPage() {
           {QUICK_ACTIONS.filter(
             (action) =>
               (!action.permission || permissions.includes(action.permission)) &&
-              (!action.adminOnly || isCompactTravelAdmin),
+              (!action.hasAccess || action.hasAccess(permissions)),
           ).map((action) => (
             <QuickActionCard
               key={action.title}
@@ -149,8 +151,8 @@ export function TripsPanelPage() {
       </section>
 
       {permissions.includes('viagens:gerenciar') && <SvoPublicLinkPanel />}
-      {canManageRequests(permissions) && <PendingRequests />}
-      {canManageSvo(permissions) && <PendingRequests type="SVO" />}
+      {showInstitutionalQueue && <PendingRequests />}
+      {showSvoQueue && <PendingRequests type="SVO" />}
 
       <section className={styles.section} aria-labelledby={tripsId}>
         <div className={styles.sectionHeader}>

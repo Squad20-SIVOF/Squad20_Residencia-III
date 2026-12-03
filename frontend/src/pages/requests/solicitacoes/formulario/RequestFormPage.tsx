@@ -231,7 +231,11 @@ export function RequestFormPage() {
       <div className={styles.header}>
         <PageHeader
           title="Solicitar Veículo"
-          breadcrumb={<BackLink to={backPath}>{backLabel}</BackLink>}
+          breadcrumb={
+            <BackLink to={backPath} showWhenInSidebar={canManageTrips}>
+              {backLabel}
+            </BackLink>
+          }
           subtitle="Preencha os dados abaixo para solicitar uma viagem institucional."
         />
         {user.perfis?.includes('gestor_frota') && managesRequests && (

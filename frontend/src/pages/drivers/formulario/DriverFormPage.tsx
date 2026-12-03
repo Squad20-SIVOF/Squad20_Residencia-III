@@ -1,6 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
-import { BackLink } from '@/components/BackLink/BackLink'
 import { ButtonLink } from '@/components/ButtonLink'
 import { PageHeader } from '@/components/PageHeader'
 import { StateMessage } from '@/components/StateMessage'
@@ -71,7 +70,6 @@ export function DriverFormPage() {
             ? 'Atualize os dados do motorista'
             : 'Preencha os dados do novo motorista'
         }
-        breadcrumb={<BackLink to="/motoristas">Voltar para Motoristas</BackLink>}
       />
       {renderContent()}
     </div>
