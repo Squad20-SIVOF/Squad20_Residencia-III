@@ -274,7 +274,7 @@ export function RouteMap({
       <section ref={mapElement} className={styles.canvas} aria-label={label} />
       {loadingTiles && <output className={styles.loading}>Carregando mapa…</output>}
       {tileError && (
-        <output className={styles.tileError} role="status">
+        <output className={styles.tileError}>
           Algumas partes do mapa não carregaram. Tente novamente em instantes.
         </output>
       )}
