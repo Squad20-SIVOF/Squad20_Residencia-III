@@ -6,6 +6,7 @@ import { Avatar } from '@/components/Avatar'
 import { useAsync } from '@/hooks/useAsync'
 import { useTheme } from '@/hooks/useTheme'
 import {
+  canReadSvoPendingNotifications,
   loadNotifications,
   ownTripDecisionsPermission,
   type NotificationOutletContext,
@@ -26,6 +27,7 @@ interface NavItem {
   anyPermission?: string[]
   excludePermission?: string
   hasAccess?: (permissions: string[]) => boolean
+  availableInTripsPanel?: boolean
 }
 
 export type AppLayoutContext = NotificationOutletContext & { user: SessionUser | null }
@@ -80,12 +82,14 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Fila de solicitações',
     icon: 'trips',
     hasAccess: canManageRequests,
+    availableInTripsPanel: true,
   },
   {
     to: '/viagens/compartilhamento',
     label: 'Compartilhamento de viagens',
     icon: 'trips',
     permission: 'viagens:gerenciar',
+    availableInTripsPanel: true,
   },
   {
     to: '/viagens/solicitacoes?tipo=SVO',
@@ -123,6 +127,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Solicitar veículo',
     icon: 'trips',
     permission: 'solicitacoes:criar',
+    availableInTripsPanel: true,
   },
   {
     to: '/viagens/minhas-solicitacoes',
@@ -178,9 +183,12 @@ export function AppLayout({ children }: AppLayoutProps) {
   const tripsEnabled = useFeatureFlag('gestor_viagens')
   const routeMonitoringEnabled = useFeatureFlag('gestor_route_monitoring')
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
+  const canReadSvoPending =
+    notificationsEnabled && canReadSvoPendingNotifications(user?.permissoes ?? [])
   const canViewNotifications =
     notificationsEnabled &&
-    (canReadAlerts ||
+    (canReadSvoPending ||
+      canReadAlerts ||
       (canReadFuel && fuelEnabled) ||
       Boolean(
         user?.permissoes.some(
@@ -196,7 +204,7 @@ export function AppLayout({ children }: AppLayoutProps) {
         : null,
     [user, canViewNotifications, fuelEnabled, driversEnabled, maintenanceEnabled],
   )
-  const notificationFeed = useAsync(loadFeed)
+  const notificationFeed = useAsync(loadFeed, { keepPreviousData: canReadSvoPending })
   const { reload: reloadNotifications } = notificationFeed
   const notificationData =
     notificationFeed.status === 'success' ? notificationFeed.data : null
@@ -221,11 +229,25 @@ export function AppLayout({ children }: AppLayoutProps) {
   const userName = user?.nome ?? 'Usuário'
   const permissions = user?.permissoes ?? []
   const compactTravelMenu = permissions.includes('usuarios:gerenciar-perfis')
+  const hasInstitutionalTripsPanel = tripsEnabled && canManageRequests(permissions)
 
   useEffect(() => {
     if (onNotificationsPage && !wasOnNotificationsPage.current) reloadNotifications()
     wasOnNotificationsPage.current = onNotificationsPage
   }, [onNotificationsPage, reloadNotifications])
+
+  useEffect(() => {
+    if (!canReadSvoPending) return
+    const refreshVisibleTab = () => {
+      if (document.visibilityState === 'visible') reloadNotifications()
+    }
+    const timer = window.setInterval(refreshVisibleTab, 60_000)
+    document.addEventListener('visibilitychange', refreshVisibleTab)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshVisibleTab)
+    }
+  }, [canReadSvoPending, reloadNotifications])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -305,6 +327,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                       !item.to.startsWith('/viagens/solicitacoes'))) &&
                   (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
                   (!compactTravelMenu || !item.to.startsWith('/viagens/')) &&
+                  (!hasInstitutionalTripsPanel || !item.availableInTripsPanel) &&
                   (!item.hasAccess || item.hasAccess(permissions)) &&
                   (!item.permission || permissions.includes(item.permission)) &&
                   (!item.excludePermission ||

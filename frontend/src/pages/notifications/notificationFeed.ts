@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Fuel, Wrench, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Fuel, Wrench, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { AsyncResult } from '@/hooks/useAsync'
 import { api } from '@/service/api'
@@ -11,11 +11,20 @@ import { getAlertSummary } from '@/service/alertService'
 import type { SessionUser } from '@/service/authService'
 import { formatDate, formatDecimal } from '@/utils/format'
 import {
+  listSvoRequests,
+  svoDetailsPath,
+} from '@/pages/requests/atendimento-svo/services/svoApi'
+import {
   canManageRequests,
   canReadRequests,
+  canReadSvo,
 } from '@/pages/requests/utils/requestPermissions'
 
 export const ownTripDecisionsPermission = 'solicitacoes:ler-proprias'
+
+export function canReadSvoPendingNotifications(permissions: string[]) {
+  return canReadSvo(permissions) && !permissions.includes('viagens:gerenciar')
+}
 
 export const severity = {
   danger: { label: 'Crítica', order: 0 },
@@ -33,7 +42,7 @@ export interface Notification {
   to?: string | undefined
   action: string
   timestamp?: string
-  decisionLabel?: 'Aprovada' | 'Recusada' | 'Cancelada'
+  statusLabel?: 'Aprovada' | 'Recusada' | 'Cancelada' | 'Pendente'
 }
 
 export async function loadNotifications(
@@ -47,6 +56,7 @@ export async function loadNotifications(
   const canReadAlerts = user.permissoes.includes('manutencoes:ler')
   const canReadFuel = fuelEnabled && user.permissoes.includes('abastecimentos:ler')
   const canReadDecisions = user.permissoes.includes(ownTripDecisionsPermission)
+  const canReadSvoPending = canReadSvoPendingNotifications(user.permissoes)
   const tripDecisionsOnly =
     canReadDecisions &&
     !canReadAlerts &&
@@ -58,14 +68,18 @@ export async function loadNotifications(
       : canReadDecisions
         ? '/notification/decisoes-de-viagem'
         : null
-  const [alerts, fuel, persisted] = await Promise.allSettled([
+  const svoPendingOnly =
+    canReadSvoPending && !canReadAlerts && !canReadFuel && !persistedPath
+  const [alerts, fuel, persisted, svoPending] = await Promise.allSettled([
     canReadAlerts ? getAlertSummary() : Promise.resolve(null),
     canReadFuel ? fuelService.list(monthRange(month)) : Promise.resolve([]),
     persistedPath
       ? api<{ message: PersistedNotification[] }>(persistedPath)
       : Promise.resolve({ message: [] as PersistedNotification[] }),
+    canReadSvoPending ? listSvoRequests(1, 100) : Promise.resolve(null),
   ])
   if (tripDecisionsOnly && persisted.status === 'rejected') throw persisted.reason
+  if (svoPendingOnly && svoPending.status === 'rejected') throw svoPending.reason
   if (
     alerts.status === 'rejected' &&
     fuel.status === 'rejected' &&
@@ -89,7 +103,7 @@ export async function loadNotifications(
       notifications.push({
         id: `solicitacao-${item.id}`,
         tone: approved ? 'success' : canceled ? 'warning' : 'danger',
-        decisionLabel: approved ? 'Aprovada' : canceled ? 'Cancelada' : 'Recusada',
+        statusLabel: approved ? 'Aprovada' : canceled ? 'Cancelada' : 'Recusada',
         title: approved
           ? 'Solicitação aprovada'
           : canceled
@@ -100,6 +114,23 @@ export async function loadNotifications(
         icon: approved ? CheckCircle2 : XCircle,
         to: `/viagens/solicitacoes/${encodeURIComponent(requestId)}`,
         action: 'Ver solicitação',
+        timestamp: item.criado_em,
+      })
+    }
+  }
+
+  if (svoPending.status === 'fulfilled' && svoPending.value) {
+    for (const item of svoPending.value.dados) {
+      notifications.push({
+        id: `svo-pendente-${item.id}`,
+        tone: 'warning',
+        statusLabel: 'Pendente',
+        title: 'Solicitação SVO pendente',
+        description: 'Um atendimento SVO está aguardando análise.',
+        context: `Atendimento · #${item.id.slice(0, 8)}`,
+        icon: Clock,
+        to: svoDetailsPath(item.id),
+        action: 'Ver atendimento',
         timestamp: item.criado_em,
       })
     }
@@ -159,16 +190,23 @@ export async function loadNotifications(
   }
 
   return {
-    notifications: tripDecisionsOnly
-      ? notifications
-      : notifications.sort((a, b) => severity[a.tone].order - severity[b.tone].order),
+    notifications:
+      tripDecisionsOnly || svoPendingOnly
+        ? notifications.sort(
+            (a, b) =>
+              (b.timestamp ? Date.parse(b.timestamp) : 0) -
+              (a.timestamp ? Date.parse(a.timestamp) : 0),
+          )
+        : notifications.sort((a, b) => severity[a.tone].order - severity[b.tone].order),
     tripDecisionsOnly,
+    svoPendingOnly,
     storageKey: `sivof:notificacoes:lidas:${user.id}`,
     updatedAt: new Date().toISOString(),
     hasPartialError:
       alerts.status === 'rejected' ||
       fuel.status === 'rejected' ||
-      persisted.status === 'rejected',
+      persisted.status === 'rejected' ||
+      svoPending.status === 'rejected',
   }
 }
 

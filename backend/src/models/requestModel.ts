@@ -187,7 +187,8 @@ const get = async (id: string, scope: RequestScope) => {
   return {
     ...rows[0],
     pode_editar:
-      rows[0].solicitante_id === scope.userId && rows[0].status === "Pendente",
+      rows[0].status === "Pendente" &&
+      (scope.manager || rows[0].solicitante_id === scope.userId),
     pode_cancelar:
       scope.manager &&
       !rows[0].viagem_compartilhada &&
@@ -219,9 +220,17 @@ const lock = async (
 };
 const update = (id: string, input: RequestInput, scope: RequestScope) =>
   transaction(async (client) => {
+    if (scope.manager) {
+      await client.query("SELECT pg_advisory_xact_lock_shared(2034, 1)");
+      if (!(await isManager(scope.userId, client)))
+        throw new RequestError(
+          403,
+          "Sem permissão para editar solicitações institucionais",
+        );
+    }
     const request = await lock(client, id, scope);
-    if (request.solicitante_id !== scope.userId)
-      throw new RequestError(403, "Somente o próprio solicitante pode editar");
+    if (!scope.manager && request.solicitante_id !== scope.userId)
+      throw new RequestError(403, "Sem permissão para editar esta solicitação");
     if (request.status !== "Pendente")
       throw new RequestError(
         409,

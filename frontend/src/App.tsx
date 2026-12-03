@@ -39,7 +39,10 @@ import { FeatureFlagRoute } from '@/features/feature-flags/FeatureFlagRoute'
 import { isDevFeatureFlagsEnabled } from '@/features/feature-flags/featureFlags'
 import { lazy, Suspense } from 'react'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
-import { ownTripDecisionsPermission } from '@/pages/notifications/notificationFeed'
+import {
+  canReadSvoPendingNotifications,
+  ownTripDecisionsPermission,
+} from '@/pages/notifications/notificationFeed'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PermissionRoute } from '@/components/PermissionRoute'
 import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
@@ -434,12 +437,15 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_notificacoes">
                 <PermissionRoute
-                  anyPermission={[
-                    'manutencoes:ler',
-                    'abastecimentos:ler',
-                    'notificacoes:ler',
-                    ownTripDecisionsPermission,
-                  ]}
+                  hasAccess={(permissions) =>
+                    canReadSvoPendingNotifications(permissions) ||
+                    [
+                      'manutencoes:ler',
+                      'abastecimentos:ler',
+                      'notificacoes:ler',
+                      ownTripDecisionsPermission,
+                    ].some((permission) => permissions.includes(permission))
+                  }
                 >
                   <NotificationsPage />
                 </PermissionRoute>
