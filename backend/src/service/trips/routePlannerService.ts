@@ -8,6 +8,7 @@ import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
 type GeocodedAddress = { latitude: number; longitude: number; label: string };
+type AddressSuggestion = GeocodedAddress;
 type RouteCoordinate = { latitude: number; longitude: number };
 type PhotonResponse = {
   features: Array<{
@@ -28,7 +29,7 @@ const publicGeocoder = "nominatim.openstreetmap.org";
 const publicRouter = "router.project-osrm.org";
 const geocodingCache = new Map<string, GeocodedAddress>();
 let nextGeocodingRequestAt = 0;
-const addressSearchCache = new Map<string, string[]>();
+const addressSearchCache = new Map<string, AddressSuggestion[]>();
 let nextPublicRoutingRequestAt = 0;
 
 const waitForPublicGeocoderSlot = async () => {
@@ -52,6 +53,27 @@ const timeoutMs = () => {
   return Number.isInteger(value) && value >= 1000 && value <= 30000
     ? value
     : 8000;
+};
+
+const retryDelayMs = (response?: Response) => {
+  const retryAfter = response?.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    const retryAt = Number.isFinite(seconds)
+      ? Date.now() + seconds * 1000
+      : Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) {
+      const delay = Math.max(0, retryAt - Date.now());
+      return delay <= 5000 ? delay : null;
+    }
+  }
+  return 500;
+};
+
+const waitForRetrySlot = async (url: URL) => {
+  if ([publicGeocoder, "photon.komoot.io"].includes(url.hostname))
+    await waitForPublicGeocoderSlot();
+  if (url.hostname === publicRouter) await waitForPublicRoutingSlot();
 };
 
 const configuredUrl = (name: "GEOCODING_BASE_URL" | "ROUTING_ENGINE_URL") => {
@@ -84,29 +106,55 @@ const fetchJson = async <T>(url: URL, serviceName: string): Promise<T> => {
       503,
       "Configure as URLs HTTPS da instância própria de rotas para usar o token",
     );
-  try {
-    const response = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": process.env.ROUTING_USER_AGENT ?? "SIVOF/1.0",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      redirect: token ? "error" : "follow",
-      signal: AbortSignal.timeout(timeoutMs()),
-    });
-    if (!response.ok)
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let response: Response | undefined;
+    try {
+      response = await fetch(url, {
+        headers: {
+          Accept: "application/json",
+          "User-Agent": process.env.ROUTING_USER_AGENT ?? "SIVOF/1.0",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        redirect: token ? "error" : "follow",
+        signal: AbortSignal.timeout(timeoutMs()),
+      });
+      if (!response.ok) {
+        const transientStatus = [429, 500, 502, 503, 504].includes(
+          response.status,
+        );
+        const delay = transientStatus ? retryDelayMs(response) : null;
+        if (attempt === 0 && delay !== null) {
+          if (delay > 0)
+            await new Promise((resolve) => setTimeout(resolve, delay));
+          await waitForRetrySlot(url);
+          continue;
+        }
+        throw new DomainError(
+          502,
+          `O serviço de ${serviceName} está indisponível`,
+        );
+      }
+      return (await response.json()) as T;
+    } catch (error) {
+      if (error instanceof DomainError) throw error;
+      const transientNetworkError =
+        error instanceof TypeError ||
+        (error instanceof Error && error.name === "TimeoutError");
+      if (attempt === 0 && transientNetworkError) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await waitForRetrySlot(url);
+        continue;
+      }
       throw new DomainError(
         502,
-        `O serviço de ${serviceName} está indisponível`,
+        `Não foi possível consultar o serviço de ${serviceName}`,
       );
-    return (await response.json()) as T;
-  } catch (error) {
-    if (error instanceof DomainError) throw error;
-    throw new DomainError(
-      502,
-      `Não foi possível consultar o serviço de ${serviceName}`,
-    );
+    }
   }
+  throw new DomainError(
+    502,
+    `Não foi possível consultar o serviço de ${serviceName}`,
+  );
 };
 
 const addressKey = (base: URL, address: string) =>
@@ -125,7 +173,26 @@ const searchNominatim = async (base: URL, address: string, limit: number) => {
   return fetchJson<GeocodingResult[]>(url, "geocodificação");
 };
 
-const geocode = async (address: string) => {
+const geocode = async (
+  address: string,
+  selectedCoordinate?: RouteCoordinate,
+) => {
+  if (selectedCoordinate) {
+    if (
+      !Number.isFinite(selectedCoordinate.latitude) ||
+      !Number.isFinite(selectedCoordinate.longitude) ||
+      !isInsideSergipe(
+        selectedCoordinate.latitude,
+        selectedCoordinate.longitude,
+      )
+    )
+      throw new DomainError(
+        422,
+        "O endereço selecionado precisa estar em Sergipe",
+      );
+    return { ...selectedCoordinate, label: address };
+  }
+
   const base = ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL"));
   const cacheKey = addressKey(base, address);
   const cached = geocodingCache.get(cacheKey);
@@ -267,8 +334,10 @@ const plan = (body: unknown, userId?: string) =>
       throw new DomainError(403, "Sem permissão para planejar rotas");
 
     const input = parse(routePlanSchema, body);
-    const origin = await geocode(input.origem);
-    const destination = await geocode(input.destino);
+    const [origin, destination] = await Promise.all([
+      geocode(input.origem, input.origemCoordenada),
+      geocode(input.destino, input.destinoCoordenada),
+    ]);
     const route = await calculate(origin, destination);
     await pool.query(
       `DELETE FROM solicitacao_rotas
@@ -373,7 +442,7 @@ const searchAddresses = (body: unknown, userId?: string) =>
     const cacheKey = addressKey(base, input.query);
     const cached = addressSearchCache.get(cacheKey);
     if (cached) return cached;
-    const matches =
+    const matches: AddressSuggestion[] =
       base.hostname === publicGeocoder
         ? await searchDemoAddresses(input.query)
         : (await searchNominatim(base, input.query, 8)).map((result) => ({
@@ -381,20 +450,22 @@ const searchAddresses = (body: unknown, userId?: string) =>
             latitude: Number(result.lat),
             label: result.display_name,
           }));
-    const addresses = new Set<string>();
+    const addresses = new Map<string, AddressSuggestion>();
     for (const match of matches) {
       if (
         !match.label ||
         addresses.has(match.label) ||
+        !Number.isFinite(match.latitude) ||
+        !Number.isFinite(match.longitude) ||
         !isInsideSergipe(match.latitude, match.longitude)
       )
         continue;
-      addresses.add(match.label);
+      addresses.set(match.label, match);
       geocodingCache.set(addressKey(base, match.label), match);
     }
     while (geocodingCache.size > 500)
       geocodingCache.delete(geocodingCache.keys().next().value!);
-    const suggestions = [...addresses];
+    const suggestions = [...addresses.values()];
     addressSearchCache.set(cacheKey, suggestions);
     if (addressSearchCache.size > 500)
       addressSearchCache.delete(addressSearchCache.keys().next().value!);

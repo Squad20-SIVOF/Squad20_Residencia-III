@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { Info } from 'lucide-react'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
@@ -26,6 +27,12 @@ import styles from './RouteMonitoringPage.module.scss'
 export function RouteMonitoringPage() {
   useDocumentTitle('Monitoramento de viagens')
   const detailsEnabled = useFeatureFlag('gestor_route_details')
+  const context = useOutletContext<{ user?: { permissoes: string[] } } | null>()
+  const permissions = context?.user?.permissoes ?? []
+  const isSvoAttendant = Boolean(
+    permissions.includes('viagens:acompanhar-svo') &&
+    !permissions.includes('viagens:gerenciar'),
+  )
   const result = useTrackedTrips()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -56,7 +63,13 @@ export function RouteMonitoringPage() {
         title="Monitoramento de Viagens"
         subtitle="Acompanhe o status, a rota planejada e a localização compartilhada pelo motorista."
         className={styles.header}
-        breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
+        breadcrumb={
+          <BackLink to={isSvoAttendant ? '/viagens/solicitacoes?tipo=SVO' : '/viagens'}>
+            {isSvoAttendant
+              ? 'Voltar para a fila SVO'
+              : 'Voltar para o Painel de Viagens'}
+          </BackLink>
+        }
       />
       {result.refreshFailed && (
         <Alert variant="warning">

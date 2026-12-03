@@ -26,7 +26,12 @@ const scopeFor = async (userId?: string): Promise<RequestScope> => {
     !manager && canReadSector ? await model.sectorIdFor(userId) : null;
   if (!manager && canReadSector && !sectorId)
     throw new RequestError(409, "Vincule um setor à conta responsável");
-  return { userId, manager, sectorId };
+  return {
+    userId,
+    manager,
+    sectorId,
+    hideSvo: !permissions.includes("svo:ler"),
+  };
 };
 const list = (query: unknown, userId?: string) =>
   execute(async () => {
@@ -57,7 +62,7 @@ const options = (userId?: string) =>
       !manager
     )
       throw new RequestError(403, "Sem permissão para consultar opções");
-    return model.options();
+    return model.options(permissions.includes("svo:ler"));
   });
 const update = (id: string, body: unknown, userId?: string) =>
   execute(async () => {

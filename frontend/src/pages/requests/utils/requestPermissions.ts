@@ -6,7 +6,21 @@ export function canManageRequests(permissions: string[]): boolean {
 }
 
 export function canManageSvo(permissions: string[]): boolean {
-  return permissions.includes('viagens:gerenciar') && permissions.includes('svo:ler')
+  return (
+    permissions.includes('svo:gerenciar') ||
+    (permissions.includes('viagens:gerenciar') && permissions.includes('svo:ler'))
+  )
+}
+
+export function canReadSvo(permissions: string[]): boolean {
+  return permissions.includes('svo:ler')
+}
+
+export function canMonitorTrips(permissions: string[]): boolean {
+  return (
+    permissions.includes('viagens:gerenciar') ||
+    permissions.includes('viagens:acompanhar-svo')
+  )
 }
 
 export function canReadRequests(permissions: string[]): boolean {

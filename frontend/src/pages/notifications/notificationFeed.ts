@@ -1,5 +1,7 @@
-import { AlertTriangle, Fuel, Wrench } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Fuel, Wrench, XCircle } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { AsyncResult } from '@/hooks/useAsync'
+import { api } from '@/service/api'
 import {
   fuelService,
   money,
@@ -21,7 +23,7 @@ export interface Notification {
   title: string
   description: string
   context: string
-  icon: typeof Fuel
+  icon: LucideIcon
   to?: string | undefined
   action: string
   timestamp?: string
@@ -35,15 +37,67 @@ export async function loadNotifications(
 ) {
   const now = new Date()
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-  const [alerts, fuel] = await Promise.allSettled([
-    user.permissoes.includes('manutencoes:ler') ? getAlertSummary() : null,
+  const [alerts, fuel, persisted] = await Promise.allSettled([
+    user.permissoes.includes('manutencoes:ler')
+      ? getAlertSummary()
+      : Promise.resolve(null),
     fuelEnabled && user.permissoes.includes('abastecimentos:ler')
       ? fuelService.list(monthRange(month))
-      : [],
+      : Promise.resolve([]),
+    user.permissoes.includes('notificacoes:ler')
+      ? api<{ message: PersistedNotification[] }>('/notification')
+      : Promise.resolve({ message: [] as PersistedNotification[] }),
   ])
-  if (alerts.status === 'rejected' && fuel.status === 'rejected') throw alerts.reason
+  if (
+    alerts.status === 'rejected' &&
+    fuel.status === 'rejected' &&
+    persisted.status === 'rejected'
+  )
+    throw alerts.reason
   const summary = alerts.status === 'fulfilled' ? alerts.value : null
   const notifications: Notification[] = []
+  const requestPermission = user.permissoes.some((permission) =>
+    [
+      'solicitacoes:gerenciar',
+      'solicitacoes:ler-proprias',
+      'solicitacoes:ler-setor',
+    ].includes(permission),
+  )
+  const canManageRequests =
+    user.permissoes.includes('solicitacoes:gerenciar') &&
+    user.permissoes.includes('viagens:gerenciar')
+
+  if (persisted.status === 'fulfilled' && requestPermission) {
+    for (const item of persisted.value.message) {
+      const requestId = item.mensagem.match(
+        /solicitação #([0-9a-f]{8}-[0-9a-f-]{27})/i,
+      )?.[1]
+      const approved = /foi aprovada/i.test(item.mensagem)
+      const canceled = /foi cancelada/i.test(item.mensagem)
+      const rejected = /foi recusada/i.test(item.mensagem)
+      if (!approved && !canceled && !rejected) continue
+
+      notifications.push({
+        id: `solicitacao-${item.id}`,
+        tone: approved ? 'success' : canceled ? 'warning' : 'danger',
+        title: approved
+          ? 'Solicitação aprovada'
+          : canceled
+            ? 'Solicitação cancelada'
+            : 'Solicitação recusada',
+        description: item.mensagem,
+        context: requestId ? `Solicitação · ${requestId}` : 'Solicitação de viagem',
+        icon: approved ? CheckCircle2 : XCircle,
+        to: requestId
+          ? canManageRequests
+            ? `/viagens/solicitacoes/${encodeURIComponent(requestId)}`
+            : '/viagens/minhas-solicitacoes'
+          : undefined,
+        action: canManageRequests ? 'Ver solicitação' : 'Ver minhas solicitações',
+        timestamp: item.criado_em,
+      })
+    }
+  }
 
   for (const item of summary?.cnh.itens ?? []) {
     notifications.push({
@@ -104,8 +158,17 @@ export async function loadNotifications(
     ),
     storageKey: `sivof:notificacoes:lidas:${user.id}`,
     updatedAt: new Date().toISOString(),
-    hasPartialError: alerts.status === 'rejected' || fuel.status === 'rejected',
+    hasPartialError:
+      alerts.status === 'rejected' ||
+      fuel.status === 'rejected' ||
+      persisted.status === 'rejected',
   }
+}
+
+interface PersistedNotification {
+  id: string
+  mensagem: string
+  criado_em: string
 }
 
 export type NotificationData = Awaited<ReturnType<typeof loadNotifications>>

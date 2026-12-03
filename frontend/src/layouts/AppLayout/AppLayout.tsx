@@ -10,10 +10,7 @@ import {
   type NotificationOutletContext,
 } from '@/pages/notifications/notificationFeed'
 import { useReadNotifications } from '@/pages/notifications/useReadNotifications'
-import {
-  canManageRequests,
-  canManageSvo,
-} from '@/pages/requests/utils/requestPermissions'
+import { canReadSvo, canManageRequests } from '@/pages/requests/utils/requestPermissions'
 import { classNames } from '@/utils/classNames'
 import { SidebarIcon, type SidebarIconName } from './SidebarIcon'
 import styles from './AppLayout.module.scss'
@@ -93,8 +90,13 @@ const NAV_ITEMS: NavItem[] = [
     to: '/viagens/solicitacoes?tipo=SVO',
     label: 'Fila SVO',
     icon: 'trips',
-    hasAccess: (permissions) =>
-      canManageSvo(permissions) && !canManageRequests(permissions),
+    hasAccess: canReadSvo,
+  },
+  {
+    to: '/viagens/monitoramento',
+    label: 'Acompanhar rotas SVO',
+    icon: 'trips',
+    permission: 'viagens:acompanhar-svo',
   },
   {
     to: '/viagens/atendimento-svo',
@@ -173,9 +175,13 @@ export function AppLayout({ children }: AppLayoutProps) {
   const driversEnabled = useFeatureFlag('gestor_motoristas')
   const maintenanceEnabled = useFeatureFlag('gestor_manutencoes')
   const tripsEnabled = useFeatureFlag('gestor_viagens')
+  const routeMonitoringEnabled = useFeatureFlag('gestor_route_monitoring')
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
   const canViewNotifications =
-    notificationsEnabled && (canReadAlerts || (canReadFuel && fuelEnabled))
+    notificationsEnabled &&
+    (canReadAlerts ||
+      (canReadFuel && fuelEnabled) ||
+      Boolean(user?.permissoes.includes('notificacoes:ler')))
   const loadFeed = useCallback(
     async () =>
       user && canViewNotifications
@@ -206,6 +212,9 @@ export function AppLayout({ children }: AppLayoutProps) {
   const onNotificationsPage = pathname === '/notificacoes'
   const wasOnNotificationsPage = useRef(onNotificationsPage)
   const userName = user?.nome ?? 'Usuário'
+  const compactTravelMenu = Boolean(
+    user?.permissoes.includes('usuarios:gerenciar-perfis'),
+  )
 
   useEffect(() => {
     if (onNotificationsPage && !wasOnNotificationsPage.current) reloadNotifications()
@@ -288,6 +297,9 @@ export function AppLayout({ children }: AppLayoutProps) {
                     (item.to !== '/viagens/atendimento-svo' &&
                       item.to !== '/viagens/compartilhamento' &&
                       !item.to.startsWith('/viagens/solicitacoes'))) &&
+                  (item.to !== '/viagens/monitoramento' || routeMonitoringEnabled) &&
+                  (!compactTravelMenu ||
+                    (!item.to.startsWith('/viagens/') && item.to !== '/relatorios')) &&
                   (!item.hasAccess || item.hasAccess(user?.permissoes ?? [])) &&
                   (!item.permission || user?.permissoes.includes(item.permission)) &&
                   (!item.excludePermission ||
@@ -298,11 +310,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <li key={item.to}>
                   <NavLink
                     to={item.to}
-                    end={
-                      item.to === '/' ||
-                      (item.to === '/viagens' &&
-                        !pathname.startsWith('/viagens/monitoramento'))
-                    }
+                    end={item.to === '/' || item.to === '/viagens'}
                     aria-label={
                       isCollapsed
                         ? item.to === '/viagens/minhas-solicitacoes' &&

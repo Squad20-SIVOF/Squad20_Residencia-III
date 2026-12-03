@@ -6,6 +6,7 @@ import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { appendEvent } from "./outboxModel";
 import { lockSvoAttendanceForTrip } from "./svoTripLock";
+import profiles from "./profileModel";
 
 export type TripScope = { userId: string; manager: boolean; ownOnly?: boolean };
 type TripRow = {
@@ -93,9 +94,11 @@ export const transitionInTransaction = async (
       }
       await client.query(
         `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
-         SELECT solicitante_id,'sistema','A viagem compartilhada foi cancelada pelo gestor. A solicitação precisa ser replanejada.',FALSE
+         SELECT solicitante_id,'sistema',
+           'Sua solicitação #' || id || ' foi cancelada junto com a viagem compartilhada. Motivo: ' || COALESCE($2, 'viagem replanejada.'),
+           FALSE
          FROM solicitacoes WHERE id=ANY($1::uuid[]) AND solicitante_id IS NOT NULL`,
-        [requestIds],
+        [requestIds, input.motivo ?? null],
       );
       await appendEvent(
         client,
@@ -161,9 +164,13 @@ const transition = (id: string, input: TripTransition, scope: TripScope) =>
 
 const listMonitoring = async (userId: string) =>
   transaction(async (client) => {
-    const scope = await authorizeTripActor(client, userId);
-    if (!scope.manager)
-      throw new DomainError(403, "Somente gestores podem acompanhar a frota");
+    const permissions = await profiles.permissions(userId, client);
+    if (permissions === null)
+      throw new DomainError(401, "Usuário inativo ou inexistente");
+    const manager = permissions.includes("viagens:gerenciar");
+    const svoOnly = permissions.includes("viagens:acompanhar-svo");
+    if (!manager && !svoOnly)
+      throw new DomainError(403, "Sem permissão para acompanhar viagens");
     const { rows } = await client.query(
       `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
         c.placa, c.modelo, m.nome AS motorista_nome,
@@ -196,8 +203,12 @@ const listMonitoring = async (userId: string) =>
        LEFT JOIN viagens_localizacoes gps ON gps.viagem_id = v.id
          AND v.status IN ('Em deslocamento', 'Em andamento')
        WHERE v.status IN ('Agendada', 'Em deslocamento', 'Em andamento')
+         AND ($1::boolean OR v.atendimento_svo_id IS NOT NULL
+           OR LOWER(COALESCE(s.categoria, '')) = 'svo'
+           OR c.frota = 'SVO' OR COALESCE(c.exclusivo_svo, FALSE))
        ORDER BY CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 ELSE 2 END,
          COALESCE(s.data_necessidade, v.criado_em) ASC, v.id`,
+      [manager],
     );
     return rows;
   });
