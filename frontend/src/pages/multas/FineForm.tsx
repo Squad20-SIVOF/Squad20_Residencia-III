@@ -110,6 +110,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           />
           <TextField
             label="Auto de infração"
+            placeholder="Ex.: A123456789"
             maxLength={50}
             value={values.auto_infracao}
             onChange={(auto_infracao) =>
@@ -124,6 +125,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           />
           <TextField
             label="Pontos *"
+            placeholder="Ex.: 4"
             type="number"
             min={0}
             max={7}
@@ -134,6 +136,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           />
           <TextField
             label="Valor (R$) *"
+            placeholder="Ex.: 195,23"
             type="number"
             min={0}
             max={99999999.99}
@@ -162,6 +165,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           <TextField
             className={styles.fullWidth}
             label="Local da infração"
+            placeholder="Ex.: Av. Beira Mar, 1200, Aracaju/SE"
             maxLength={300}
             value={values.local_infracao}
             onChange={(local_infracao) =>
@@ -171,6 +175,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           <TextAreaField
             className={styles.fullWidth}
             label="Descrição *"
+            placeholder="Ex.: Estacionamento em local proibido"
             minLength={3}
             maxLength={500}
             required
@@ -180,6 +185,7 @@ export function FineForm({ fine, options, onCancel, onSave }: Props) {
           <TextAreaField
             className={styles.fullWidth}
             label="Observações"
+            placeholder="Ex.: Notificação recebida pelo correio"
             maxLength={1000}
             value={values.observacoes}
             onChange={(observacoes) =>

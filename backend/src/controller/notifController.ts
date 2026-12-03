@@ -10,6 +10,9 @@ export default {
   getAllNotif: handle((req: AuthenticatedRequest) =>
     notifService.getAllNotif(req.user?.id),
   ),
+  getTripDecisions: handle((req: AuthenticatedRequest) =>
+    notifService.getAllNotif(req.user?.id, { tripDecisionsOnly: true }),
+  ),
   getNotifById: handle((req: AuthenticatedRequest) =>
     notifService.getNotifById(idFrom(req), req.user?.id),
   ),

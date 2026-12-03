@@ -10,12 +10,10 @@ import { getVehicles } from '@/pages/vehicles/services/vehicleService'
 import type { Vehicle } from '@/pages/vehicles/types'
 import { getAlertSummary } from '@/service/alertService'
 import type { AlertSummary } from '@/service/alertService'
-import { currentUser } from '@/service/authService'
 import { getWeeklyTrips } from './services/tripHistoryService'
 import type { WeeklyTrips } from './types'
 import { HomePage } from './HomePage'
 
-vi.mock('@/service/authService', () => ({ currentUser: vi.fn<typeof currentUser>() }))
 vi.mock('@/service/alertService', () => ({
   getAlertSummary: vi.fn<typeof getAlertSummary>(),
 }))
@@ -32,7 +30,12 @@ vi.mock('./services/tripHistoryService', () => ({
   getWeeklyTrips: vi.fn<typeof getWeeklyTrips>(),
 }))
 
-const ALL_PERMISSIONS = ['veiculos:ler', 'motoristas:ler', 'manutencoes:ler']
+const ALL_PERMISSIONS = [
+  'veiculos:ler',
+  'motoristas:ler',
+  'manutencoes:ler',
+  'viagens:gerenciar',
+]
 
 function vehicle(id: string, status: Vehicle['status']): Vehicle {
   return {
@@ -132,20 +135,11 @@ const ALERTS: AlertSummary = {
   },
 }
 
-function mockUser(permissoes: string[]) {
-  vi.mocked(currentUser).mockResolvedValue({
-    id: 'gestor',
-    nome: 'Gestor de Frota',
-    email: 'gestor@example.invalid',
-    permissoes,
-  })
-}
-
-function renderHome() {
+function renderHome(permissions = ALL_PERMISSIONS) {
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<HomePage permissions={permissions} />} />
         <Route path="/relatorios" element={<h1>Página de relatórios</h1>} />
         <Route path="/veiculos" element={<h1>Página de veículos</h1>} />
       </Routes>
@@ -163,7 +157,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 10, 18, 10, 0)) // quarta-feira
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  mockUser(ALL_PERMISSIONS)
   vi.mocked(getVehicles).mockResolvedValue(dashboardVehicles)
   vi.mocked(getAlertSummary).mockResolvedValue(ALERTS)
   vi.mocked(getWeeklyTrips).mockResolvedValue(WEEKLY_TRIPS)
@@ -341,10 +334,10 @@ test('botão Relatório abre a página de relatórios', async () => {
 })
 
 test('erro geral mostra a mensagem e "Tentar novamente" recarrega', async () => {
-  vi.mocked(currentUser).mockRejectedValueOnce(new Error('offline'))
-  renderHome()
+  vi.mocked(getVehicles).mockRejectedValueOnce(new Error('offline'))
+  renderHome(['veiculos:ler'])
   expect(
-    await screen.findByText('Não foi possível validar seu acesso.'),
+    await screen.findByText('Não foi possível carregar o dashboard.'),
   ).toBeInTheDocument()
 
   await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
@@ -368,6 +361,24 @@ test('falha só nos alertas não derruba o restante do dashboard', async () => {
   )
 })
 
+test('falhas nas consultas de viagens preservam os demais indicadores', async () => {
+  vi.mocked(listTrackedTrips).mockRejectedValue(new Error('Monitoramento indisponível'))
+  vi.mocked(getWeeklyTrips).mockRejectedValue(new Error('Histórico indisponível'))
+
+  renderHome()
+
+  expect(await screen.findByRole('link', { name: /Veículos disponíveis/ })).toBeVisible()
+  expect(screen.getByRole('link', { name: /Viagens em andamento/ })).toHaveTextContent(
+    '—',
+  )
+  expect(
+    screen.getByText('Não foi possível carregar o histórico de viagens.'),
+  ).toBeVisible()
+  expect(
+    screen.queryByText('Não foi possível carregar o dashboard.'),
+  ).not.toBeInTheDocument()
+})
+
 test('frota sem veículos ativos mostra o estado vazio', async () => {
   vi.mocked(getVehicles).mockResolvedValue([])
   renderHome()
@@ -383,8 +394,7 @@ test('frota sem veículos ativos mostra o estado vazio', async () => {
 })
 
 test('sem permissão de manutenções, os blocos de alertas e manutenções ficam ocultos', async () => {
-  mockUser(['veiculos:ler'])
-  renderHome()
+  renderHome(['veiculos:ler'])
   await screen.findByRole('region', { name: 'Disponibilidade da frota' })
   expect(
     screen.queryByRole('region', { name: 'Alertas da frota' }),
@@ -396,8 +406,7 @@ test('sem permissão de manutenções, os blocos de alertas e manutenções fica
 })
 
 test('sem permissão de veículos, os blocos da frota ficam ocultos', async () => {
-  mockUser(['manutencoes:ler'])
-  renderHome()
+  renderHome(['manutencoes:ler'])
   await findAlertsCard()
   expect(screen.queryByRole('link', { name: /Frota ativa hoje/ })).not.toBeInTheDocument()
   expect(
@@ -405,4 +414,10 @@ test('sem permissão de veículos, os blocos da frota ficam ocultos', async () =
   ).not.toBeInTheDocument()
   expect(screen.queryByText('Veículos disponíveis')).not.toBeInTheDocument()
   expect(getVehicles).not.toHaveBeenCalled()
+  expect(listTrackedTrips).not.toHaveBeenCalled()
+  expect(getWeeklyTrips).not.toHaveBeenCalled()
+  expect(screen.queryByText('Viagens em andamento')).not.toBeInTheDocument()
+  expect(screen.queryByRole('figure')).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: /^Relatório/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'CNH vencida' })).not.toBeInTheDocument()
 })

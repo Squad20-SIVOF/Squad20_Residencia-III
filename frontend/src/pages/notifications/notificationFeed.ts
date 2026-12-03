@@ -10,6 +10,12 @@ import {
 import { getAlertSummary } from '@/service/alertService'
 import type { SessionUser } from '@/service/authService'
 import { formatDate, formatDecimal } from '@/utils/format'
+import {
+  canManageRequests,
+  canReadRequests,
+} from '@/pages/requests/utils/requestPermissions'
+
+export const ownTripDecisionsPermission = 'solicitacoes:ler-proprias'
 
 export const severity = {
   danger: { label: 'Crítica', order: 0 },
@@ -27,6 +33,7 @@ export interface Notification {
   to?: string | undefined
   action: string
   timestamp?: string
+  decisionLabel?: 'Aprovada' | 'Recusada' | 'Cancelada'
 }
 
 export async function loadNotifications(
@@ -37,17 +44,28 @@ export async function loadNotifications(
 ) {
   const now = new Date()
   const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+  const canReadAlerts = user.permissoes.includes('manutencoes:ler')
+  const canReadFuel = fuelEnabled && user.permissoes.includes('abastecimentos:ler')
+  const canReadDecisions = user.permissoes.includes(ownTripDecisionsPermission)
+  const tripDecisionsOnly =
+    canReadDecisions &&
+    !canReadAlerts &&
+    !canReadFuel &&
+    !canManageRequests(user.permissoes)
+  const persistedPath =
+    !tripDecisionsOnly && user.permissoes.includes('notificacoes:ler')
+      ? '/notification'
+      : canReadDecisions
+        ? '/notification/decisoes-de-viagem'
+        : null
   const [alerts, fuel, persisted] = await Promise.allSettled([
-    user.permissoes.includes('manutencoes:ler')
-      ? getAlertSummary()
-      : Promise.resolve(null),
-    fuelEnabled && user.permissoes.includes('abastecimentos:ler')
-      ? fuelService.list(monthRange(month))
-      : Promise.resolve([]),
-    user.permissoes.includes('notificacoes:ler')
-      ? api<{ message: PersistedNotification[] }>('/notification')
+    canReadAlerts ? getAlertSummary() : Promise.resolve(null),
+    canReadFuel ? fuelService.list(monthRange(month)) : Promise.resolve([]),
+    persistedPath
+      ? api<{ message: PersistedNotification[] }>(persistedPath)
       : Promise.resolve({ message: [] as PersistedNotification[] }),
   ])
+  if (tripDecisionsOnly && persisted.status === 'rejected') throw persisted.reason
   if (
     alerts.status === 'rejected' &&
     fuel.status === 'rejected' &&
@@ -56,44 +74,32 @@ export async function loadNotifications(
     throw alerts.reason
   const summary = alerts.status === 'fulfilled' ? alerts.value : null
   const notifications: Notification[] = []
-  const requestPermission = user.permissoes.some((permission) =>
-    [
-      'solicitacoes:gerenciar',
-      'solicitacoes:ler-proprias',
-      'solicitacoes:ler-setor',
-    ].includes(permission),
-  )
-  const canManageRequests =
-    user.permissoes.includes('solicitacoes:gerenciar') &&
-    user.permissoes.includes('viagens:gerenciar')
-
-  if (persisted.status === 'fulfilled' && requestPermission) {
+  if (persisted.status === 'fulfilled' && canReadRequests(user.permissoes)) {
     for (const item of persisted.value.message) {
-      const requestId = item.mensagem.match(
-        /solicitação #([0-9a-f]{8}-[0-9a-f-]{27})/i,
-      )?.[1]
-      const approved = /foi aprovada/i.test(item.mensagem)
-      const canceled = /foi cancelada/i.test(item.mensagem)
-      const rejected = /foi recusada/i.test(item.mensagem)
-      if (!approved && !canceled && !rejected) continue
+      const match = item.mensagem.match(
+        /^Sua solicitação #([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}) foi (aprovada|recusada|cancelada)\b/i,
+      )
+      const requestId = match?.[1]
+      const status = match?.[2]?.toLowerCase()
+      if (!requestId || !status) continue
+      const approved = status === 'aprovada'
+      const canceled = status === 'cancelada'
+      if (tripDecisionsOnly && canceled) continue
 
       notifications.push({
         id: `solicitacao-${item.id}`,
         tone: approved ? 'success' : canceled ? 'warning' : 'danger',
+        decisionLabel: approved ? 'Aprovada' : canceled ? 'Cancelada' : 'Recusada',
         title: approved
           ? 'Solicitação aprovada'
           : canceled
             ? 'Solicitação cancelada'
             : 'Solicitação recusada',
         description: item.mensagem,
-        context: requestId ? `Solicitação · ${requestId}` : 'Solicitação de viagem',
+        context: `Solicitação · #${requestId.slice(0, 8)}`,
         icon: approved ? CheckCircle2 : XCircle,
-        to: requestId
-          ? canManageRequests
-            ? `/viagens/solicitacoes/${encodeURIComponent(requestId)}`
-            : '/viagens/minhas-solicitacoes'
-          : undefined,
-        action: canManageRequests ? 'Ver solicitação' : 'Ver minhas solicitações',
+        to: `/viagens/solicitacoes/${encodeURIComponent(requestId)}`,
+        action: 'Ver solicitação',
         timestamp: item.criado_em,
       })
     }
@@ -153,9 +159,10 @@ export async function loadNotifications(
   }
 
   return {
-    notifications: notifications.sort(
-      (a, b) => severity[a.tone].order - severity[b.tone].order,
-    ),
+    notifications: tripDecisionsOnly
+      ? notifications
+      : notifications.sort((a, b) => severity[a.tone].order - severity[b.tone].order),
+    tripDecisionsOnly,
     storageKey: `sivof:notificacoes:lidas:${user.id}`,
     updatedAt: new Date().toISOString(),
     hasPartialError:

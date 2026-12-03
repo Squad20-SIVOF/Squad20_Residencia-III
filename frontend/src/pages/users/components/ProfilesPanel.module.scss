@@ -1,5 +1,4 @@
 @use '../../../styles/tokens' as *;
-@use '../../../styles/mixins' as *;
 
 .card {
   display: grid;
@@ -12,7 +11,6 @@
   box-shadow: $shadow-subtle;
 }
 
-.header,
 .permissionHeading,
 .footer {
   display: flex;
@@ -26,6 +24,22 @@
 .permissionHeading {
   padding-bottom: $space-3;
   border-bottom: 1px solid $color-border-subtle;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: $space-3;
+}
+
+.icon {
+  display: grid;
+  flex: 0 0 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  color: $color-primary;
+  background: $color-primary-soft;
+  border-radius: $radius-md;
 }
 
 .header h2,
@@ -59,44 +73,24 @@
   min-width: 0;
 }
 
-.field {
+.profileFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: $space-3;
+  padding: $space-3;
+  background: $color-surface;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+}
+
+.descriptionField {
   display: grid;
   gap: $space-2;
   min-width: 0;
 
-  > span {
-    color: $color-text-label;
-    font-size: $font-size-small;
-    font-weight: 600;
-  }
-
-  select,
-  textarea {
-    width: 100%;
-    min-height: $input-height;
-    padding: $space-2 $space-3;
-    color: $color-text;
-    font: inherit;
-    font-size: $font-size-small;
-    background: $color-card;
-    border: 1px solid $color-border;
-    border-radius: $radius-md;
-
-    &:focus-visible {
-      @include focus-ring;
-    }
-
-    &:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-  }
-
-  textarea {
-    resize: vertical;
-  }
-
   small {
+    justify-self: end;
     color: $color-text-muted;
     font-size: $font-size-xsmall;
   }
@@ -104,23 +98,44 @@
 
 .groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: $space-3;
 }
 
 .group {
-  display: grid;
-  gap: $space-2;
   min-width: 0;
+  margin: 0;
   padding: $space-3;
   border: 1px solid $color-border;
   border-radius: $radius-md;
 
   legend {
     padding: 0 $space-1;
-    color: $color-heading;
+    color: $color-primary;
     font-size: $font-size-small;
     font-weight: 700;
+  }
+}
+
+.permissionsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: $space-2;
+}
+
+.permissionsGrid > .permission {
+  min-width: 0;
+  padding: $space-2 $space-3;
+  background-color: $color-surface;
+  border: 1px solid $color-border-subtle;
+  overflow-wrap: anywhere;
+
+  &:has(input:checked) {
+    border-color: $color-border;
+    background-color: $color-primary-soft;
+  }
+
+  &:has(input:disabled) {
+    cursor: default;
   }
 }
 
@@ -135,6 +150,12 @@
   align-items: center;
   padding-top: $space-3;
   border-top: 1px solid $color-border-subtle;
+}
+
+@media (max-width: 34rem) {
+  .footer > button {
+    width: 100%;
+  }
 }
 
 .empty {

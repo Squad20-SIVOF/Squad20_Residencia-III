@@ -5,8 +5,16 @@ import { AtendimentoSVODetailsPage } from '@/pages/requests/atendimento-svo/deta
 import SolicitacoesPendentesPage from '@/pages/requests/solicitacoes/pendentes/SolicitacoesPendentesPage'
 import { UsersPage } from '@/pages/users/UsersPage'
 import { RequireAuth } from '@/components/RequireAuth/RequireAuth'
-import { BrowserRouter, Route, Routes, useSearchParams } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useOutletContext,
+  useSearchParams,
+} from 'react-router-dom'
 import { AppLayout } from '@/layouts/AppLayout'
+import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { LoginPage } from '@/pages/auth/login/LoginPage'
 import { ForgotPasswordPage } from '@/pages/auth/recuperacao/ForgotPasswordPage'
 import { DriverDetailsPage } from '@/pages/drivers/detalhes/DriverDetailsPage'
@@ -31,6 +39,7 @@ import { FeatureFlagRoute } from '@/features/feature-flags/FeatureFlagRoute'
 import { isDevFeatureFlagsEnabled } from '@/features/feature-flags/featureFlags'
 import { lazy, Suspense } from 'react'
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
+import { ownTripDecisionsPermission } from '@/pages/notifications/notificationFeed'
 import { LoadingState } from '@/components/LoadingState/LoadingState'
 import { PermissionRoute } from '@/components/PermissionRoute'
 import { SuppliersPage } from '@/pages/fornecedores/SuppliersPage'
@@ -85,6 +94,36 @@ function RequestQueueRoute() {
   )
 }
 
+const DASHBOARD_ACCESS = [
+  'solicitacoes:ler-proprias',
+  'solicitacoes:ler-setor',
+  'viagens:gerenciar',
+  'veiculos:ler',
+  'manutencoes:ler',
+]
+
+function HomeRoute() {
+  const user = useOutletContext<AppLayoutContext | null>()?.user
+  if (!user) return <PageSkeleton layout="dashboard" label="Carregando dashboard" />
+
+  if (!DASHBOARD_ACCESS.some((permission) => user.permissoes.includes(permission))) {
+    if (canReadSvo(user.permissoes)) {
+      return <Navigate to="/viagens/solicitacoes?tipo=SVO" replace />
+    }
+    if (user.permissoes.includes('svo:registrar')) {
+      return <Navigate to="/viagens/atendimento-svo" replace />
+    }
+  }
+
+  return (
+    <FeatureFlagRoute flag="gestor_dashboard">
+      <PermissionRoute anyPermission={DASHBOARD_ACCESS}>
+        <HomePage permissions={user.permissoes} />
+      </PermissionRoute>
+    </FeatureFlagRoute>
+  )
+}
+
 /** Rotas da aplicação (separadas do BrowserRouter para poderem ser testadas). */
 export function AppRoutes() {
   return (
@@ -126,24 +165,7 @@ export function AppRoutes() {
               </FeatureFlagRoute>
             }
           />
-          <Route
-            index
-            element={
-              <FeatureFlagRoute flag="gestor_dashboard">
-                <PermissionRoute
-                  anyPermission={[
-                    'solicitacoes:ler-proprias',
-                    'solicitacoes:ler-setor',
-                    'viagens:gerenciar',
-                    'veiculos:ler',
-                    'manutencoes:ler',
-                  ]}
-                >
-                  <HomePage />
-                </PermissionRoute>
-              </FeatureFlagRoute>
-            }
-          />
+          <Route index element={<HomeRoute />} />
           <Route
             path="veiculos"
             element={
@@ -415,6 +437,7 @@ export function AppRoutes() {
                     'manutencoes:ler',
                     'abastecimentos:ler',
                     'notificacoes:ler',
+                    ownTripDecisionsPermission,
                   ]}
                 >
                   <NotificationsPage />

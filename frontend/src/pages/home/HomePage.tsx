@@ -10,7 +10,6 @@ import { StateMessage } from '@/components/StateMessage'
 import type { StatCardProps } from '@/components/StatCard'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { currentUser } from '@/service/authService'
 import { formatLongDate } from '@/utils/format'
 import { AlertsCard } from './components/AlertsCard'
 import { AvailabilityCard } from './components/AvailabilityCard'
@@ -38,25 +37,34 @@ const UNAVAILABLE = '—'
 
 interface DashboardContentProps {
   data: DashboardData
+  permissions: string[]
   today: Date
   onRetry: () => void
 }
 
-function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
+function DashboardContent({ data, permissions, today, onRetry }: DashboardContentProps) {
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
-  const { vehicles, alerts, maintenances } = data
+  const driversEnabled = useFeatureFlag('gestor_motoristas')
+  const reportsEnabled = useFeatureFlag('gestor_relatorios')
+  const canOpenDrivers =
+    driversEnabled &&
+    permissions.some((permission) =>
+      ['motoristas:ler', 'motoristas:gerenciar'].includes(permission),
+    )
+  const { vehicles, alerts, maintenances, trips, weeklyTrips } = data
   const fleet = vehicles.status === 'ok' ? summarizeFleet(vehicles.data) : null
-  const trips = summarizeTrips(data.trips)
+  const tripSummary = trips.status === 'ok' ? summarizeTrips(trips.data) : null
   const openAlerts = alerts.status === 'ok' ? countOpenAlerts(alerts.data) : null
   const scheduled =
     maintenances.status === 'ok'
       ? summarizeScheduledMaintenances(maintenances.data, today)
       : null
-  const utilization = buildUtilization(data.weeklyTrips, today)
+  const utilization =
+    weeklyTrips.status === 'ok' ? buildUtilization(weeklyTrips.data, today) : null
   const nextActions = buildNextActions(
     alerts.status === 'ok' ? alerts.data : null,
-    data.trips,
-  )
+    trips.status === 'ok' ? trips.data : [],
+  ).filter((action) => canOpenDrivers || action.to !== '/motoristas')
 
   const details: OperationalDetail[] = []
   if (vehicles.status !== 'forbidden') {
@@ -74,10 +82,19 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
       { label: 'Em abastecimento', value: fleet?.refueling ?? UNAVAILABLE, tone: 'info' },
     )
   }
-  details.push(
-    { label: 'Viagens concluídas · 7 dias', value: utilization.weeklyTotal },
-    { label: 'Viagens em andamento', value: trips.inProgress, tone: 'info' },
-  )
+  if (weeklyTrips.status !== 'forbidden') {
+    details.push({
+      label: 'Viagens concluídas · 7 dias',
+      value: utilization?.weeklyTotal ?? UNAVAILABLE,
+    })
+  }
+  if (trips.status !== 'forbidden') {
+    details.push({
+      label: 'Viagens em andamento',
+      value: tripSummary?.inProgress ?? UNAVAILABLE,
+      tone: 'info',
+    })
+  }
   if (alerts.status !== 'forbidden') {
     details.push({
       label: 'Alertas operacionais',
@@ -108,13 +125,17 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
         : { detail: 'Não foi possível carregar' }),
     })
   }
-  cards.push({
-    to: '/viagens',
-    variant: 'info',
-    label: 'Viagens em andamento',
-    value: trips.inProgress,
-    detail: `${trips.scheduled} agendadas`,
-  })
+  if (trips.status !== 'forbidden') {
+    cards.push({
+      to: '/viagens',
+      variant: 'info',
+      label: 'Viagens em andamento',
+      value: tripSummary?.inProgress ?? UNAVAILABLE,
+      detail: tripSummary
+        ? `${tripSummary.scheduled} agendadas`
+        : 'Não foi possível carregar',
+    })
+  }
   if (alerts.status !== 'forbidden') {
     cards.push({
       ...(notificationsEnabled ? { to: '/notificacoes' } : {}),
@@ -154,8 +175,21 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
         />
       </section>
 
-      <div className={styles.panels}>
-        <UtilizationCard utilization={utilization} className={styles.utilization} />
+      <div
+        className={styles.panels}
+        data-without-history={weeklyTrips.status === 'forbidden' || undefined}
+      >
+        {utilization && (
+          <UtilizationCard utilization={utilization} className={styles.utilization} />
+        )}
+        {weeklyTrips.status === 'error' && (
+          <SectionErrorCard
+            title="Utilização da frota · últimos 7 dias"
+            message="Não foi possível carregar o histórico de viagens."
+            onRetry={onRetry}
+            className={styles.utilization}
+          />
+        )}
 
         {fleet && <AvailabilityCard fleet={fleet} className={styles.availability} />}
         {vehicles.status === 'error' && (
@@ -168,7 +202,12 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
         )}
 
         {alerts.status === 'ok' && (
-          <AlertsCard alerts={buildFleetAlerts(alerts.data)} className={styles.alerts} />
+          <AlertsCard
+            alerts={buildFleetAlerts(alerts.data)}
+            canOpenDrivers={canOpenDrivers}
+            canOpenReports={reportsEnabled && permissions.includes('viagens:gerenciar')}
+            className={styles.alerts}
+          />
         )}
         {alerts.status === 'error' && (
           <SectionErrorCard
@@ -186,10 +225,12 @@ function DashboardContent({ data, today, onRetry }: DashboardContentProps) {
         />
       </div>
 
-      <p className={styles.note}>
-        O histórico considera as viagens finalizadas registradas no sistema. A posição em
-        tempo real depende da integração com rastreadores GPS.
-      </p>
+      {utilization && (
+        <p className={styles.note}>
+          O histórico considera as viagens finalizadas registradas no sistema. A posição
+          em tempo real depende da integração com rastreadores GPS.
+        </p>
+      )}
     </>
   )
 }
@@ -262,8 +303,8 @@ function RequesterDashboard({ sectorView = false }: { sectorView?: boolean }) {
   )
 }
 
-function FleetDashboard() {
-  const request = useDashboard()
+function FleetDashboard({ permissions }: { permissions: string[] }) {
+  const request = useDashboard(permissions)
   // A data de referência é fixada ao abrir a tela, para todos os blocos usarem o mesmo "hoje".
   const [today] = useState(() => new Date())
 
@@ -295,31 +336,19 @@ function FleetDashboard() {
           }
         />
       ) : (
-        <DashboardContent data={request.data} today={today} onRetry={request.reload} />
+        <DashboardContent
+          data={request.data}
+          permissions={permissions}
+          today={today}
+          onRetry={request.reload}
+        />
       )}
     </div>
   )
 }
 
-export function HomePage() {
+export function HomePage({ permissions }: { permissions: string[] }) {
   useDocumentTitle('Início')
-  const session = useAsync(currentUser)
-  if (session.status === 'loading') return <LoadingState label="Validando seu acesso" />
-  if (session.status === 'error')
-    return (
-      <StateMessage
-        variant="error"
-        title="Não foi possível validar seu acesso."
-        description="Recarregue a página para tentar novamente."
-        action={
-          <Button variant="secondary" onClick={session.reload}>
-            Tentar novamente
-          </Button>
-        }
-      />
-    )
-
-  const permissions = session.data.permissoes
   const isRequesterOnly =
     (permissions.includes('solicitacoes:ler-proprias') ||
       permissions.includes('solicitacoes:ler-setor')) &&
@@ -327,6 +356,6 @@ export function HomePage() {
   return isRequesterOnly ? (
     <RequesterDashboard sectorView={permissions.includes('solicitacoes:ler-setor')} />
   ) : (
-    <FleetDashboard />
+    <FleetDashboard permissions={permissions} />
   )
 }

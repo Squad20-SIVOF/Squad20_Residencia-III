@@ -98,5 +98,5 @@
 
 .description {
   font-size: $font-size-xsmall;
-  color: $color-warning-text;
+  color: var(--checkbox-description-color, #{$color-warning-text});
 }

@@ -6,6 +6,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import AbastecimentosPage from '@/pages/abastecimentos/historico/AbastecimentosPage'
 import { fuelService } from '@/pages/abastecimentos/services/fuelService'
 import { getAlertSummary } from '@/service/alertService'
+import * as apiService from '@/service/api'
 import { currentUser } from '@/service/authService'
 import { NotificationsPage } from './NotificationsPage'
 
@@ -135,4 +136,63 @@ test('ordena alertas por prioridade e abre o abastecimento mantendo o estado de 
   await user.click(screen.getByRole('button', { name: 'Marcar todas como lidas' }))
   expect(screen.getByText('Nenhuma notificação não lida.')).toBeVisible()
   expect(notificationLink).toHaveTextContent(/^Notificações$/)
+})
+
+test('solicitante vê decisões próprias e abre a solicitação marcando a notificação como lida', async () => {
+  sessionStorage.clear()
+  vi.mocked(currentUser).mockResolvedValue({
+    id: 'solicitante',
+    nome: 'Solicitante',
+    email: 'solicitante@example.invalid',
+    permissoes: ['solicitacoes:ler-proprias'],
+  })
+  const approvedId = '11111111-1111-4111-8111-111111111111'
+  const rejectedId = '22222222-2222-4222-8222-222222222222'
+  using api = vi.spyOn(apiService, 'api').mockResolvedValue({
+    message: [
+      {
+        id: 'aprovada',
+        mensagem: `Sua solicitação #${approvedId} foi aprovada e uma viagem foi agendada.`,
+        criado_em: '2026-12-02T14:00:00Z',
+      },
+      {
+        id: 'recusada',
+        mensagem: `Sua solicitação #${rejectedId} foi recusada. Motivo: Frota indisponível`,
+        criado_em: '2026-12-02T12:00:00Z',
+      },
+    ],
+  })
+  const user = userEvent.setup()
+  render(
+    <MemoryRouter initialEntries={['/notificacoes']}>
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/notificacoes" element={<NotificationsPage />} />
+          <Route path="/viagens/solicitacoes/:id" element={<h1>Detalhes da viagem</h1>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+
+  const feed = within(
+    await screen.findByRole('region', { name: 'Lista de notificações' }),
+  )
+  expect(api).toHaveBeenCalledWith('/notification/decisoes-de-viagem')
+  expect(feed.getAllByRole('heading').map(({ textContent }) => textContent)).toEqual([
+    'Solicitação aprovada',
+    'Solicitação recusada',
+  ])
+  expect(feed.getByText(/Motivo: Frota indisponível/)).toBeVisible()
+  expect(screen.queryByText(/pendências de CNH/)).not.toBeInTheDocument()
+  const notificationLink = within(screen.getByRole('complementary'))
+    .getByText('Notificações')
+    .closest('a')
+  expect(notificationLink).toHaveTextContent('2 notificações não lidas')
+  const approved = within(feed.getAllByRole('article')[0]!).getByRole('link', {
+    name: 'Ver solicitação',
+  })
+  expect(approved).toHaveAttribute('href', `/viagens/solicitacoes/${approvedId}`)
+  await user.click(approved)
+  expect(screen.getByRole('heading', { name: 'Detalhes da viagem' })).toBeVisible()
+  expect(notificationLink).toHaveTextContent('1 notificação não lida')
 })

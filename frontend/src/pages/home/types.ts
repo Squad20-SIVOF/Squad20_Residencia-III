@@ -25,8 +25,8 @@ export interface DashboardData {
   vehicles: DashboardSection<Vehicle[]>
   alerts: DashboardSection<AlertSummary>
   maintenances: DashboardSection<Maintenance[]>
-  trips: TrackedTrip[]
-  weeklyTrips: WeeklyTrips
+  trips: DashboardSection<TrackedTrip[]>
+  weeklyTrips: DashboardSection<WeeklyTrips>
 }
 
 export const ALERT_KINDS = ['cnh', 'manutencao'] as const

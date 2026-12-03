@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
+import { BackLink } from '@/components/BackLink/BackLink'
 import { Badge } from '@/components/Badge'
 import { Button } from '@/components/Button'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -56,18 +57,14 @@ export function SharedTripsPage() {
     }
   }
   if (result.status === 'loading')
-    return <PageSkeleton layout="monitoring" label="Analisando rotas compatíveis…" />
+    return <PageSkeleton layout="sharedTrips" label="Analisando rotas compatíveis…" />
 
   return (
     <div className={styles.page}>
       <PageHeader
         title="Compartilhamento de viagens"
         subtitle="O sistema busca solicitações próximas no horário e na origem, calcula uma rota com paradas e estima a economia."
-        breadcrumb={
-          <ButtonLink to="/viagens" variant="secondary">
-            Voltar para Viagens
-          </ButtonLink>
-        }
+        breadcrumb={<BackLink to="/viagens">Voltar para o Painel de Viagens</BackLink>}
       />
       {result.status === 'error' && (
         <StateMessage
@@ -94,7 +91,11 @@ export function SharedTripsPage() {
       {result.status === 'success' && result.data.length > 0 && (
         <>
           <div className={styles.toolbar}>
-            <p>{result.data.length} combinação(ões) compatível(is)</p>
+            <Badge variant="info">
+              {result.data.length === 1
+                ? '1 combinação compatível'
+                : `${result.data.length} combinações compatíveis`}
+            </Badge>
             <Button variant="secondary" onClick={result.reload}>
               Atualizar análise
             </Button>

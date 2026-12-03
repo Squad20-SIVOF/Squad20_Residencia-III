@@ -58,15 +58,6 @@ const QUICK_ACTIONS: (QuickActionCardProps & {
     permission: 'viagens:gerenciar',
     adminOnly: true,
   },
-  {
-    icon: 'document',
-    title: 'Relatórios de viagens',
-    description: 'Consulte os indicadores e registros da operação.',
-    linkLabel: 'Abrir relatórios',
-    to: '/relatorios',
-    permission: 'viagens:gerenciar',
-    adminOnly: true,
-  },
 ]
 
 function PendingRequests({ type }: { type?: 'SVO' }) {

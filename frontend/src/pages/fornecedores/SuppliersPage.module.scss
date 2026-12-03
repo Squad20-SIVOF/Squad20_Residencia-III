@@ -7,23 +7,16 @@
   min-width: 0;
 }
 
-.header,
-.formActions,
-.toolbar {
+.formActions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: $space-3;
 }
 
-.heading h1 {
-  color: $color-heading;
-  font-weight: 500;
-}
-
-.heading p,
 .muted {
+  display: block;
   margin: 0;
   color: $color-text-muted;
   font-size: $font-size-small;
@@ -48,27 +41,4 @@
   @media (min-width: 48rem) {
     grid-column: 1 / -1;
   }
-}
-
-.formActions {
-  justify-content: flex-end;
-}
-
-.toolbar {
-  align-items: flex-end;
-  justify-content: flex-start;
-}
-
-.filter {
-  width: min(100%, 18rem);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: $space-2;
-}
-
-.number {
-  white-space: nowrap;
 }
