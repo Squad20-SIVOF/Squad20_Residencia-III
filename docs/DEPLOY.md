@@ -160,3 +160,11 @@ A base visual mobile fornecida em ZIP é de Tarcísio Barreto. Integrações de 
 - [Pages: arquivos e fallback SPA](https://developers.cloudflare.com/pages/configuration/serving-pages/)
 - [Render: deploys](https://render.com/docs/deploys)
 - [GitHub: sincronizar fork](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork)
+
+## Demonstração: sugestões e cálculo de rotas
+
+As consultas canceladas na tela são interrompidas também na API. As buscas têm prazo total de 20 segundos e o cálculo tem 35 segundos para consultar os provedores; a tela permite 30 e 45 segundos, respectivamente. Consultas em fila são limitadas e falhas não são guardadas no cache de sugestões. Sugestões e geometrias de rotas válidas ficam em memória por até 10 minutos; cada nova solicitação continua recebendo seu próprio plano no banco.
+
+Se o endereço não aparecer, use **Tentar buscar novamente** ou **Marcar origem/destino no mapa**. A marcação envia coordenadas reais para o cálculo; não substitui o trajeto por uma linha simulada. Pontos e rotas continuam restritos a Sergipe.
+
+Quando `ROUTING_ENGINE_URL` aponta para `https://router.project-osrm.org`, falhas de conexão ou erros temporários podem usar `https://routing.openstreetmap.de/routed-car` como alternativa na segunda tentativa. Não há fallback público para instâncias próprias ou URLs autenticadas. Os dois serviços são públicos, têm capacidade limitada e não oferecem garantia de disponibilidade. O cliente limita chamadas a menos de uma por segundo por provedor, usa identificação e cache, e o mapa inclui atribuição e link de correção conforme a [política FOSSGIS](https://routing.openstreetmap.de/about.html). Evite dados sensíveis e tráfego de produção nesses servidores de demonstração.

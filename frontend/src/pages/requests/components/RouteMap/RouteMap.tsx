@@ -14,7 +14,7 @@ import styles from './RouteMap.module.scss'
 
 const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="https://routing.openstreetmap.de/about.html">Rotas OSRM/FOSSGIS</a> · <a href="https://www.openstreetmap.org/fixthemap">Corrigir mapa</a>'
 const INITIAL_ZOOM = 13
 const MAX_ZOOM = 19
 const EMPTY_POINTS: GeoPoint[] = []
@@ -93,6 +93,10 @@ export function RouteMap({
   className,
   onLocationSelect,
 }: RouteMapProps) {
+  const locationSelect = useRef(onLocationSelect)
+  useEffect(() => {
+    locationSelect.current = onLocationSelect
+  }, [onLocationSelect])
   const mapElement = useRef<HTMLElement>(null)
   const mapInstance = useRef<L.Map | null>(null)
   const vehicleMarker = useRef<L.Marker | null>(null)
@@ -104,8 +108,8 @@ export function RouteMap({
   const liveLat = livePosition?.lat
   const liveLng = livePosition?.lng
   const mapSettings = useMemo(
-    () => ({ isMinimal, isTracking, onLocationSelect, points }),
-    [isMinimal, isTracking, onLocationSelect, points],
+    () => ({ isMinimal, isTracking, points }),
+    [isMinimal, isTracking, points],
   )
 
   useEffect(() => {
@@ -114,7 +118,6 @@ export function RouteMap({
     const {
       isMinimal: minimalRoute,
       isTracking: simulatedProgress,
-      onLocationSelect: selectLocation,
       points: routePoints,
     } = mapSettings
 
@@ -200,18 +203,17 @@ export function RouteMap({
         : null
 
     function selectMapCenter(event: KeyboardEvent) {
-      if (event.key !== 'Enter' || event.target !== element) return
+      if (!locationSelect.current || event.key !== 'Enter' || event.target !== element)
+        return
       event.preventDefault()
       const { lat, lng } = map.getCenter().wrap()
-      selectLocation?.({ lat, lng })
+      locationSelect.current?.({ lat, lng })
     }
-    if (selectLocation) {
-      map.on('click', (event: L.LeafletMouseEvent) => {
-        const { lat, lng } = event.latlng.wrap()
-        selectLocation({ lat, lng })
-      })
-      element.addEventListener('keydown', selectMapCenter)
-    }
+    map.on('click', (event: L.LeafletMouseEvent) => {
+      const { lat, lng } = event.latlng.wrap()
+      locationSelect.current?.({ lat, lng })
+    })
+    element.addEventListener('keydown', selectMapCenter)
 
     // O mapa precisa remedir os blocos quando o container muda de tamanho (giro do
     // celular, menu lateral abrindo, janela redimensionada).

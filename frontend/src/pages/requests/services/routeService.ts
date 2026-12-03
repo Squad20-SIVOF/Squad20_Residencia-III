@@ -16,7 +16,9 @@ export async function searchAddresses(
     {
       method: 'POST',
       body: JSON.stringify({ query }),
-      signal,
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+        : AbortSignal.timeout(30_000),
     },
   )
   return response.message
@@ -52,6 +54,7 @@ export async function planRoute(
 ): Promise<RoutePlan> {
   const response = await api<{ message: RoutePlanResponse }>('/viagens/rotas/planejar', {
     method: 'POST',
+    signal: AbortSignal.timeout(45_000),
     body: JSON.stringify({
       origem: origin,
       destino: destination,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { searchAddresses, type AddressSuggestion } from '../../services/routeService'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/Button'
@@ -55,9 +55,12 @@ export function RouteCard({
 }: RouteCardProps) {
   const titleId = useId()
   const [searching, setSearching] = useState(false)
+  const [mapField, setMapField] = useState<'origin' | 'destination' | null>(null)
+  const [selectedMapPoint, setSelectedMapPoint] = useState<GeoPoint | null>(null)
   const [options, setOptions] = useState<AddressSuggestion[]>([])
   const [searchMessage, setSearchMessage] = useState('')
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null)
+  const searchController = useRef<AbortController | null>(null)
   const searchRequestId = useRef(0)
   const activeQuery = activeField === 'origin' ? origin : destination
 
@@ -80,7 +83,11 @@ export function RouteCard({
       } catch (error) {
         if (signal.aborted || requestId !== searchRequestId.current) return
         setSearchMessage(
-          error instanceof Error ? error.message : 'Não foi possível buscar endereços.',
+          error instanceof Error && error.name === 'TimeoutError'
+            ? 'A busca demorou a responder. Tente novamente.'
+            : error instanceof Error
+              ? error.message
+              : 'Não foi possível buscar endereços.',
         )
       } finally {
         if (requestId === searchRequestId.current) setSearching(false)
@@ -93,24 +100,58 @@ export function RouteCard({
     if (!activeField || activeQuery.trim().length < 3) return
     const requestId = ++searchRequestId.current
     const controller = new AbortController()
+    searchController.current = controller
     const timer = window.setTimeout(
       () => void search(activeField, requestId, controller.signal),
-      500,
+      800,
     )
     return () => {
       window.clearTimeout(timer)
-      controller.abort()
+      searchController.current?.abort()
       if (searchRequestId.current === requestId) searchRequestId.current += 1
     }
   }, [activeField, activeQuery, search])
 
+  const selectMapPoint = useCallback(
+    (point: GeoPoint) => {
+      if (!mapField || isDisabled || isCalculating) return
+      const suggestion = {
+        label: `Ponto no mapa (${point.lat.toFixed(6)}, ${point.lng.toFixed(6)})`,
+        latitude: point.lat,
+        longitude: point.lng,
+      }
+      if (mapField === 'origin') onOriginSelect(suggestion)
+      else onDestinationSelect(suggestion)
+      setSelectedMapPoint(point)
+      setMapField(null)
+      setActiveField(null)
+      setOptions([])
+      setSearching(false)
+      setSearchMessage('')
+    },
+    [mapField, isDisabled, isCalculating, onOriginSelect, onDestinationSelect],
+  )
+  const mapPoints = useMemo(
+    () =>
+      routePoints.length
+        ? routePoints
+        : selectedMapPoint
+          ? [selectedMapPoint]
+          : routePoints,
+    [routePoints, selectedMapPoint],
+  )
+
   return (
-    <section className={classNames(styles.route, className)} aria-labelledby={titleId}>
+    <section
+      className={classNames(styles.route, mapField && styles.choosingLocation, className)}
+      aria-labelledby={titleId}
+    >
       <RouteMap
         className={styles.map}
         variant="minimal"
         label="Mapa da rota entre a origem e o destino"
-        points={routePoints}
+        points={mapPoints}
+        onLocationSelect={mapField ? selectMapPoint : undefined}
       />
 
       <div className={styles.card}>
@@ -124,7 +165,7 @@ export function RouteCard({
               id={originId}
               form={formId}
               label="Origem"
-              placeholder="Selecione..."
+              placeholder="Digite a origem..."
               className={styles.field}
               value={origin}
               onChange={(value) => {
@@ -136,7 +177,7 @@ export function RouteCard({
               }}
               autoComplete="off"
               aria-required="true"
-              disabled={isDisabled}
+              disabled={isDisabled || isCalculating}
               isInvalid={!!originError}
               errorMessage={originError}
             />
@@ -150,6 +191,8 @@ export function RouteCard({
                         onOriginSelect(suggestion)
                         setActiveField(null)
                         setOptions([])
+                        setSearching(false)
+                        setSearchMessage('')
                       }}
                     >
                       {suggestion.label}
@@ -166,7 +209,7 @@ export function RouteCard({
               id={destinationId}
               form={formId}
               label="Destino"
-              placeholder="Selecione..."
+              placeholder="Digite o destino..."
               className={styles.field}
               value={destination}
               onChange={(value) => {
@@ -178,7 +221,7 @@ export function RouteCard({
               }}
               autoComplete="off"
               aria-required="true"
-              disabled={isDisabled}
+              disabled={isDisabled || isCalculating}
               isInvalid={!!destinationError}
               errorMessage={destinationError}
             />
@@ -192,6 +235,8 @@ export function RouteCard({
                         onDestinationSelect(suggestion)
                         setActiveField(null)
                         setOptions([])
+                        setSearching(false)
+                        setSearchMessage('')
                       }}
                     >
                       {suggestion.label}
@@ -202,10 +247,47 @@ export function RouteCard({
             )}
           </div>
         </div>
+        <div className={styles.mapActions}>
+          <Button
+            variant="secondary"
+            disabled={isDisabled || isCalculating}
+            aria-pressed={mapField === 'origin'}
+            onClick={() => setMapField(mapField === 'origin' ? null : 'origin')}
+          >
+            {mapField === 'origin' ? 'Cancelar marcação' : 'Marcar origem no mapa'}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={isDisabled || isCalculating}
+            aria-pressed={mapField === 'destination'}
+            onClick={() => setMapField(mapField === 'destination' ? null : 'destination')}
+          >
+            {mapField === 'destination' ? 'Cancelar marcação' : 'Marcar destino no mapa'}
+          </Button>
+        </div>
+        {mapField && (
+          <output aria-live="polite">
+            Clique no mapa para marcar {mapField === 'origin' ? 'a origem' : 'o destino'}.
+          </output>
+        )}
         {searching && (
           <output aria-live="polite">Buscando endereços em Sergipe...</output>
         )}
         {searchMessage && <output aria-live="polite">{searchMessage}</output>}
+        {searchMessage && activeField && activeQuery.trim().length >= 3 && !searching && (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const requestId = ++searchRequestId.current
+              searchController.current?.abort()
+              const controller = new AbortController()
+              searchController.current = controller
+              void search(activeField, requestId, controller.signal)
+            }}
+          >
+            Tentar buscar novamente
+          </Button>
+        )}
         <Button
           variant="secondary"
           className={styles.routeButton}

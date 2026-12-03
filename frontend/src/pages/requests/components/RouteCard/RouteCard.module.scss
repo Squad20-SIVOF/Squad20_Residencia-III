@@ -157,3 +157,18 @@
     transform: translateX(-50%);
   }
 }
+
+.mapActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+  margin-block: $space-3;
+}
+
+.choosingLocation {
+  padding-bottom: 18rem;
+
+  @include up(lg) {
+    padding-bottom: $space-2;
+  }
+}

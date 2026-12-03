@@ -191,7 +191,11 @@ export function RequestFormPage() {
       )
     } catch (cause) {
       setRouteError(
-        cause instanceof Error ? cause.message : 'Não foi possível calcular a rota.',
+        cause instanceof Error && cause.name === 'TimeoutError'
+          ? 'O cálculo demorou a responder. Tente novamente com os endereços selecionados.'
+          : cause instanceof Error
+            ? cause.message
+            : 'Não foi possível calcular a rota.',
       )
     } finally {
       setIsPlanningRoute(false)
