@@ -18,7 +18,11 @@ const get = async (userId: string, session: string) => {
 };
 const set = (userId: string, session: string, vehicleId: string) =>
   transaction(async (client) => {
-    await authorizeTripActor(client, userId, true);
+    await authorizeTripActor(client, userId, true, false, {
+      status: 409,
+      message:
+        "Sua conta não está vinculada a um cadastro de motorista ativo. Peça ao gestor para vincular seu usuário ao cadastro de motorista.",
+    });
     const { rows } = await client.query(`${eligible} FOR SHARE OF c,m`, [
       userId,
       vehicleId,
