@@ -17,7 +17,7 @@ Na última etapa do formulário interno, o registro com gestão SVO solicita
 `encaminhar_automaticamente: true`. O backend seleciona o primeiro motorista
 disponível da frota SVO ou coringa, com conta ativa no app e CNH compatível,
 e um veículo ativo da frota SVO com `exclusivo_svo = true`.
-A ordem é nome/id do motorista e modelo/placa do veículo.
+A ordem é nome/id do motorista e modelo/id do veículo.
 
 Criação, aprovação e viagem são gravadas na mesma transação. Sem um par elegível,
 o sistema devolve conflito e nenhum atendimento é criado por essa operação.
