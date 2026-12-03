@@ -24,6 +24,15 @@ test.beforeEach(async ({ page }) => {
     criado_em: '2026-11-12T12:00:00Z',
     categoria: 'SVO',
     flag_urgencia: false,
+    geometria: {
+      type: 'LineString',
+      coordinates: [
+        [-37.05936, -10.94291],
+        [-37.071666, -10.98712],
+      ],
+    },
+    distancia_m: 7934,
+    duracao_s: 674,
   }
   await page.route('**/api/motorista/**', async (route) => {
     const request = route.request()
@@ -82,6 +91,22 @@ test('app do motorista abre na raiz com viagens reais e barra de abas', async ({
   ).toBeVisible()
   await expect(page.getByRole('heading', { name: /olá, carlos/i })).toBeVisible()
   await expect(page.getByText('Viatura de teste · TEST001')).toBeVisible()
+})
+
+test('mostra a rota calculada na tela da viagem do motorista', async ({ page }) => {
+  await page.route('https://tile.openstreetmap.org/**', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(foto, 'base64'),
+    }),
+  )
+  await signIn(page)
+  await page.goto(`/viagens/${id}`)
+
+  await expect(
+    page.getByRole('region', { name: 'Rota planejada da viagem' }),
+  ).toBeVisible()
+  await expect(page.getByText('7,9 km · 12 min estimados')).toBeVisible()
 })
 
 test('é instalável como PWA (manifest e service worker)', async ({ page, request }) => {

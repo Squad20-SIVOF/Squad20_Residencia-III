@@ -14,6 +14,9 @@ import type {
 const select = `SELECT v.id,v.veiculo_id,v.motorista_id,v.status,v.km_inicial,v.km_final,
   v.data_inicio,v.data_fim,v.criado_em,v.qtd_passageiros_obitos,
   v.numero_passageiros,COALESCE(vr.paradas,'[]'::jsonb) AS paradas,
+  COALESCE(vr.geometria,r.geometria) AS geometria,
+  COALESCE(vr.distancia_m,r.distancia_m) AS distancia_m,
+  COALESCE(vr.duracao_s,r.duracao_s) AS duracao_s,
   c.placa,c.identificacao,c.modelo,c.quilometragem,c.tipo_combustivel,
   COALESCE(vr.paradas->0->>'endereco',s.origem,a.endereco_ocorrencia) AS origem,
   COALESCE(vr.paradas->-1->>'endereco',s.destino) AS destino,
@@ -23,6 +26,7 @@ const select = `SELECT v.id,v.veiculo_id,v.motorista_id,v.status,v.km_inicial,v.
   FROM viagens v JOIN veiculos c ON c.id=v.veiculo_id
   LEFT JOIN solicitacoes s ON s.id=v.solicitacao_id
   LEFT JOIN atendimentos_svo a ON a.id=v.atendimento_svo_id
+  LEFT JOIN solicitacao_rotas r ON r.solicitacao_id=s.id
   LEFT JOIN viagens_rotas vr ON vr.viagem_id=v.id
   JOIN usuarios u ON u.motorista_id=v.motorista_id
   JOIN motoristas m ON m.id=u.motorista_id
