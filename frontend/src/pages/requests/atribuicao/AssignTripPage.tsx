@@ -275,9 +275,11 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
               driver={driver}
               isSelected={driver.id === driverId}
               onSelect={setDriverId}
-              qrLinkedVehicle={activeQrLinks
-                .filter((link) => link.motoristaId === driver.id)
-                .map((link) => `${link.veiculoModelo} · ${link.veiculoPlaca}`)[0]}
+              qrLinkedVehicle={
+                activeQrLinks
+                  .filter((link) => link.motoristaId === driver.id)
+                  .map((link) => `${link.veiculoModelo} · ${link.veiculoPlaca}`)[0]
+              }
             />
           ))}
         </ResourceColumn>

@@ -33,6 +33,10 @@ const set = async (userId: string, session: string, vehicleId: string) => {
           404,
           "Veículo indisponível para sua conta. Solicite a liberação ao gestor.",
         );
+      await client.query(
+        `DELETE FROM motorista_veiculo_sessao x USING auth_sessions a
+         WHERE x.session_hash=a.token_hash AND a.expires_at<=NOW()`,
+      );
       const saved = await client.query(
         `INSERT INTO motorista_veiculo_sessao(session_hash,veiculo_id,motorista_id)
   SELECT a.token_hash,$3,u.motorista_id
@@ -75,6 +79,7 @@ const listActive = async () => {
     FROM motorista_veiculo_sessao s
     JOIN auth_sessions a ON a.token_hash=s.session_hash AND a.expires_at>NOW()
     JOIN usuarios u ON u.id=a.usuario_id AND u.motorista_id=s.motorista_id
+      AND u.ativo AND u.deletado_em IS NULL
     JOIN motoristas m ON m.id=s.motorista_id AND m.ativo AND m.deletado_em IS NULL
     JOIN veiculos v ON v.id=s.veiculo_id AND v.ativo AND v.deletado_em IS NULL
     ORDER BY s.atualizado_em DESC`,
