@@ -8,8 +8,14 @@ import { isInsideSergipe } from "../../domain/sergipeBoundary";
 
 type GeocodingResult = { lat: string; lon: string; display_name: string };
 type GeocodedAddress = { latitude: number; longitude: number; label: string };
-type AddressSuggestion = GeocodedAddress;
+type AddressSuggestion = GeocodedAddress & { provider?: "Geoapify" };
 type RouteCoordinate = { latitude: number; longitude: number };
+type RoutingProvider = "OSRM" | "Geoapify";
+type Route = {
+  distance: number;
+  duration: number;
+  geometry: { type: "LineString"; coordinates: [number, number][] };
+};
 type PhotonResponse = {
   features: Array<{
     properties: Record<string, string>;
@@ -18,12 +24,26 @@ type PhotonResponse = {
 };
 type OsrmResponse = {
   code: string;
-  routes?: Array<{
-    distance: number;
-    duration: number;
-    geometry: { type: "LineString"; coordinates: [number, number][] };
-  }>;
+  routes?: Route[];
 };
+
+const geoapifyBase = new URL("https://api.geoapify.com/v1/");
+const geoapifyAddressesSchema = z.object({
+  results: z.array(
+    z.object({ formatted: z.string(), lat: z.number(), lon: z.number() }),
+  ),
+});
+const geoapifyRoutesSchema = z.object({
+  features: z.array(
+    z.object({
+      geometry: z.object({
+        type: z.literal("MultiLineString"),
+        coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))),
+      }),
+      properties: z.object({ distance: z.number(), time: z.number() }),
+    }),
+  ),
+});
 
 const publicGeocoder = "nominatim.openstreetmap.org";
 const publicRouter = "router.project-osrm.org";
@@ -95,8 +115,28 @@ const configuredUrl = (name: "GEOCODING_BASE_URL" | "ROUTING_ENGINE_URL") => {
   }
 };
 
+const routingProvider = (): RoutingProvider => {
+  const value = process.env.ROUTING_PROVIDER?.trim();
+  if (!value || value === "gateway") return "OSRM";
+  if (value === "geoapify") return "Geoapify";
+  throw new DomainError(503, "Provedor de rotas inválido");
+};
+
+const geoapifyUrl = (
+  path: "geocode/autocomplete" | "geocode/search" | "routing",
+) => {
+  const key = process.env.GEOAPIFY_API_KEY?.trim();
+  if (!key) throw new DomainError(503, "Serviço Geoapify não configurado");
+  const url = new URL(path, geoapifyBase);
+  url.searchParams.set("apiKey", key);
+  return url;
+};
+
 const fetchJson = async <T>(url: URL, serviceName: string): Promise<T> => {
-  const token = process.env.ROUTING_SERVICE_TOKEN?.trim();
+  const isGeoapify = url.origin === geoapifyBase.origin;
+  const token = isGeoapify
+    ? undefined
+    : process.env.ROUTING_SERVICE_TOKEN?.trim();
   if (
     token &&
     (url.protocol !== "https:" ||
@@ -115,7 +155,7 @@ const fetchJson = async <T>(url: URL, serviceName: string): Promise<T> => {
           "User-Agent": process.env.ROUTING_USER_AGENT ?? "SIVOF/1.0",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        redirect: token ? "error" : "follow",
+        redirect: token || isGeoapify ? "error" : "follow",
         signal: AbortSignal.timeout(timeoutMs()),
       });
       if (!response.ok) {
@@ -173,8 +213,43 @@ const searchNominatim = async (base: URL, address: string, limit: number) => {
   return fetchJson<GeocodingResult[]>(url, "geocodificação");
 };
 
+const geocodingBase = (provider: RoutingProvider) =>
+  provider === "Geoapify"
+    ? geoapifyBase
+    : ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL"));
+
+const searchGeoapify = async (
+  address: string,
+  limit: number,
+  autocomplete: boolean,
+): Promise<AddressSuggestion[]> => {
+  const url = geoapifyUrl(
+    autocomplete ? "geocode/autocomplete" : "geocode/search",
+  );
+  url.searchParams.set("text", address);
+  url.searchParams.set(
+    "filter",
+    "countrycode:br|rect:-38.2383,-11.5624,-36.3959,-9.515",
+  );
+  url.searchParams.set("lang", "pt");
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", String(limit));
+  const result = geoapifyAddressesSchema.safeParse(
+    await fetchJson<unknown>(url, "geocodificação"),
+  );
+  if (!result.success)
+    throw new DomainError(502, "O Geoapify retornou endereços inválidos");
+  return result.data.results.map(({ formatted, lat, lon }) => ({
+    latitude: lat,
+    longitude: lon,
+    label: formatted,
+    provider: "Geoapify",
+  }));
+};
+
 const geocode = async (
   address: string,
+  provider: RoutingProvider,
   selectedCoordinate?: RouteCoordinate,
 ) => {
   if (selectedCoordinate) {
@@ -193,16 +268,26 @@ const geocode = async (
     return { ...selectedCoordinate, label: address };
   }
 
-  const base = ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL"));
+  const base = geocodingBase(provider);
   const cacheKey = addressKey(base, address);
   const cached = geocodingCache.get(cacheKey);
   if (cached) return cached;
 
-  const [result] = await searchNominatim(base, address, 1);
+  const [result] =
+    provider === "Geoapify"
+      ? (await searchGeoapify(address, 8, false)).filter(
+          ({ latitude, longitude }) => isInsideSergipe(latitude, longitude),
+        )
+      : (await searchNominatim(base, address, 1)).map(
+          ({ lat, lon, display_name }) => ({
+            latitude: Number(lat),
+            longitude: Number(lon),
+            label: display_name,
+          }),
+        );
   if (!result)
     throw new DomainError(422, `Endereço não localizado: ${address}`);
-  const latitude = Number(result.lat);
-  const longitude = Number(result.lon);
+  const { latitude, longitude, label } = result;
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude))
     throw new DomainError(
       502,
@@ -216,7 +301,7 @@ const geocode = async (
   const location = {
     latitude,
     longitude,
-    label: result.display_name,
+    label,
   };
   geocodingCache.set(cacheKey, location);
   if (geocodingCache.size > 500)
@@ -228,23 +313,67 @@ function ensureTrailingSlash(url: URL) {
   return url.href.endsWith("/") ? url : new URL(`${url.href}/`);
 }
 
-const calculate = async (
-  origin: { latitude: number; longitude: number },
-  destination: { latitude: number; longitude: number },
-) => {
+const calculateGeoapify = async (
+  stops: RouteCoordinate[],
+): Promise<Route | undefined> => {
+  const url = geoapifyUrl("routing");
+  url.searchParams.set(
+    "waypoints",
+    stops
+      .map(({ latitude, longitude }) => `${latitude},${longitude}`)
+      .join("|"),
+  );
+  url.searchParams.set("mode", "drive");
+  url.searchParams.set("units", "metric");
+  const result = geoapifyRoutesSchema.safeParse(
+    await fetchJson<unknown>(url, "cálculo de rotas"),
+  );
+  if (!result.success)
+    throw new DomainError(502, "O Geoapify retornou uma rota inválida");
+  const route = result.data.features[0];
+  if (!route) return undefined;
+  const coordinates = route.geometry.coordinates
+    .flat()
+    .filter(([lon, lat], i, points) => {
+      const previous = points[i - 1];
+      return !previous || previous[0] !== lon || previous[1] !== lat;
+    });
+  return {
+    distance: route.properties.distance,
+    duration: route.properties.time,
+    geometry: { type: "LineString", coordinates },
+  };
+};
+
+const calculateOsrm = async (stops: RouteCoordinate[]) => {
   const base = ensureTrailingSlash(configuredUrl("ROUTING_ENGINE_URL"));
-  const coordinates = `${origin.longitude},${origin.latitude};${destination.longitude},${destination.latitude}`;
+  const coordinates = stops
+    .map(({ latitude, longitude }) => `${longitude},${latitude}`)
+    .join(";");
   const url = new URL(`route/v1/driving/${coordinates}`, base);
   url.searchParams.set("overview", "full");
   url.searchParams.set("geometries", "geojson");
   url.searchParams.set("steps", "false");
   if (base.hostname === publicRouter) await waitForPublicRoutingSlot();
   const response = await fetchJson<OsrmResponse>(url, "cálculo de rotas");
-  const route = response.routes?.[0];
-  if (response.code !== "Ok" || !route || route.geometry.coordinates.length < 2)
+  return response.code === "Ok" ? response.routes?.[0] : undefined;
+};
+
+const calculate = async (
+  stops: RouteCoordinate[],
+  provider: RoutingProvider,
+  shared = false,
+) => {
+  const route =
+    provider === "Geoapify"
+      ? await calculateGeoapify(stops)
+      : await calculateOsrm(stops);
+  if (!route || route.geometry.coordinates.length < 2)
     throw new DomainError(
       422,
-      "Não foi possível traçar uma rota entre os endereços informados",
+      shared
+        ? "Não foi possível calcular a rota compartilhada"
+        : "Não foi possível traçar uma rota entre os endereços informados",
     );
   if (
     !Number.isFinite(route.distance) ||
@@ -252,7 +381,12 @@ const calculate = async (
     route.distance <= 0 ||
     route.duration <= 0
   )
-    throw new DomainError(502, "O serviço de rotas retornou medidas inválidas");
+    throw new DomainError(
+      502,
+      shared
+        ? "O roteador retornou medidas inválidas para a rota compartilhada"
+        : "O serviço de rotas retornou medidas inválidas",
+    );
   if (
     route.geometry.coordinates.some(
       ([longitude, latitude]) => !isInsideSergipe(latitude, longitude),
@@ -260,9 +394,11 @@ const calculate = async (
   )
     throw new DomainError(
       422,
-      "A rota calculada sai dos limites de Sergipe. Informe origem e destino dentro do estado.",
+      shared
+        ? "A rota compartilhada sai dos limites de Sergipe"
+        : "A rota calculada sai dos limites de Sergipe. Informe origem e destino dentro do estado.",
     );
-  return route;
+  return { ...route, provider };
 };
 
 export const calculateSharedRoute = async (stops: RouteCoordinate[]) => {
@@ -280,45 +416,7 @@ export const calculateSharedRoute = async (stops: RouteCoordinate[]) => {
     )
   )
     throw new DomainError(422, "Todas as paradas precisam estar em Sergipe");
-  const base = ensureTrailingSlash(configuredUrl("ROUTING_ENGINE_URL"));
-  const coordinates = stops
-    .map(({ latitude, longitude }) => `${longitude},${latitude}`)
-    .join(";");
-  const url = new URL(`route/v1/driving/${coordinates}`, base);
-  url.searchParams.set("overview", "full");
-  url.searchParams.set("geometries", "geojson");
-  url.searchParams.set("steps", "false");
-  if (base.hostname === publicRouter) await waitForPublicRoutingSlot();
-  const response = await fetchJson<OsrmResponse>(
-    url,
-    "cálculo de rota compartilhada",
-  );
-  const route = response.routes?.[0];
-  if (response.code !== "Ok" || !route || route.geometry.coordinates.length < 2)
-    throw new DomainError(
-      422,
-      "Não foi possível calcular a rota compartilhada",
-    );
-  if (
-    !Number.isFinite(route.distance) ||
-    !Number.isFinite(route.duration) ||
-    route.distance <= 0 ||
-    route.duration <= 0
-  )
-    throw new DomainError(
-      502,
-      "O roteador retornou medidas inválidas para a rota compartilhada",
-    );
-  if (
-    route.geometry.coordinates.some(
-      ([longitude, latitude]) => !isInsideSergipe(latitude, longitude),
-    )
-  )
-    throw new DomainError(
-      422,
-      "A rota compartilhada sai dos limites de Sergipe",
-    );
-  return route;
+  return calculate(stops, routingProvider(), true);
 };
 
 const plan = (body: unknown, userId?: string) =>
@@ -334,11 +432,12 @@ const plan = (body: unknown, userId?: string) =>
       throw new DomainError(403, "Sem permissão para planejar rotas");
 
     const input = parse(routePlanSchema, body);
+    const provider = routingProvider();
     const [origin, destination] = await Promise.all([
-      geocode(input.origem, input.origemCoordenada),
-      geocode(input.destino, input.destinoCoordenada),
+      geocode(input.origem, provider, input.origemCoordenada),
+      geocode(input.destino, provider, input.destinoCoordenada),
     ]);
-    const route = await calculate(origin, destination);
+    const route = await calculate([origin, destination], provider);
     await pool.query(
       `DELETE FROM solicitacao_rotas
      WHERE solicitante_id = $1 AND solicitacao_id IS NULL AND expira_em <= NOW()`,
@@ -349,7 +448,7 @@ const plan = (body: unknown, userId?: string) =>
       (solicitante_id, origem, destino, origem_resolvida, destino_resolvido,
        origem_latitude, origem_longitude, destino_latitude, destino_longitude,
        geometria, distancia_m, duracao_s, provedor)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,'OSRM')
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13)
      RETURNING id, expira_em`,
       [
         parsedUserId,
@@ -364,6 +463,7 @@ const plan = (body: unknown, userId?: string) =>
         JSON.stringify(route.geometry),
         Math.round(route.distance),
         Math.round(route.duration),
+        route.provider,
       ],
     );
 
@@ -383,7 +483,7 @@ const plan = (body: unknown, userId?: string) =>
       geometry: route.geometry,
       distanceMeters: Math.round(route.distance),
       durationSeconds: Math.round(route.duration),
-      provider: "OSRM",
+      provider: route.provider,
     };
   });
 
@@ -440,18 +540,21 @@ const searchAddresses = (body: unknown, userId?: string) =>
       z.object({ query: z.string().trim().min(3).max(300) }).strict(),
       body,
     );
-    const base = ensureTrailingSlash(configuredUrl("GEOCODING_BASE_URL"));
+    const provider = routingProvider();
+    const base = geocodingBase(provider);
     const cacheKey = addressKey(base, input.query);
     const cached = addressSearchCache.get(cacheKey);
     if (cached) return cached;
     const matches: AddressSuggestion[] =
-      base.hostname === publicGeocoder
-        ? await searchDemoAddresses(input.query)
-        : (await searchNominatim(base, input.query, 8)).map((result) => ({
-            longitude: Number(result.lon),
-            latitude: Number(result.lat),
-            label: result.display_name,
-          }));
+      provider === "Geoapify"
+        ? await searchGeoapify(input.query, 8, true)
+        : base.hostname === publicGeocoder
+          ? await searchDemoAddresses(input.query)
+          : (await searchNominatim(base, input.query, 8)).map((result) => ({
+              longitude: Number(result.lon),
+              latitude: Number(result.lat),
+              label: result.display_name,
+            }));
     const addresses = new Map<string, AddressSuggestion>();
     for (const match of matches) {
       if (

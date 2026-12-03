@@ -1,13 +1,15 @@
 import { pool } from "../db";
 import { transaction } from "../utils/transaction";
+import fuelCards, { lockFuelRecords } from "./fuelCardModel";
 import type {
   FuelInput,
   FuelQuery,
 } from "../middleware/validations/schemas/fuelSchema";
 
 const select = `SELECT a.*, v.placa, v.modelo, v.identificacao, v.teto_gasto_mensal,
-  m.nome AS motorista_nome FROM abastecimentos a
-  LEFT JOIN veiculos v ON v.id=a.veiculo_id LEFT JOIN motoristas m ON m.id=a.motorista_id`;
+  m.nome AS motorista_nome, card.numero_cartao FROM abastecimentos a
+  LEFT JOIN veiculos v ON v.id=a.veiculo_id LEFT JOIN motoristas m ON m.id=a.motorista_id
+  LEFT JOIN cartoes_abastecimento card ON card.id=a.cartao_id`;
 export class FuelError extends Error {
   constructor(
     public status: number,
@@ -52,19 +54,27 @@ const options = async () => {
       "SELECT id,nome FROM motoristas WHERE ativo AND deletado_em IS NULL ORDER BY nome",
     ),
   ]);
-  return { veiculos: vehicles.rows, motoristas: drivers.rows };
+  const cartoes = await fuelCards.options(vehicles.rows.map(({ id }) => id));
+  return { veiculos: vehicles.rows, motoristas: drivers.rows, cartoes };
 };
 const save = (input: FuelInput, total: number, id?: string) =>
   transaction(async (client) => {
     // Serializa registros e edições que alteram o veículo ou o mês.
-    await client.query("SELECT pg_advisory_xact_lock(203734441, 21)");
+    await lockFuelRecords(client);
+    let cartaoId = input.cartao_id ?? null;
+    let existingCardVehicle = false;
     if (id) {
       const existing = await client.query(
-        "SELECT id FROM abastecimentos WHERE id=$1 FOR UPDATE",
+        "SELECT cartao_id,veiculo_id FROM abastecimentos WHERE id=$1 FOR UPDATE",
         [id],
       );
       if (!existing.rows.length)
         throw new FuelError(404, "Abastecimento não encontrado");
+      const previous = existing.rows[0];
+      if (input.cartao_id === undefined) cartaoId = previous.cartao_id;
+      existingCardVehicle =
+        previous.cartao_id === cartaoId &&
+        previous.veiculo_id === input.veiculo_id;
     }
     const vehicles = await client.query(
       "SELECT teto_gasto_mensal FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL FOR UPDATE",
@@ -78,6 +88,40 @@ const save = (input: FuelInput, total: number, id?: string) =>
     );
     if (!drivers.rows.length)
       throw new FuelError(400, "Selecione um motorista ativo");
+    if (cartaoId) {
+      const {
+        rows: [card],
+      } = await client.query(
+        `SELECT c.limite_mensal,
+          EXISTS(SELECT 1 FROM cartoes_abastecimento_veiculos link WHERE link.cartao_id=c.id AND link.veiculo_id=$2) AS vinculado,
+          ($5::numeric + COALESCE((SELECT SUM(a.valor_total) FROM abastecimentos a
+            WHERE a.cartao_id=c.id AND ($4::uuid IS NULL OR a.id<>$4)
+              AND date_trunc('month',a.data_abastecimento AT TIME ZONE 'America/Bahia')=date_trunc('month',$3::timestamptz AT TIME ZONE 'America/Bahia')),0)) > c.limite_mensal AS excedido
+         FROM cartoes_abastecimento c WHERE c.id=$1`,
+        [
+          cartaoId,
+          input.veiculo_id,
+          input.data_abastecimento,
+          id ?? null,
+          total,
+        ],
+      );
+      if (!card || (!card.vinculado && !existingCardVehicle))
+        throw new FuelError(
+          400,
+          "O cartão precisa estar vinculado ao veículo selecionado",
+        );
+      if (card.limite_mensal == null)
+        throw new FuelError(
+          400,
+          "Defina o limite mensal do cartão antes de usar",
+        );
+      if (card.excedido)
+        throw new FuelError(
+          409,
+          "O abastecimento excede o limite mensal do cartão",
+        );
+    }
     const spent = await client.query(
       `SELECT COALESCE(SUM(valor_total),0) AS total FROM abastecimentos
       WHERE veiculo_id=$1 AND ($3::uuid IS NULL OR id<>$3)
@@ -98,14 +142,15 @@ const save = (input: FuelInput, total: number, id?: string) =>
       total,
       input.km_momento_abastecimento,
       exceeded,
+      cartaoId,
     ];
     const result = id
       ? await client.query(
-          `UPDATE abastecimentos SET veiculo_id=$1,motorista_id=$2,data_abastecimento=$3,combustivel=$4,posto=$5,litros=$6,preco_litro=$7,valor_total=$8,km_momento_abastecimento=$9,alerta_teto_excedido=$10,atualizado_em=NOW() WHERE id=$11 RETURNING id`,
+          `UPDATE abastecimentos SET veiculo_id=$1,motorista_id=$2,data_abastecimento=$3,combustivel=$4,posto=$5,litros=$6,preco_litro=$7,valor_total=$8,km_momento_abastecimento=$9,alerta_teto_excedido=$10,cartao_id=$11,atualizado_em=NOW() WHERE id=$12 RETURNING id`,
           [...values, id],
         )
       : await client.query(
-          `INSERT INTO abastecimentos(veiculo_id,motorista_id,data_abastecimento,combustivel,posto,litros,preco_litro,valor_total,km_momento_abastecimento,alerta_teto_excedido) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
+          `INSERT INTO abastecimentos(veiculo_id,motorista_id,data_abastecimento,combustivel,posto,litros,preco_litro,valor_total,km_momento_abastecimento,alerta_teto_excedido,cartao_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
           values,
         );
     await client.query(
@@ -119,7 +164,7 @@ const save = (input: FuelInput, total: number, id?: string) =>
   });
 const remove = (id: string) =>
   transaction(async (client) => {
-    await client.query("SELECT pg_advisory_xact_lock(203734441, 21)");
+    await lockFuelRecords(client);
     const result = await client.query(
       "DELETE FROM abastecimentos WHERE id=$1",
       [id],
@@ -137,7 +182,12 @@ const ownOptions = async (driver: {
       SELECT 1 FROM motoristas_veiculos mv WHERE mv.motorista_id=$1 AND mv.veiculo_id=v.id)) ORDER BY v.modelo,v.placa`,
     [driver.id, driver.motorista_coringa],
   );
-  return { veiculos: rows, motoristas: [{ id: driver.id, nome: driver.nome }] };
+  const cartoes = await fuelCards.options(rows.map(({ id }) => id));
+  return {
+    veiculos: rows,
+    motoristas: [{ id: driver.id, nome: driver.nome }],
+    cartoes,
+  };
 };
 const summary = async (vehicleId: string, start: string, end: string) => {
   const { rows } = await pool.query(

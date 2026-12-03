@@ -11,6 +11,7 @@ export interface SharedTripRequest {
 }
 
 export interface SharedTripSuggestion {
+  provider?: string
   id: string
   vehicleOptions: { id: string; model: string; plate: string; capacity: number }[]
   driverOptions: { id: string; nome: string; categoria: string; validade_cnh: string }[]

@@ -147,7 +147,7 @@ const get = async (id: string, scope: RequestScope) => {
          'geometria', COALESCE(shared_route.geometria,r.geometria),
          'distancia_m', COALESCE(shared_route.distancia_m,r.distancia_m),
          'duracao_s', COALESCE(shared_route.duracao_s,r.duracao_s),
-         'provedor', r.provedor
+         'provedor', COALESCE(shared_route.provedor,r.provedor)
        ) FROM solicitacao_rotas r
        LEFT JOIN viagem_solicitacoes vs ON vs.solicitacao_id=s.id
        LEFT JOIN viagens_rotas shared_route ON shared_route.viagem_id=vs.viagem_id

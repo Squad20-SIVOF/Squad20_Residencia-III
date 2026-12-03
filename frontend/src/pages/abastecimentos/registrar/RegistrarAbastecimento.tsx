@@ -27,6 +27,7 @@ function localDate(value: string) {
 
 interface FormValues {
   veiculo_id: string
+  cartao_id: string
   motorista_id: string
   data_abastecimento: string
   combustivel: string
@@ -102,6 +103,7 @@ function FuelForm({
   const navigate = useNavigate()
   const [form, setForm] = useState<FormValues>(() => ({
     veiculo_id: record?.veiculo_id ?? '',
+    cartao_id: record?.cartao_id ?? '',
     motorista_id:
       record?.motorista_id ??
       (mode === 'driver' ? (options.motoristas[0]?.id ?? '') : ''),
@@ -121,6 +123,9 @@ function FuelForm({
   const [success, setSuccess] = useState(false)
 
   const selected = options.veiculos.find((v) => v.id === form.veiculo_id)
+  const cards = (options.cartoes ?? []).filter((card) =>
+    card.veiculo_ids.includes(form.veiculo_id),
+  )
   const total = calculateFuelTotal(Number(form.litros), Number(form.preco_litro))
   const month = form.data_abastecimento.slice(0, 7)
 
@@ -161,8 +166,10 @@ function FuelForm({
     setError('')
     setSuccess(false)
     try {
+      const { cartao_id, ...values } = form
       const input = {
-        ...form,
+        ...values,
+        ...(cartao_id ? { cartao_id } : record?.cartao_id ? { cartao_id: null } : {}),
         data_abastecimento: new Date(form.data_abastecimento).toISOString(),
         litros: Number(form.litros),
         preco_litro: Number(form.preco_litro),
@@ -234,12 +241,33 @@ function FuelForm({
                   setForm((current) => ({
                     ...current,
                     veiculo_id: value,
+                    cartao_id: '',
                     combustivel: vehicle?.tipo_combustivel ?? '',
                     km_momento_abastecimento: '',
                   }))
                 }}
               />
             </div>
+
+            {(cards.length > 0 || form.cartao_id) && (
+              <SelectField
+                label="Cartão de abastecimento"
+                value={form.cartao_id}
+                options={[
+                  { value: '', label: 'Sem cartão' },
+                  ...cards.map((card) => ({ value: card.id, label: card.numero_cartao })),
+                  ...(form.cartao_id && !cards.some((card) => card.id === form.cartao_id)
+                    ? [
+                        {
+                          value: form.cartao_id,
+                          label: record?.numero_cartao ?? 'Cartão do registro',
+                        },
+                      ]
+                    : []),
+                ]}
+                onChange={(value) => setField('cartao_id', value)}
+              />
+            )}
 
             <div className={styles.row}>
               <div className={styles.formGroup}>

@@ -265,6 +265,11 @@ export function RequestFormPage() {
           form.values.destination.trim().length >= 3
         }
         routePoints={routePlan?.points ?? EMPTY_ROUTE_POINTS}
+        usesGeoapify={
+          routePlan?.provider === 'Geoapify' ||
+          originSuggestion?.provider === 'Geoapify' ||
+          destinationSuggestion?.provider === 'Geoapify'
+        }
         routeSummary={
           routePlan
             ? `${(routePlan.distanceMeters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km · ${Math.ceil(routePlan.durationSeconds / 60)} min · ${routePlan.origin.address} → ${routePlan.destination.address}`

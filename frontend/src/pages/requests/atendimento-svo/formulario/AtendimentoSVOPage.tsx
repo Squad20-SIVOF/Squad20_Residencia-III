@@ -14,6 +14,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { api } from '@/service/api'
 import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { RouteMap } from '@/pages/requests/components/RouteMap'
+import { GeoapifyAttribution } from '@/pages/requests/components/GeoapifyAttribution'
 import { searchAddresses } from '@/pages/requests/services/routeService'
 import { svoAssignmentExamples } from '../data/svoExamples'
 import type { GeoPoint } from '@/pages/requests/utils/routeGeometry'
@@ -56,6 +57,7 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
   const [location, setLocation] = useState<GeoPoint | null>(null)
   const [mapOpen, setMapOpen] = useState(false)
   const [addressStatus, setAddressStatus] = useState('')
+  const [usesGeoapify, setUsesGeoapify] = useState(false)
   const [manualLocation, setManualLocation] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -94,6 +96,7 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
           : await searchAddresses(addressQuery, controller.signal)
         if (cancelled) return
         const match = matches[0]
+        setUsesGeoapify(match?.provider === 'Geoapify')
         if (!match) {
           setAddressStatus(
             'Endereço não encontrado. Confira os campos ou marque o ponto no mapa.',
@@ -142,6 +145,7 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
     if (['logradouro', 'numero', 'bairro', 'cidade', 'uf'].includes(name)) {
       setLocation(null)
       setAddressStatus('')
+      setUsesGeoapify(false)
       setManualLocation(false)
     }
     setError('')
@@ -349,6 +353,7 @@ export function AtendimentoSVOPage({ publicToken }: { publicToken?: string }) {
               {stepIndex === 2 && (
                 <div className={styles.location}>
                   {addressStatus && <output>{addressStatus}</output>}
+                  {usesGeoapify && <GeoapifyAttribution />}
                   <Button
                     variant="secondary"
                     iconStart={<MapPin size={16} />}

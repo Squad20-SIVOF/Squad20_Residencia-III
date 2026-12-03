@@ -2,6 +2,7 @@ import { api } from '@/service/api'
 export interface FuelInput {
   veiculo_id: string
   motorista_id: string
+  cartao_id?: string | null
   data_abastecimento: string
   combustivel: string
   posto: string
@@ -24,6 +25,7 @@ export interface FuelRecord extends Omit<
   modelo: string | null
   identificacao: string | null
   motorista_nome: string | null
+  numero_cartao?: string | null
   teto_gasto_mensal: string | number | null
 }
 export interface FuelVehicle {
@@ -36,6 +38,11 @@ export interface FuelVehicle {
   capacidade_maxima: number
   teto_gasto_mensal: string | number | null
   frota: string | null
+}
+interface FuelOptions {
+  veiculos: FuelVehicle[]
+  motoristas: { id: string; nome: string }[]
+  cartoes?: { id: string; numero_cartao: string; veiculo_ids: string[] }[]
 }
 export const fuelService = {
   async list(
@@ -50,11 +57,8 @@ export const fuelService = {
     ).message
   },
   async ownOptions() {
-    return (
-      await api<{
-        message: { veiculos: FuelVehicle[]; motoristas: { id: string; nome: string }[] }
-      }>('/motorista/abastecimentos/opcoes')
-    ).message
+    return (await api<{ message: FuelOptions }>('/motorista/abastecimentos/opcoes'))
+      .message
   },
   async ownSpent(vehicle: string, month: string) {
     const query = new URLSearchParams({ ...monthRange(month), veiculo_id: vehicle })
@@ -74,11 +78,7 @@ export const fuelService = {
     ).message
   },
   async options() {
-    return (
-      await api<{
-        message: { veiculos: FuelVehicle[]; motoristas: { id: string; nome: string }[] }
-      }>('/abastecimentos/opcoes')
-    ).message
+    return (await api<{ message: FuelOptions }>('/abastecimentos/opcoes')).message
   },
   async save(input: FuelInput, id?: string) {
     return (

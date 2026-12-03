@@ -1,5 +1,6 @@
 import AbastecimentosPage from '@/pages/abastecimentos/historico/AbastecimentosPage'
 import RegistrarAbastecimento from '@/pages/abastecimentos/registrar/RegistrarAbastecimento'
+import { FuelCardsPage } from '@/pages/abastecimentos/cartoes/FuelCardsPage'
 import { AtendimentoSVOPage } from '@/pages/requests/atendimento-svo/formulario/AtendimentoSVOPage'
 import { AtendimentoSVODetailsPage } from '@/pages/requests/atendimento-svo/detalhes/AtendimentoSVODetailsPage'
 import SolicitacoesPendentesPage from '@/pages/requests/solicitacoes/pendentes/SolicitacoesPendentesPage'
@@ -476,6 +477,16 @@ export function AppRoutes() {
                   anyPermission={['abastecimentos:ler', 'abastecimentos:gerenciar']}
                 >
                   <AbastecimentosPage />
+                </PermissionRoute>
+              </FeatureFlagRoute>
+            }
+          />
+          <Route
+            path="abastecimentos/cartoes"
+            element={
+              <FeatureFlagRoute flag="gestor_abastecimentos">
+                <PermissionRoute permission="abastecimentos:gerenciar">
+                  <FuelCardsPage />
                 </PermissionRoute>
               </FeatureFlagRoute>
             }
