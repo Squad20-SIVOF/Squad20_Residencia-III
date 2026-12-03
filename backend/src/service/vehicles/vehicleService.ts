@@ -1,4 +1,5 @@
 import vehicleModel from "../../models/vehicleModel";
+import driverSessionVehicleModel from "../../models/driverSessionVehicleModel";
 import vehicleSchema, {
   vehicleAvailabilityQuerySchema,
   vehicleIdSchema,
@@ -47,6 +48,9 @@ const getAllVehicles = async () =>
       checkVehicleAvailability(vehicle),
     ),
   );
+
+const getActiveQrLinks = async () =>
+  success(await driverSessionVehicleModel.listActive());
 
 const getAvailableForPeriod = async (query: unknown) => {
   const validation = vehicleAvailabilityQuerySchema.safeParse(query);
@@ -121,6 +125,7 @@ const deleteVehicle = async (id: string) => {
 
 export = {
   getAllVehicles,
+  getActiveQrLinks,
   getAvailableForPeriod,
   getVehicleTrips,
   getVehicleById,

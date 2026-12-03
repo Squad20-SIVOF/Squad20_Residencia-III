@@ -3,3 +3,10 @@
 .specs {
   margin-top: $space-1;
 }
+
+.qrLink {
+  display: block;
+  margin-top: $space-1;
+  color: $color-text-muted;
+  font-size: $font-size-small;
+}

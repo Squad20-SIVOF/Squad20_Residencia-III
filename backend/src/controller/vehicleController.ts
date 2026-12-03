@@ -8,6 +8,12 @@ const handle = createHandler(
 export default {
   getVehicleTrips: handle((req) => vehicleService.getVehicleTrips(idFrom(req))),
   getAllVehicles: handle(() => vehicleService.getAllVehicles()),
+  getActiveQrLinks: createHandler(
+    "Não foi possível consultar os vínculos por QR",
+    {
+      noStore: true,
+    },
+  )(() => vehicleService.getActiveQrLinks()),
   getAvailableForPeriod: handle((req) =>
     vehicleService.getAvailableForPeriod(req.query),
   ),
