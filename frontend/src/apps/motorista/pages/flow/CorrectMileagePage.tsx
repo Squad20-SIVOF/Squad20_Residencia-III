@@ -1,10 +1,10 @@
+import { Delete } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useTripCapture } from '../../components/TripCaptureContext'
-import removeIcon from '../../assets/delete.svg'
 import styles from './DriverFlow.module.scss'
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'delete']
 export function CorrectMileagePage() {
@@ -77,7 +77,7 @@ export function CorrectMileagePage() {
                 )
               }
             >
-              {key === 'delete' ? <img src={removeIcon} alt="" /> : key}
+              {key === 'delete' ? <Delete size={24} aria-hidden="true" /> : key}
             </button>
           ) : (
             <span key="spacer" />

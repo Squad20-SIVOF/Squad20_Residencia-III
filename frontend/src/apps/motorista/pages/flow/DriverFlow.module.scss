@@ -136,16 +136,16 @@
   grid-template-columns: repeat(3, 1fr);
   gap: $space-2;
   button {
+    display: grid;
+    place-items: center;
     min-height: 3.5rem;
+    color: $color-text;
     font: inherit;
     font-size: 1.5rem;
     border: 1px solid $color-border;
     border-radius: $radius-md;
     background: $color-card;
     cursor: pointer;
-  }
-  img {
-    width: 1.5rem;
   }
 }
 input[type='file'] {
