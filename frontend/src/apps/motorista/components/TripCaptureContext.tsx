@@ -5,6 +5,7 @@ export interface TripCapture {
   tripId: string
   type: CaptureType
   simulada?: boolean
+  fotoDispensada?: boolean
   foto: string
   km: string
   capturedAt: string
