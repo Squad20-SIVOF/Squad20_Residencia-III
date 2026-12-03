@@ -6,6 +6,7 @@ import { transaction } from "../utils/transaction";
 import { authorizeTripActor } from "./tripAuthorization";
 import { appendEvent } from "./outboxModel";
 import { lockSvoAttendanceForTrip } from "./svoTripLock";
+import profiles from "./profileModel";
 
 export type TripScope = { userId: string; manager: boolean; ownOnly?: boolean };
 type TripRow = {
@@ -23,24 +24,36 @@ export const transitionInTransaction = async (
   id: string,
   input: TripTransition,
   scope: TripScope,
+  options: { allowSvoCancellation?: boolean } = {},
 ) => {
   // O escopo calculado antes de BEGIN não autoriza a gravação.
-  scope = await authorizeTripActor(client, scope.userId, scope.ownOnly);
+  const actor = await authorizeTripActor(
+    client,
+    scope.userId,
+    scope.ownOnly,
+    options.allowSvoCancellation,
+  );
   await lockSvoAttendanceForTrip(client, id);
   const trip = (
     await client.query<TripRow>(
       `SELECT v.id, v.atendimento_svo_id, v.status, v.data_inicio, v.data_fim, v.atualizado_em
        FROM viagens v
-       WHERE v.id = $1 AND ($2::boolean OR EXISTS (
+       WHERE v.id = $1 AND ($2::boolean OR ($4::boolean AND v.atendimento_svo_id IS NOT NULL) OR EXISTS (
          SELECT 1 FROM usuarios u JOIN motoristas m ON m.id = u.motorista_id
          WHERE u.id = $3 AND u.ativo AND u.deletado_em IS NULL
          AND m.ativo AND m.deletado_em IS NULL AND m.id = v.motorista_id
        )) FOR UPDATE OF v`,
-      [id, scope.manager, scope.userId],
+      [id, actor.manager, actor.userId, actor.svoManager],
     )
   ).rows[0];
   if (!trip) throw new DomainError(404, "Viagem não encontrada");
-  if (!scope.manager && input.status === "Cancelada")
+  if (actor.svoManager && !actor.manager && input.status !== "Cancelada")
+    throw new DomainError(403, "Atendente SVO só pode cancelar viagens SVO");
+  if (
+    !actor.manager &&
+    !(actor.svoManager && trip.atendimento_svo_id) &&
+    input.status === "Cancelada"
+  )
     throw new DomainError(403, "Somente um gestor pode cancelar a viagem");
   if (!validateTransition(trip.status, input.status, !!trip.atendimento_svo_id))
     return trip;
@@ -93,9 +106,11 @@ export const transitionInTransaction = async (
       }
       await client.query(
         `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
-         SELECT solicitante_id,'sistema','A viagem compartilhada foi cancelada pelo gestor. A solicitação precisa ser replanejada.',FALSE
+         SELECT solicitante_id,'sistema',
+           'Sua solicitação #' || id || ' foi cancelada junto com a viagem compartilhada. Motivo: ' || COALESCE($2, 'viagem replanejada.'),
+           FALSE
          FROM solicitacoes WHERE id=ANY($1::uuid[]) AND solicitante_id IS NOT NULL`,
-        [requestIds],
+        [requestIds, input.motivo ?? null],
       );
       await appendEvent(
         client,
@@ -161,9 +176,13 @@ const transition = (id: string, input: TripTransition, scope: TripScope) =>
 
 const listMonitoring = async (userId: string) =>
   transaction(async (client) => {
-    const scope = await authorizeTripActor(client, userId);
-    if (!scope.manager)
-      throw new DomainError(403, "Somente gestores podem acompanhar a frota");
+    const permissions = await profiles.permissions(userId, client);
+    if (permissions === null)
+      throw new DomainError(401, "Usuário inativo ou inexistente");
+    const manager = permissions.includes("viagens:gerenciar");
+    const svoOnly = permissions.includes("viagens:acompanhar-svo");
+    if (!manager && !svoOnly)
+      throw new DomainError(403, "Sem permissão para acompanhar viagens");
     const { rows } = await client.query(
       `SELECT v.id, v.status, v.criado_em, v.atualizado_em,
         c.placa, c.modelo, m.nome AS motorista_nome,
@@ -196,8 +215,12 @@ const listMonitoring = async (userId: string) =>
        LEFT JOIN viagens_localizacoes gps ON gps.viagem_id = v.id
          AND v.status IN ('Em deslocamento', 'Em andamento')
        WHERE v.status IN ('Agendada', 'Em deslocamento', 'Em andamento')
+         AND ($1::boolean OR v.atendimento_svo_id IS NOT NULL
+           OR LOWER(COALESCE(s.categoria, '')) = 'svo'
+           OR c.frota = 'SVO' OR COALESCE(c.exclusivo_svo, FALSE))
        ORDER BY CASE v.status WHEN 'Em andamento' THEN 0 WHEN 'Em deslocamento' THEN 1 ELSE 2 END,
          COALESCE(s.data_necessidade, v.criado_em) ASC, v.id`,
+      [manager],
     );
     return rows;
   });

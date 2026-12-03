@@ -8,7 +8,7 @@ const foto =
 interface Context {
   pool: () => Pool;
   base: () => string;
-  manager: string;
+  attendant: string;
   driver: string;
   driverUser: string;
   vehicle: string;
@@ -19,7 +19,7 @@ export function registerSvoWorkflowCases(ctx: Context) {
     path: string,
     method = "GET",
     body?: unknown,
-    user = ctx.manager,
+    user = ctx.attendant,
   ) => {
     const { createSession } = await import("../auth/session");
     const { token } = await createSession(user);
@@ -62,7 +62,7 @@ export function registerSvoWorkflowCases(ctx: Context) {
   };
   const cancel = (id: string) =>
     call(`${attendances}/${id}/cancelar`, "PATCH", {
-      motivo: "Atendimento encerrado pelo gestor",
+      motivo: "Atendimento encerrado pelo atendente SVO",
     });
   const panel = (trip: string, action: "iniciar" | "finalizar", km: number) =>
     call(
@@ -139,7 +139,7 @@ export function registerSvoWorkflowCases(ctx: Context) {
       });
     });
 
-    it("permite ao gestor cancelar um atendimento em andamento e reaproveitar os recursos", async () => {
+    it("permite ao atendente SVO cancelar um atendimento em andamento e reaproveitar os recursos", async () => {
       const id = await register();
       const trip = await approveTrip(id);
       expect((await panel(trip, "iniciar", 10)).status).toBe(200);
@@ -153,12 +153,12 @@ export function registerSvoWorkflowCases(ctx: Context) {
       expect((await detail(id)).historico.at(-1)).toMatchObject({
         status_anterior: "Em andamento",
         status_novo: "Cancelada",
-        motivo: "Atendimento encerrado pelo gestor",
+        motivo: "Atendimento encerrado pelo atendente SVO",
       });
       await approveTrip(await register());
     });
 
-    it("serializa o início pelo motorista e o cancelamento pelo gestor", async () => {
+    it("serializa o início pelo motorista e o cancelamento pelo atendente SVO", async () => {
       const id = await register();
       const trip = await approveTrip(id);
       const blocker = await ctx.pool().connect();

@@ -15,6 +15,7 @@ export type RequestScope = {
   userId: string;
   manager: boolean;
   sectorId?: string | null;
+  hideSvo?: boolean;
 };
 type RequestRow = {
   id: string;
@@ -40,10 +41,13 @@ const sectorIdFor = async (userId: string): Promise<string | null> => {
   );
   return rows[0]?.setor_id ?? null;
 };
-const options = async () => {
+const options = async (includeSvo = false) => {
   const [categories, sectors] = await Promise.all([
     pool.query<{ codigo: string; nome: string }>(
-      "SELECT codigo, nome FROM categorias_solicitacao WHERE ativo ORDER BY nome, codigo",
+      `SELECT codigo, nome FROM categorias_solicitacao
+       WHERE ativo AND ($1::boolean OR LOWER(codigo) <> 'svo')
+       ORDER BY nome, codigo`,
+      [includeSvo],
     ),
     pool.query<{ id: string; nome: string }>(
       "SELECT id, nome FROM setores ORDER BY nome, id",
@@ -70,6 +74,7 @@ const list = async (scope: RequestScope, filters: RequestQuery) => {
       clauses.push(`s.solicitante_id = $${ownerPosition}`);
     }
   }
+  if (scope.hideSvo) clauses.push("LOWER(COALESCE(s.categoria, '')) <> 'svo'");
   if (filters.status) add("s.status = ?", filters.status);
   if (filters.setor) add("s.setor_id = ?", filters.setor);
   if (filters.solicitante) add("s.solicitante_id = ?", filters.solicitante);
@@ -168,8 +173,15 @@ const get = async (id: string, scope: RequestScope) => {
      LEFT JOIN setores request_sector ON request_sector.id = s.setor_id
      LEFT JOIN setores user_sector ON user_sector.id = u.setor_id
      WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3
-       OR ($4::uuid IS NOT NULL AND u.setor_id = $4))`,
-    [id, scope.manager, scope.userId, scope.sectorId ?? null],
+       OR ($4::uuid IS NOT NULL AND u.setor_id = $4))
+       AND (NOT $5::boolean OR LOWER(COALESCE(s.categoria, '')) <> 'svo')`,
+    [
+      id,
+      scope.manager,
+      scope.userId,
+      scope.sectorId ?? null,
+      scope.hideSvo ?? false,
+    ],
   );
   if (!rows[0]) throw new RequestError(404, "Solicitação não encontrada");
   return {
@@ -192,8 +204,15 @@ const lock = async (
      FROM solicitacoes s LEFT JOIN usuarios u ON u.id = s.solicitante_id
      WHERE s.id = $1 AND ($2::boolean OR s.solicitante_id = $3
        OR ($4::uuid IS NOT NULL AND u.setor_id = $4))
+       AND (NOT $5::boolean OR LOWER(COALESCE(s.categoria, '')) <> 'svo')
      FOR UPDATE OF s`,
-    [id, scope.manager, scope.userId, scope.sectorId ?? null],
+    [
+      id,
+      scope.manager,
+      scope.userId,
+      scope.sectorId ?? null,
+      scope.hideSvo ?? false,
+    ],
   );
   if (!rows[0]) throw new RequestError(404, "Solicitação não encontrada");
   return rows[0];
@@ -208,6 +227,8 @@ const update = (id: string, input: RequestInput, scope: RequestScope) =>
         409,
         "Somente solicitações pendentes podem ser editadas",
       );
+    if (scope.hideSvo && input.categoria.toLowerCase() === "svo")
+      throw new RequestError(400, "Selecione uma categoria disponível");
     if (new Date(input.data_necessidade).getTime() < Date.now())
       throw new RequestError(
         400,
@@ -296,6 +317,14 @@ const cancel = (id: string, motivo: string, scope: RequestScope) =>
        VALUES ($1, $2, 'Cancelada', $3, $4)`,
       [id, request.status, scope.userId, motivo],
     );
+    if (!grouped.rows.length) {
+      await client.query(
+        `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
+         SELECT solicitante_id,'sistema',$2,FALSE
+         FROM solicitacoes WHERE id=$1 AND solicitante_id IS NOT NULL`,
+        [id, `Sua solicitação #${id} foi cancelada. Motivo: ${motivo}`],
+      );
+    }
     return rows[0];
   });
 export default { isManager, sectorIdFor, options, list, get, update, cancel };

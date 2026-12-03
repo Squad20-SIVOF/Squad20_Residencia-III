@@ -1,4 +1,4 @@
-import model from "./tripModel";
+import model, { transitionInTransaction } from "./tripModel";
 import requestModel from "./requestModel";
 import { pool } from "../db";
 
@@ -11,12 +11,14 @@ let failure: string | undefined;
 let query: jest.Mock;
 let release: jest.Mock;
 let permissions: string[];
+let atendimentoSvoId: string | null;
 
 beforeEach(() => {
   jest.resetAllMocks();
   status = "Agendada";
   failure = undefined;
   permissions = ["viagens:gerenciar", "solicitacoes:gerenciar"];
+  atendimentoSvoId = null;
   query = jest.fn(async (sql: string, values?: unknown[]) => {
     if (failure && sql.includes(failure)) throw new Error("Falha simulada");
     if (sql.trim().startsWith("SELECT 1 FROM usuarios u"))
@@ -26,7 +28,8 @@ beforeEach(() => {
     if (sql.includes("extra.permissoes AS individuais"))
       return { rows: [{ permissoes: permissions }] };
     if (sql.startsWith("SELECT id FROM motoristas")) return { rows: [{ id }] };
-    if (sql.includes("FOR UPDATE OF v")) return { rows: [{ id, status }] };
+    if (sql.includes("FOR UPDATE OF v"))
+      return { rows: [{ id, status, atendimento_svo_id: atendimentoSvoId }] };
     if (sql.startsWith("UPDATE viagens")) {
       status = values?.[1] as string;
       return { rows: [{ id, status, atualizado_em: at }] };
@@ -55,7 +58,7 @@ test("grava alteração, histórico e evento antes do commit", async () => {
   expect(calls.at(-1)?.[0]).toBe("COMMIT");
   expect(query).toHaveBeenCalledWith(
     expect.stringContaining("FOR UPDATE OF v"),
-    [id, true, scope.userId],
+    [id, true, scope.userId, false],
   );
   expect(query).toHaveBeenCalledWith(
     expect.stringContaining("INSERT INTO historico_status_viagem"),
@@ -70,6 +73,50 @@ test("grava alteração, histórico e evento antes do commit", async () => {
     ocorrido_em: at.toISOString(),
   });
   expect(release).toHaveBeenCalledTimes(1);
+});
+
+test("atendente SVO pode cancelar apenas a viagem SVO pelo fluxo dedicado", async () => {
+  permissions = ["svo:gerenciar"];
+  atendimentoSvoId = id;
+  await transitionInTransaction(
+    { query, release } as never,
+    id,
+    { status: "Cancelada", motivo: "Atendimento cancelado" },
+    { userId: scope.userId, manager: false },
+    { allowSvoCancellation: true },
+  );
+  expect(query).toHaveBeenCalledWith(
+    expect.stringContaining("FOR UPDATE OF v"),
+    [id, false, scope.userId, true],
+  );
+  expect(query).toHaveBeenCalledWith(
+    expect.stringContaining("UPDATE viagens"),
+    [id, "Cancelada"],
+  );
+});
+
+test("atendente SVO não pode iniciar viagem nem cancelar viagem comum", async () => {
+  permissions = ["svo:gerenciar"];
+  await expect(
+    transitionInTransaction(
+      { query, release } as never,
+      id,
+      { status: "Em deslocamento" },
+      { userId: scope.userId, manager: false },
+      { allowSvoCancellation: true },
+    ),
+  ).rejects.toMatchObject({ status: 403 });
+
+  atendimentoSvoId = null;
+  await expect(
+    transitionInTransaction(
+      { query, release } as never,
+      id,
+      { status: "Cancelada", motivo: "Atendimento cancelado" },
+      { userId: scope.userId, manager: false },
+      { allowSvoCancellation: true },
+    ),
+  ).rejects.toMatchObject({ status: 403 });
 });
 
 test("repetir o mesmo destino não duplica histórico/evento", async () => {

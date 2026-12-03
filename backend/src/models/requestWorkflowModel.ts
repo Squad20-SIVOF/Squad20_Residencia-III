@@ -266,6 +266,12 @@ const approve = (id: string, input: RequestApproval, userId: string) =>
       "INSERT INTO historico_status_viagem (viagem_id,status_anterior,status_novo,usuario_id) VALUES ($1,NULL,'Agendada',$2)",
       [trip.id, userId],
     );
+    await client.query(
+      `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
+       SELECT solicitante_id,'sistema',$2,FALSE
+       FROM solicitacoes WHERE id=$1 AND solicitante_id IS NOT NULL`,
+      [id, `Sua solicitação #${id} foi aprovada e uma viagem foi agendada.`],
+    );
     return { ...updated, viagem: trip };
   });
 
@@ -274,11 +280,13 @@ const reject = (id: string, reason: string, userId: string) =>
     await manager(client, userId);
     const request = (
       await client.query(
-        "SELECT status FROM solicitacoes WHERE id=$1 FOR UPDATE",
+        "SELECT status, categoria FROM solicitacoes WHERE id=$1 FOR UPDATE",
         [id],
       )
     ).rows[0];
     if (!request) throw new DomainError(404, "Solicitação não encontrada");
+    if (request.categoria?.toLowerCase() === "svo")
+      throw new DomainError(404, "Solicitação não encontrada");
     if (request.status !== "Pendente")
       throw new DomainError(
         409,
@@ -289,6 +297,12 @@ const reject = (id: string, reason: string, userId: string) =>
       [id, reason],
     );
     await history(client, id, request.status, "Recusada", userId, reason);
+    await client.query(
+      `INSERT INTO notificacoes(usuario_id,tipo_alerta,mensagem,lida)
+       SELECT solicitante_id,'sistema',$2,FALSE
+       FROM solicitacoes WHERE id=$1 AND solicitante_id IS NOT NULL`,
+      [id, `Sua solicitação #${id} foi recusada. Motivo: ${reason}`],
+    );
     return rows[0];
   });
 

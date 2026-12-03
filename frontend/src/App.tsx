@@ -41,6 +41,8 @@ import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import {
   canManageRequests,
   canManageSvo,
+  canMonitorTrips,
+  canReadSvo,
   canReadRequests,
 } from '@/pages/requests/utils/requestPermissions'
 
@@ -75,7 +77,7 @@ const COMING_SOON_ROUTES = [
 
 function RequestQueueRoute() {
   const [params] = useSearchParams()
-  const hasAccess = params.get('tipo') === 'SVO' ? canManageSvo : canManageRequests
+  const hasAccess = params.get('tipo') === 'SVO' ? canReadSvo : canManageRequests
   return (
     <PermissionRoute hasAccess={hasAccess}>
       <SolicitacoesPendentesPage />
@@ -256,7 +258,7 @@ export function AppRoutes() {
             path="viagens/monitoramento"
             element={
               <FeatureFlagRoute flag="gestor_route_monitoring">
-                <PermissionRoute permission="viagens:gerenciar">
+                <PermissionRoute hasAccess={canMonitorTrips}>
                   <Suspense
                     fallback={
                       <PageSkeleton
@@ -285,7 +287,7 @@ export function AppRoutes() {
             path="viagens/monitoramento/:tripId"
             element={
               <FeatureFlagRoute flag="gestor_route_details">
-                <PermissionRoute permission="viagens:gerenciar">
+                <PermissionRoute hasAccess={canMonitorTrips}>
                   <Suspense
                     fallback={
                       <PageSkeleton
@@ -409,7 +411,11 @@ export function AppRoutes() {
             element={
               <FeatureFlagRoute flag="gestor_notificacoes">
                 <PermissionRoute
-                  anyPermission={['manutencoes:ler', 'abastecimentos:ler']}
+                  anyPermission={[
+                    'manutencoes:ler',
+                    'abastecimentos:ler',
+                    'notificacoes:ler',
+                  ]}
                 >
                   <NotificationsPage />
                 </PermissionRoute>

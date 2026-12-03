@@ -1,11 +1,24 @@
 import { api } from '@/service/api'
 import type { GeoPoint } from '../utils/routeGeometry'
 
-export async function searchAddresses(query: string): Promise<string[]> {
-  const response = await api<{ message: string[] }>('/viagens/rotas/enderecos', {
-    method: 'POST',
-    body: JSON.stringify({ query }),
-  })
+export interface AddressSuggestion {
+  label: string
+  latitude: number
+  longitude: number
+}
+
+export async function searchAddresses(
+  query: string,
+  signal?: AbortSignal,
+): Promise<AddressSuggestion[]> {
+  const response = await api<{ message: AddressSuggestion[] }>(
+    '/viagens/rotas/enderecos',
+    {
+      method: 'POST',
+      body: JSON.stringify({ query }),
+      signal,
+    },
+  )
   return response.message
 }
 
@@ -31,10 +44,34 @@ export interface RoutePlan {
   provider: string
 }
 
-export async function planRoute(origin: string, destination: string): Promise<RoutePlan> {
+export async function planRoute(
+  origin: string,
+  destination: string,
+  originSuggestion?: AddressSuggestion | null,
+  destinationSuggestion?: AddressSuggestion | null,
+): Promise<RoutePlan> {
   const response = await api<{ message: RoutePlanResponse }>('/viagens/rotas/planejar', {
     method: 'POST',
-    body: JSON.stringify({ origem: origin, destino: destination }),
+    body: JSON.stringify({
+      origem: origin,
+      destino: destination,
+      ...(originSuggestion
+        ? {
+            origemCoordenada: {
+              latitude: originSuggestion.latitude,
+              longitude: originSuggestion.longitude,
+            },
+          }
+        : {}),
+      ...(destinationSuggestion
+        ? {
+            destinoCoordenada: {
+              latitude: destinationSuggestion.latitude,
+              longitude: destinationSuggestion.longitude,
+            },
+          }
+        : {}),
+    }),
   })
   const route = response.message
   return {
