@@ -21,6 +21,7 @@ import { svoAssignmentExamples } from '../data/svoExamples'
 import { formatDate } from '@/utils/format'
 import {
   cancelSvoAttendance,
+  approveSvoAttendanceAutomatically,
   getSvoAttendance,
   rejectSvoAttendance,
   svoAssignmentPath,
@@ -249,21 +250,57 @@ export function AtendimentoSVODetailsPage() {
               className={`${layout.assignment} ${styles.assignment}`}
               action={
                 canManage && (example || status === 'Registrada') ? (
-                  <ButtonLink
-                    variant={example ? 'primary-outline' : 'success'}
-                    to={svoAssignmentPath(id)}
-                    aria-label={
-                      example
-                        ? 'Atribuir veículo e motorista'
-                        : 'Aprovar atendimento e atribuir veículo e motorista'
-                    }
-                    iconStart={<Car size={16} />}
-                  >
-                    {example ? 'Atribuir' : 'Aprovar e atribuir'}
-                  </ButtonLink>
+                  example ? (
+                    <ButtonLink
+                      variant={example ? 'primary-outline' : 'success'}
+                      to={svoAssignmentPath(id)}
+                      aria-label={
+                        example
+                          ? 'Atribuir veículo e motorista'
+                          : 'Aprovar atendimento e atribuir veículo e motorista'
+                      }
+                      iconStart={<Car size={16} />}
+                    >
+                      {example ? 'Atribuir' : 'Aprovar e atribuir'}
+                    </ButtonLink>
+                  ) : (
+                    <Button
+                      disabled={savingDecision}
+                      isLoading={savingDecision}
+                      iconStart={<Car size={16} />}
+                      onClick={async () => {
+                        setSavingDecision(true)
+                        setDecisionError('')
+                        setDecision(null)
+                        try {
+                          await approveSvoAttendanceAutomatically(id)
+                          result.reload()
+                        } catch (cause) {
+                          setDecisionError(
+                            cause instanceof Error
+                              ? cause.message
+                              : 'Não foi possível aprovar e despachar o atendimento.',
+                          )
+                        } finally {
+                          setSavingDecision(false)
+                        }
+                      }}
+                    >
+                      Aprovar e despachar automaticamente
+                    </Button>
+                  )
                 ) : undefined
               }
             >
+              {decisionError && !decision && (
+                <Alert variant="danger">{decisionError}</Alert>
+              )}
+              {status === 'Registrada' && !example && (
+                <p>
+                  Aceite a solicitação após analisar os dados. O sistema escolherá o
+                  primeiro motorista SVO ou coringa disponível e um veículo exclusivo SVO.
+                </p>
+              )}
               {attendance?.placa || attendance?.motorista_nome ? (
                 <dl className={layout.details}>
                   <div>

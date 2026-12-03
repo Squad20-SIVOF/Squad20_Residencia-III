@@ -10,6 +10,7 @@ import {
   getAssignmentRequest,
   getAvailableDrivers,
   getAvailableVehicles,
+  getActiveQrLinks,
   getSvoAssignmentResources,
 } from '../services/assignmentService'
 
@@ -44,15 +45,21 @@ export function useTripAssignment(requestId: string, isSvo: boolean) {
     if (example) return svoAssignmentExampleDrivers
     return isSvo ? [] : getAvailableDrivers()
   }, [example, isSvo])
+  const loadQrLinks = useCallback(
+    () => (example ? Promise.resolve([]) : getActiveQrLinks()),
+    [example],
+  )
   const realSvo = isSvo && !example
   const resources = useAsync(realSvo ? getSvoAssignmentResources : loadNoResources)
   const request = useAsync(loadRequest)
   const vehicles = useAsync<AssignmentResources['vehicles']>(loadVehicles)
   const drivers = useAsync<AssignmentResources['drivers']>(loadDrivers)
+  const qrLinks = useAsync(loadQrLinks)
   return {
     example,
     request,
     vehicles: realSvo ? resourceColumn(resources, 'vehicles') : vehicles,
     drivers: realSvo ? resourceColumn(resources, 'drivers') : drivers,
+    qrLinks,
   }
 }

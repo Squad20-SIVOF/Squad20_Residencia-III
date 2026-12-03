@@ -20,6 +20,7 @@ vi.mock('@/service/authService', () => ({
     id: 'test',
     nome: 'Gestor de Frota',
     email: 'gestor@example.com',
+    perfis: ['gestor_frota'],
     permissoes: [
       'solicitacoes:criar',
       'solicitacoes:ler-proprias',

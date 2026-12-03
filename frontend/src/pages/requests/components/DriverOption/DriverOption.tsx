@@ -8,9 +8,15 @@ export interface DriverOptionProps {
   driver: AssignmentDriver
   isSelected: boolean
   onSelect: (driverId: string) => void
+  qrLinkedVehicle?: string
 }
 
-export function DriverOption({ driver, isSelected, onSelect }: DriverOptionProps) {
+export function DriverOption({
+  driver,
+  isSelected,
+  onSelect,
+  qrLinkedVehicle,
+}: DriverOptionProps) {
   return (
     <ResourceOption
       name="driver"
@@ -31,6 +37,9 @@ export function DriverOption({ driver, isSelected, onSelect }: DriverOptionProps
       <span>
         CNH {driver.cnh} · Categoria {driver.cnhCategory}
       </span>
+      {qrLinkedVehicle && (
+        <span className={styles.qrLink}>Vinculado por QR a {qrLinkedVehicle}</span>
+      )}
     </ResourceOption>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError } from '@/service/ApiError'
 import { sendTripLocation } from '../../services/driverAppService'
+import type { GeoPoint } from '@/pages/requests/utils/routeGeometry'
 
 const SEND_INTERVAL_MS = 15_000
 const MAX_SAMPLE_AGE_MS = 60_000
@@ -9,6 +10,7 @@ export function useTripLocation(tripId: string | undefined) {
   const [sharedTripId, setSharedTripId] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('Localização não compartilhada.')
   const [error, setError] = useState('')
+  const [position, setPosition] = useState<GeoPoint | null>(null)
   const sharing = Boolean(tripId && sharedTripId === tripId)
 
   useEffect(() => {
@@ -90,9 +92,14 @@ export function useTripLocation(tripId: string | undefined) {
       if (watch !== null) return
       setFeedback('Aguardando posição do aparelho…')
       watch = geo.watchPosition(
-        (position) => {
+        (sampledPosition) => {
           if (watch === null || document.hidden) return
-          if (!latest || position.timestamp > latest.timestamp) latest = position
+          if (!latest || sampledPosition.timestamp > latest.timestamp)
+            latest = sampledPosition
+          setPosition({
+            lat: sampledPosition.coords.latitude,
+            lng: sampledPosition.coords.longitude,
+          })
           sendLatest()
         },
         (issue) => {
@@ -132,9 +139,10 @@ export function useTripLocation(tripId: string | undefined) {
 
   function stop() {
     setSharedTripId(null)
+    setPosition(null)
     setError('')
     setFeedback('Compartilhamento encerrado.')
   }
 
-  return { sharing, feedback, error, start, stop }
+  return { sharing, feedback, error, position: sharing ? position : null, start, stop }
 }

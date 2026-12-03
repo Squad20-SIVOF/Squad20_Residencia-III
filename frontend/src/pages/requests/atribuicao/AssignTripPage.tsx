@@ -73,7 +73,7 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   useDocumentTitle('Atribuir veículo e motorista')
   const navigate = useNavigate()
   const { id = '' } = useParams()
-  const { example, request, vehicles, drivers } = useTripAssignment(id, isSvo)
+  const { example, request, vehicles, drivers, qrLinks } = useTripAssignment(id, isSvo)
   const pendingPath = isSvo
     ? `/viagens/solicitacoes?tipo=SVO${example ? '&exemplos=1' : ''}`
     : '/viagens/solicitacoes?exemplos=1'
@@ -108,8 +108,16 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
   const visibleDrivers = allDrivers.filter((driver) =>
     matchesDriverSearch(driver, driverSearch),
   )
-  const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === vehicleId)
-  const selectedDriver = allDrivers.find((driver) => driver.id === driverId)
+  const activeQrLinks = qrLinks?.status === 'success' ? qrLinks.data : []
+  const suggestedQrLink = activeQrLinks.find(
+    (link) =>
+      allVehicles.some((vehicle) => vehicle.id === link.veiculoId) &&
+      allDrivers.some((driver) => driver.id === link.motoristaId),
+  )
+  const effectiveVehicleId = vehicleId ?? suggestedQrLink?.veiculoId
+  const effectiveDriverId = driverId ?? suggestedQrLink?.motoristaId
+  const selectedVehicle = allVehicles.find((vehicle) => vehicle.id === effectiveVehicleId)
+  const selectedDriver = allDrivers.find((driver) => driver.id === effectiveDriverId)
   const vehicleLabel =
     selectedVehicle &&
     `${getVehicleName(selectedVehicle)} · ${formatPlate(selectedVehicle.plate)}`
@@ -179,6 +187,18 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
           gravada.
         </Alert>
       )}
+      {activeQrLinks.length > 0 && (
+        <Alert variant="info">
+          <strong>Vínculos temporários por QR ativos</strong>
+          <br />
+          {activeQrLinks
+            .map(
+              (link) =>
+                `${link.motoristaNome} — ${link.veiculoModelo} · ${link.veiculoPlaca}`,
+            )
+            .join(' | ')}
+        </Alert>
+      )}
 
       {request.status === 'error' && (
         <StateMessage
@@ -221,8 +241,11 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             <VehicleOption
               key={vehicle.id}
               vehicle={vehicle}
-              isSelected={vehicle.id === vehicleId}
+              isSelected={vehicle.id === effectiveVehicleId}
               onSelect={setVehicleId}
+              qrLinkedDriver={
+                activeQrLinks.find((link) => link.veiculoId === vehicle.id)?.motoristaNome
+              }
             />
           ))}
         </ResourceColumn>
@@ -246,8 +269,13 @@ export function AssignTripPage({ isSvo = false }: { isSvo?: boolean }) {
             <DriverOption
               key={driver.id}
               driver={driver}
-              isSelected={driver.id === driverId}
+              isSelected={driver.id === effectiveDriverId}
               onSelect={setDriverId}
+              qrLinkedVehicle={
+                activeQrLinks
+                  .filter((link) => link.motoristaId === driver.id)
+                  .map((link) => `${link.veiculoModelo} · ${link.veiculoPlaca}`)[0]
+              }
             />
           ))}
         </ResourceColumn>

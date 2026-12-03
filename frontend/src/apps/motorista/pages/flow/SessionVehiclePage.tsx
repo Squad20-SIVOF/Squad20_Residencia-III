@@ -48,8 +48,9 @@ export function SessionVehiclePage() {
     <section className={styles.content}>
       <h1>Veículo da sessão</h1>
       <p>
-        Leia a etiqueta do carro. A seleção vale somente para esta sessão e não altera seu
-        cadastro ou suas viagens.
+        Leia a etiqueta do carro para registrar seu vínculo temporário. A gestão da frota
+        poderá ver esse veículo na atribuição das viagens. Isso não altera seu cadastro
+        permanente.
       </p>
       {result.status === 'success' && (
         <Card title="Veículo selecionado">

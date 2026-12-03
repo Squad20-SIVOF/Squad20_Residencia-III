@@ -212,7 +212,7 @@ test('atendente SVO abre a fila e pode voltar a ela sem acessar o painel de viag
   }
 })
 
-test('preenche e conclui o exemplo SVO sem enviar um atendimento', async () => {
+test('preenche dados fictícios e envia o atendimento SVO ao confirmar', async () => {
   const user = userEvent.setup()
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({}))
 
@@ -236,16 +236,13 @@ test('preenche e conclui o exemplo SVO sem enviar um atendimento', async () => {
     }
 
     expect(screen.getByText('Rua Fictícia')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Concluir demonstração' }))
-    expect(
-      screen.getByText('Demonstração concluída. Nenhum atendimento foi registrado.'),
-    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Registrar atendimento' }))
     expect(
       fetchMock.mock.calls.some(
         ([url, init]) =>
           String(url).includes('/svo/atendimentos') && init?.method === 'POST',
       ),
-    ).toBe(false)
+    ).toBe(true)
   } finally {
     fetchMock.mockRestore()
   }

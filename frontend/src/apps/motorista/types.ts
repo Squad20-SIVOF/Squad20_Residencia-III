@@ -23,6 +23,9 @@ export interface DriverTrip extends Omit<DriverVehicle, 'id'> {
   flag_urgencia: boolean | null
   origem?: string | null
   destino?: string | null
+  geometria?: { type: 'LineString'; coordinates: [number, number][] } | null
+  distancia_m?: number | null
+  duracao_s?: number | null
   numero_passageiros?: number
   paradas?: { requestId: string; tipo: 'embarque' | 'desembarque'; endereco: string }[]
 }

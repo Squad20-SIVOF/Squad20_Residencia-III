@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { SvoPublicLinkPanel } from '../atendimento-svo/formulario/SvoPublicLinkPanel'
 import { PageSkeleton } from '@/components/PageSkeleton/PageSkeleton'
 import { useFeatureFlag } from '@/features/feature-flags/useFeatureFlags'
 import { Button } from '@/components/Button'
@@ -149,6 +150,7 @@ export function TripsPanelPage() {
         </div>
       </section>
 
+      {permissions.includes('viagens:gerenciar') && <SvoPublicLinkPanel />}
       {showInstitutionalQueue && <PendingRequests />}
       {showSvoQueue && <PendingRequests type="SVO" />}
 

@@ -171,6 +171,12 @@ test('gestor de frota tem as ações de viagens do administrador com apenas a fi
     actions.getByRole('link', { name: 'Gerenciar compartilhamentos' }),
   ).toHaveAttribute('href', '/viagens/compartilhamento')
   expect(screen.getByRole('region', { name: 'Viagens em acompanhamento' })).toBeVisible()
+  expect(
+    within(screen.getByRole('region', { name: 'Solicitação externa SVO' })).getByRole(
+      'button',
+      { name: 'Gerar link externo' },
+    ),
+  ).toBeVisible()
   expect(screen.queryByRole('region', { name: 'Solicitações SVO Pendentes' })).toBeNull()
   expect(
     vi.mocked(api).mock.calls.some(([path]) => path.startsWith('/svo/atendimentos')),

@@ -181,6 +181,15 @@ export type AssignmentVehicle = Pick<
   'id' | 'brand' | 'model' | 'plate' | 'maxCapacity'
 >
 
+export interface AssignmentQrLink {
+  motoristaId: string
+  motoristaNome: string
+  veiculoId: string
+  veiculoModelo: string
+  veiculoPlaca: string
+  vinculadoEm: string
+}
+
 export type AssignmentDriver = Pick<
   Driver,
   'id' | 'name' | 'cnh' | 'cnhCategory' | 'cnhExpiry'

@@ -8,7 +8,9 @@ import type { Pool } from "pg";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
-// Opt-in: exclusivamente um PostgreSQL descartável. Nunca usa DATABASE_URL/.env.
+// Opt-in: `TRIP_TEST_DATABASE_URL` é obrigatório; não lê DATABASE_URL/.env.
+// A suíte aplica migrations e TRUNCATE em tabelas de public. Em Neon, use uma
+// branch descartável e confirme seu hostname em TRIP_TEST_NEON_HOST_CONFIRM.
 const url = process.env.TRIP_TEST_DATABASE_URL;
 const describeDatabase = url ? describe : describe.skip;
 const manager = "10000000-0000-4000-8000-000000000001";
@@ -32,11 +34,16 @@ describeDatabase("viagens com PostgreSQL real e migrations", () => {
 
   beforeAll(async () => {
     const target = new URL(url!);
-    if (
-      !["localhost", "127.0.0.1"].includes(target.hostname) ||
-      target.pathname !== "/trip_status_test"
-    )
-      throw new Error("Use somente o banco local descartável trip_status_test");
+    const isLocalDisposableDatabase =
+      ["localhost", "127.0.0.1"].includes(target.hostname) &&
+      target.pathname === "/trip_status_test";
+    const isConfirmedNeonTestBranch =
+      target.hostname.endsWith(".neon.tech") &&
+      process.env.TRIP_TEST_NEON_HOST_CONFIRM === target.hostname;
+    if (!isLocalDisposableDatabase && !isConfirmedNeonTestBranch)
+      throw new Error(
+        "Use trip_status_test local ou uma branch Neon descartável confirmada por TRIP_TEST_NEON_HOST_CONFIRM",
+      );
     process.env.DATABASE_URL = url;
     pool = (await import("../db")).pool;
     for (const name of (

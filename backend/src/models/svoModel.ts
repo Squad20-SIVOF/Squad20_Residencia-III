@@ -50,27 +50,32 @@ const hasDriverAppAccess = async (
   );
 };
 
-const resources = (userId: string) =>
-  transaction(async (client) => {
-    await requireSvoManager(client, userId);
-    const { rows: veiculos } = await client.query(
-      `SELECT c.id,c.marca,c.modelo,c.placa,c.capacidade_maxima
+const resourcesInTransaction = async (
+  client: PoolClient,
+  userId: string,
+  exclusiveOnly = false,
+) => {
+  await requireSvoManager(client, userId);
+  const { rows: veiculos } = await client.query(
+    `SELECT c.id,c.marca,c.modelo,c.placa,c.capacidade_maxima
        FROM veiculos c
        WHERE c.frota='SVO' AND c.ativo AND c.deletado_em IS NULL
          AND lower(c.status) IN ('ativo','disponível')
+         AND (NOT $1::boolean OR c.exclusivo_svo)
          AND NOT EXISTS (SELECT 1 FROM viagens WHERE veiculo_id=c.id AND ${conflictAtDispatch})
-       ORDER BY c.modelo,c.placa`,
-    );
-    const { rows: candidates } = await client.query<{
-      id: string;
-      nome: string;
-      cnh: string;
-      categoria: string;
-      validade_cnh: string;
-      cpf_mascarado: string;
-      conta_id: string;
-    }>(
-      `SELECT m.id,m.nome,m.cnh,m.categoria,m.validade_cnh,
+       ORDER BY c.modelo,c.id`,
+    [exclusiveOnly],
+  );
+  const { rows: candidates } = await client.query<{
+    id: string;
+    nome: string;
+    cnh: string;
+    categoria: string;
+    validade_cnh: string;
+    cpf_mascarado: string;
+    conta_id: string;
+  }>(
+    `SELECT m.id,m.nome,m.cnh,m.categoria,m.validade_cnh,
          '***.' || substr(m.cpf,4,3) || '.' || substr(m.cpf,7,3) || '-**' AS cpf_mascarado,
          u.id AS conta_id
        FROM motoristas m JOIN usuarios u ON u.motorista_id=m.id
@@ -80,14 +85,16 @@ const resources = (userId: string) =>
          AND m.validade_cnh >= (NOW() AT TIME ZONE 'America/Fortaleza')::date
          AND NOT EXISTS (SELECT 1 FROM viagens WHERE motorista_id=m.id AND ${conflictAtDispatch})
        ORDER BY m.nome,m.id`,
-    );
-    const motoristas = [];
-    for (const { conta_id, ...candidate } of candidates) {
-      if (await hasDriverAppAccess(client, conta_id))
-        motoristas.push(candidate);
-    }
-    return { veiculos, motoristas };
-  });
+  );
+  const motoristas = [];
+  for (const { conta_id, ...candidate } of candidates) {
+    if (await hasDriverAppAccess(client, conta_id)) motoristas.push(candidate);
+  }
+  return { veiculos, motoristas };
+};
+
+const resources = (userId: string) =>
+  transaction((client) => resourcesInTransaction(client, userId));
 
 interface StoredDocument {
   tipo: string;
@@ -95,14 +102,14 @@ interface StoredDocument {
   conteudo: string;
 }
 
-const create = async (
+export const createInTransaction = async (
+  client: PoolClient,
   input: SvoAttendanceInput,
   userId: string,
   documents: StoredDocument[] = [],
 ) => {
-  return transaction(async (client) => {
-    const { rows } = await client.query(
-      `WITH attendance AS (
+  const { rows } = await client.query(
+    `WITH attendance AS (
       INSERT INTO atendimentos_svo
       (falecido_nome, solicitante_nome, solicitante_telefone, endereco_ocorrencia,
        prioridade, observacoes, registrado_por, respostas_formulario)
@@ -115,136 +122,204 @@ const create = async (
         AS file(tipo text, mime text, conteudo text)
     )
     SELECT * FROM attendance`,
-      [
-        input.falecido_nome,
-        input.solicitante_nome,
-        input.solicitante_telefone,
-        input.endereco_ocorrencia,
-        input.prioridade,
-        input.observacoes ?? null,
-        userId,
-        input.respostas_formulario ?? null,
-        JSON.stringify(documents),
-      ],
+    [
+      input.falecido_nome,
+      input.solicitante_nome,
+      input.solicitante_telefone,
+      input.endereco_ocorrencia,
+      input.prioridade,
+      input.observacoes ?? null,
+      userId,
+      input.respostas_formulario ?? null,
+      JSON.stringify(documents),
+    ],
+  );
+  await recordStatus(client, rows[0].id, null, "Registrada", userId);
+  await appendEvent(
+    client,
+    "AtendimentoSVO",
+    rows[0].id,
+    "AtendimentoSVORegistrado",
+    { atendimento_svo_id: rows[0].id, usuario_id: userId },
+  );
+  return rows[0];
+};
+
+const automaticAssignment = async (
+  client: PoolClient,
+  userId: string,
+): Promise<SvoApproval> => {
+  const available = await resourcesInTransaction(client, userId, true);
+  for (const driver of available.motoristas) {
+    const vehicle = available.veiculos.find((item) =>
+      item.capacidade_maxima <= 8
+        ? ["B", "AB", "C", "AC", "D", "AD", "E", "AE"].includes(
+            driver.categoria,
+          )
+        : ["D", "AD", "E", "AE"].includes(driver.categoria),
     );
-    await recordStatus(client, rows[0].id, null, "Registrada", userId);
-    await appendEvent(
+    if (vehicle) return { veiculo_id: vehicle.id, motorista_id: driver.id };
+  }
+  throw new DomainError(
+    409,
+    "Não há motorista e veículo exclusivo SVO disponíveis para encaminhar o atendimento.",
+  );
+};
+
+const create = (
+  input: SvoAttendanceInput,
+  userId: string,
+  documents: StoredDocument[] = [],
+) =>
+  transaction(async (client) => {
+    let assignment = input.atribuicao;
+    if (input.encaminhar_automaticamente || assignment) {
+      await client.query("SELECT pg_advisory_xact_lock(2034, 30)");
+      await requireSvoManager(client, userId);
+    }
+    if (input.encaminhar_automaticamente) {
+      assignment = await automaticAssignment(client, userId);
+    }
+    const attendance = await createInTransaction(
       client,
-      "AtendimentoSVO",
-      rows[0].id,
-      "AtendimentoSVORegistrado",
-      { atendimento_svo_id: rows[0].id, usuario_id: userId },
+      input,
+      userId,
+      documents,
     );
-    return rows[0];
+    if (assignment) {
+      await approveInTransaction(
+        client,
+        attendance.id,
+        assignment,
+        userId,
+        Boolean(input.encaminhar_automaticamente),
+      );
+      return { ...attendance, status: "Agendada" };
+    }
+    return attendance;
   });
+
+export const approveInTransaction = async (
+  client: PoolClient,
+  id: string,
+  input: SvoApproval,
+  userId: string,
+  exclusiveOnly = false,
+) => {
+  await requireSvoManager(client, userId);
+  await lockSvoAttendance(client, id);
+  const attendance = (
+    await client.query<{ status: string }>(
+      "SELECT status FROM atendimentos_svo WHERE id=$1 FOR UPDATE",
+      [id],
+    )
+  ).rows[0];
+  if (!attendance) throw new DomainError(404, "Atendimento SVO não encontrado");
+  if (attendance.status !== "Registrada")
+    throw new DomainError(
+      409,
+      "Somente atendimentos registrados podem ser aprovados",
+    );
+
+  // A captura do painel também bloqueia o motorista antes do veículo.
+  const driver = (
+    await client.query<{
+      id: string;
+      frota: string | null;
+      motorista_coringa: boolean;
+      cnh_valida: boolean;
+      status: string | null;
+    }>(
+      `SELECT id,frota,motorista_coringa,status,
+           validade_cnh >= (NOW() AT TIME ZONE 'America/Fortaleza')::date AS cnh_valida
+         FROM motoristas WHERE id=$1 AND ativo AND deletado_em IS NULL FOR UPDATE`,
+      [input.motorista_id],
+    )
+  ).rows[0];
+  if (
+    !driver ||
+    !["ativo", "disponível"].includes(
+      driver.status?.toLocaleLowerCase("pt-BR") ?? "",
+    ) ||
+    !driver.cnh_valida ||
+    (!driver.motorista_coringa && driver.frota !== "SVO")
+  )
+    throw new DomainError(409, "Motorista SVO indisponível ou com CNH vencida");
+
+  const { rows: accounts } = await client.query<{ id: string }>(
+    "SELECT id FROM usuarios WHERE motorista_id=$1 AND ativo AND deletado_em IS NULL",
+    [driver.id],
+  );
+  if (!(await hasDriverAppAccess(client, accounts[0]?.id ?? null)))
+    throw new DomainError(
+      409,
+      "Vincule o motorista a uma conta ativa com acesso ao app do motorista",
+    );
+
+  const vehicle = await client.query(
+    `SELECT id FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL
+         AND frota='SVO' AND lower(status) IN ('ativo','disponível')
+         AND (NOT $2::boolean OR exclusivo_svo) FOR UPDATE`,
+    [input.veiculo_id, exclusiveOnly],
+  );
+  if (!vehicle.rows.length)
+    throw new DomainError(409, "Veículo SVO indisponível");
+
+  const conflict = await client.query(
+    `SELECT id FROM viagens
+       WHERE (veiculo_id=$1 OR motorista_id=$2)
+         AND ${conflictAtDispatch}
+       LIMIT 1`,
+    [input.veiculo_id, input.motorista_id],
+  );
+  if (conflict.rows.length)
+    throw new DomainError(
+      409,
+      "Motorista ou veículo possui outra viagem não finalizada",
+    );
+
+  const trip = (
+    await client.query(
+      `INSERT INTO viagens (atendimento_svo_id,veiculo_id,motorista_id,saida_prevista)
+         VALUES ($1,$2,$3,NOW()) RETURNING *`,
+      [id, input.veiculo_id, input.motorista_id],
+    )
+  ).rows[0];
+  await client.query(
+    "INSERT INTO historico_status_viagem (viagem_id,status_anterior,status_novo,usuario_id) VALUES ($1,NULL,'Agendada',$2)",
+    [trip.id, userId],
+  );
+  await client.query(
+    "UPDATE atendimentos_svo SET status='Agendada', motivo_recusa=NULL WHERE id=$1",
+    [id],
+  );
+  await recordStatus(client, id, attendance.status, "Agendada", userId);
+  await appendEvent(client, "AtendimentoSVO", id, "AtendimentoSVOAprovado", {
+    atendimento_svo_id: id,
+    viagem_id: trip.id,
+    veiculo_id: input.veiculo_id,
+    motorista_id: input.motorista_id,
+    usuario_id: userId,
+  });
+  await appendEvent(client, "Viagem", trip.id, "ViagemSVOAgendada", {
+    viagem_id: trip.id,
+    atendimento_svo_id: id,
+    usuario_id: userId,
+  });
+  return trip;
 };
 
 const approve = (id: string, input: SvoApproval, userId: string) =>
   transaction(async (client) => {
-    await requireSvoManager(client, userId);
-    await lockSvoAttendance(client, id);
-    const attendance = (
-      await client.query<{ status: string }>(
-        "SELECT status FROM atendimentos_svo WHERE id=$1 FOR UPDATE",
-        [id],
-      )
-    ).rows[0];
-    if (!attendance)
-      throw new DomainError(404, "Atendimento SVO não encontrado");
-    if (attendance.status !== "Registrada")
-      throw new DomainError(
-        409,
-        "Somente atendimentos registrados podem ser aprovados",
-      );
+    await client.query("SELECT pg_advisory_xact_lock(2034, 30)");
+    return approveInTransaction(client, id, input, userId);
+  });
 
-    // A captura do painel também bloqueia o motorista antes do veículo.
-    const driver = (
-      await client.query<{
-        id: string;
-        frota: string | null;
-        motorista_coringa: boolean;
-        cnh_valida: boolean;
-        status: string | null;
-      }>(
-        `SELECT id,frota,motorista_coringa,status,
-           validade_cnh >= (NOW() AT TIME ZONE 'America/Fortaleza')::date AS cnh_valida
-         FROM motoristas WHERE id=$1 AND ativo AND deletado_em IS NULL FOR UPDATE`,
-        [input.motorista_id],
-      )
-    ).rows[0];
-    if (
-      !driver ||
-      !["ativo", "disponível"].includes(
-        driver.status?.toLocaleLowerCase("pt-BR") ?? "",
-      ) ||
-      !driver.cnh_valida ||
-      (!driver.motorista_coringa && driver.frota !== "SVO")
-    )
-      throw new DomainError(
-        409,
-        "Motorista SVO indisponível ou com CNH vencida",
-      );
-
-    const { rows: accounts } = await client.query<{ id: string }>(
-      "SELECT id FROM usuarios WHERE motorista_id=$1 AND ativo AND deletado_em IS NULL",
-      [driver.id],
-    );
-    if (!(await hasDriverAppAccess(client, accounts[0]?.id ?? null)))
-      throw new DomainError(
-        409,
-        "Vincule o motorista a uma conta ativa com acesso ao app do motorista",
-      );
-
-    const vehicle = await client.query(
-      `SELECT id FROM veiculos WHERE id=$1 AND ativo AND deletado_em IS NULL
-         AND frota='SVO' AND lower(status) IN ('ativo','disponível') FOR UPDATE`,
-      [input.veiculo_id],
-    );
-    if (!vehicle.rows.length)
-      throw new DomainError(409, "Veículo SVO indisponível");
-
-    const conflict = await client.query(
-      `SELECT id FROM viagens
-       WHERE (veiculo_id=$1 OR motorista_id=$2)
-         AND ${conflictAtDispatch}
-       LIMIT 1`,
-      [input.veiculo_id, input.motorista_id],
-    );
-    if (conflict.rows.length)
-      throw new DomainError(
-        409,
-        "Motorista ou veículo possui outra viagem não finalizada",
-      );
-
-    const trip = (
-      await client.query(
-        `INSERT INTO viagens (atendimento_svo_id,veiculo_id,motorista_id,saida_prevista)
-         VALUES ($1,$2,$3,NOW()) RETURNING *`,
-        [id, input.veiculo_id, input.motorista_id],
-      )
-    ).rows[0];
-    await client.query(
-      "INSERT INTO historico_status_viagem (viagem_id,status_anterior,status_novo,usuario_id) VALUES ($1,NULL,'Agendada',$2)",
-      [trip.id, userId],
-    );
-    await client.query(
-      "UPDATE atendimentos_svo SET status='Agendada', motivo_recusa=NULL WHERE id=$1",
-      [id],
-    );
-    await recordStatus(client, id, attendance.status, "Agendada", userId);
-    await appendEvent(client, "AtendimentoSVO", id, "AtendimentoSVOAprovado", {
-      atendimento_svo_id: id,
-      viagem_id: trip.id,
-      veiculo_id: input.veiculo_id,
-      motorista_id: input.motorista_id,
-      usuario_id: userId,
-    });
-    await appendEvent(client, "Viagem", trip.id, "ViagemSVOAgendada", {
-      viagem_id: trip.id,
-      atendimento_svo_id: id,
-      usuario_id: userId,
-    });
-    return trip;
+const approveAutomatic = (id: string, userId: string) =>
+  transaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(2034, 30)");
+    const assignment = await automaticAssignment(client, userId);
+    return approveInTransaction(client, id, assignment, userId, true);
   });
 
 const reject = (id: string, reason: string, userId: string) =>
@@ -342,7 +417,7 @@ const list = async (query: SvoQuery) => {
   // A listagem operacional evita expor nomes, telefone e observações.
   const { rows } = await pool.query(
     `WITH filtered AS (
-       SELECT id, endereco_ocorrencia, prioridade, status, criado_em
+       SELECT id, endereco_ocorrencia, prioridade, status, criado_em, origem
        FROM atendimentos_svo
        WHERE ($1::text IS NULL OR prioridade = $1)
          AND ($4 = 'todas' OR status = $4)
@@ -369,7 +444,7 @@ const get = async (id: string) => {
   const { rows } = await pool.query(
     `SELECT a.id, a.falecido_nome, a.solicitante_nome, a.solicitante_telefone,
        a.endereco_ocorrencia, a.prioridade, a.observacoes, a.status,
-       a.registrado_por, a.criado_em, a.respostas_formulario,
+       a.registrado_por, a.criado_em, a.respostas_formulario, a.origem,
        ARRAY(SELECT tipo FROM documentos_atendimento_svo WHERE atendimento_id = a.id)
          AS documentos_disponiveis, a.motivo_recusa,
        v.id AS viagem_id, v.status AS viagem_status, v.veiculo_id, c.placa,
@@ -397,6 +472,7 @@ const getDocument = async (id: string, tipo: string) => {
 export default {
   create,
   approve,
+  approveAutomatic,
   reject,
   cancel,
   list,
