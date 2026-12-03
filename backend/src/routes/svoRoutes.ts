@@ -5,20 +5,20 @@ import controller from "../controller/svoController";
 const router = Router();
 router.post("/atendimentos", authorize("svo:registrar"), controller.create);
 router.get("/atendimentos", authorize("svo:ler"), controller.list);
-router.get("/recursos", authorize("viagens:gerenciar"), controller.resources);
+router.get("/recursos", authorize("svo:gerenciar"), controller.resources);
 router.patch(
   "/atendimentos/:id/aprovar",
-  authorize("viagens:gerenciar"),
+  authorize("svo:gerenciar"),
   controller.approve,
 );
 router.patch(
   "/atendimentos/:id/recusar",
-  authorize("viagens:gerenciar"),
+  authorize("svo:gerenciar"),
   controller.reject,
 );
 router.patch(
   "/atendimentos/:id/cancelar",
-  authorize("viagens:gerenciar"),
+  authorize("svo:gerenciar"),
   controller.cancel,
 );
 router.get("/atendimentos/:id", authorize("svo:ler"), controller.get);

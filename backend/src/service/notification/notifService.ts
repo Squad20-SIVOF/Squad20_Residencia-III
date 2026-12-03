@@ -24,11 +24,15 @@ const handleDuplicateKeyError = (cause: unknown) => {
   throw cause;
 };
 
-const getAllNotif = async () => success(await notifModel.getAllNotif());
+const getAllNotif = async (userId?: string) => {
+  if (!userId) return error("Autenticação necessária", 401);
+  return success(await notifModel.getAllNotif(userId));
+};
 
-const getNotifById = async (id: string) => {
+const getNotifById = async (id: string, userId?: string) => {
+  if (!userId) return error("Autenticação necessária", 401);
   if (invalidId(id)) return error("Invalid notification id", 400);
-  const notification = await notifModel.getNotifById(id);
+  const notification = await notifModel.getNotifById(id, userId);
   return notification ? success(notification) : notFound();
 };
 

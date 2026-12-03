@@ -27,7 +27,16 @@ test("consulta sugestões de Sergipe no gateway autenticado por HTTPS", async ()
 
   await expect(
     routePlanner.searchAddresses({ query: "Jardins" }, userId),
-  ).resolves.toEqual({ status: 200, message: ["Jardins, Aracaju"] });
+  ).resolves.toEqual({
+    status: 200,
+    message: [
+      {
+        label: "Jardins, Aracaju",
+        latitude: -10.943,
+        longitude: -37.0595,
+      },
+    ],
+  });
   expect(fetcher).toHaveBeenCalledTimes(1);
   const [request, options] = fetcher.mock.calls[0];
   expect(String(request)).toMatch(

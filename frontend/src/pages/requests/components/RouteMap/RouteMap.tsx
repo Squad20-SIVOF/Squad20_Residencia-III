@@ -12,7 +12,7 @@ import {
 import './leafletIcons'
 import styles from './RouteMap.module.scss'
 
-const OSM_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
+const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
 const OSM_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 const INITIAL_ZOOM = 13
@@ -98,6 +98,7 @@ export function RouteMap({
   const vehicleMarker = useRef<L.Marker | null>(null)
   const liveMarker = useRef<L.Marker | null>(null)
   const [loadingTiles, setLoadingTiles] = useState(false)
+  const [tileError, setTileError] = useState(false)
   const isTracking = progress !== undefined
   const isMinimal = variant === 'minimal'
   const liveLat = livePosition?.lat
@@ -140,7 +141,14 @@ export function RouteMap({
       .addTo(map)
     const tileEvents = {
       loading: () => setLoadingTiles(true),
-      load: () => setLoadingTiles(false),
+      load: () => {
+        setLoadingTiles(false)
+        setTileError(false)
+      },
+      tileerror: () => {
+        setLoadingTiles(false)
+        setTileError(true)
+      },
     }
     const tiles = L.tileLayer(OSM_TILE_URL, {
       maxZoom: MAX_ZOOM,
@@ -265,6 +273,11 @@ export function RouteMap({
     <div className={classNames(styles.map, isMinimal && styles.minimal, className)}>
       <section ref={mapElement} className={styles.canvas} aria-label={label} />
       {loadingTiles && <output className={styles.loading}>Carregando mapa…</output>}
+      {tileError && (
+        <output className={styles.tileError}>
+          Algumas partes do mapa não carregaram. Tente novamente em instantes.
+        </output>
+      )}
       {livePosition && (
         <Button
           className={styles.centerVehicle}

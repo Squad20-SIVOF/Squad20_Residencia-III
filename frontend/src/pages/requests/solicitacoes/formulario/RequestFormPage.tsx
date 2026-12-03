@@ -18,7 +18,11 @@ import {
   useRequestForm,
 } from '../../hooks/useRequestForm'
 import { createRequest, getRequestOptions } from '../../services/requestService'
-import { planRoute, type RoutePlan } from '../../services/routeService'
+import {
+  planRoute,
+  type AddressSuggestion,
+  type RoutePlan,
+} from '../../services/routeService'
 import type { GeoPoint } from '../../utils/routeGeometry'
 import { canManageRequests } from '../../utils/requestPermissions'
 import type { RequestInput } from '../../types'
@@ -54,6 +58,9 @@ export function RequestFormPage() {
       : 'Voltar para o perfil'
   const [isSent, setIsSent] = useState(false)
   const [routePlan, setRoutePlan] = useState<RoutePlan | null>(null)
+  const [originSuggestion, setOriginSuggestion] = useState<AddressSuggestion | null>(null)
+  const [destinationSuggestion, setDestinationSuggestion] =
+    useState<AddressSuggestion | null>(null)
   const [isPlanningRoute, setIsPlanningRoute] = useState(false)
   const [routeError, setRouteError] = useState('')
   const optionsRequest = useAsync(getRequestOptions)
@@ -173,7 +180,14 @@ export function RequestFormPage() {
     setRouteError('')
     setRoutePlan(null)
     try {
-      setRoutePlan(await planRoute(form.values.origin, form.values.destination))
+      setRoutePlan(
+        await planRoute(
+          form.values.origin,
+          form.values.destination,
+          originSuggestion,
+          destinationSuggestion,
+        ),
+      )
     } catch (cause) {
       setRouteError(
         cause instanceof Error ? cause.message : 'Não foi possível calcular a rota.',
@@ -186,7 +200,17 @@ export function RequestFormPage() {
   function changeAddress(field: 'origin' | 'destination', value: string) {
     setRoutePlan(null)
     setRouteError('')
+    if (field === 'origin') setOriginSuggestion(null)
+    else setDestinationSuggestion(null)
     form.setField(field, value)
+  }
+
+  function selectAddress(field: 'origin' | 'destination', suggestion: AddressSuggestion) {
+    setRoutePlan(null)
+    setRouteError('')
+    if (field === 'origin') setOriginSuggestion(suggestion)
+    else setDestinationSuggestion(suggestion)
+    form.setField(field, suggestion.label)
   }
 
   useEffect(() => {
@@ -226,6 +250,8 @@ export function RequestFormPage() {
         destination={form.values.destination}
         onOriginChange={(value) => changeAddress('origin', value)}
         onDestinationChange={(value) => changeAddress('destination', value)}
+        onOriginSelect={(suggestion) => selectAddress('origin', suggestion)}
+        onDestinationSelect={(suggestion) => selectAddress('destination', suggestion)}
         originError={form.errors.origin}
         destinationError={form.errors.destination}
         isDisabled={form.isSubmitting || isPlanningRoute}

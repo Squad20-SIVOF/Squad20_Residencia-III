@@ -52,6 +52,19 @@
   pointer-events: none;
 }
 
+.tileError {
+  position: absolute;
+  z-index: 1;
+  inset-inline: $space-2;
+  inset-block-end: $space-2;
+  padding: $space-1 $space-2;
+  color: $color-warning-text;
+  background-color: $color-warning-soft;
+  border: 1px solid $color-warning;
+  border-radius: $radius-md;
+  font-size: $font-size-xsmall;
+}
+
 .centerVehicle {
   position: absolute;
   z-index: 1;

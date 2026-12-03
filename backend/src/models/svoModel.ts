@@ -5,7 +5,6 @@ import type {
   SvoAttendanceInput,
   SvoQuery,
 } from "../middleware/validations/schemas/svoSchema";
-import { authorizeTripActor } from "./tripAuthorization";
 import { appendEvent } from "./outboxModel";
 import { transitionInTransaction } from "./tripModel";
 import { lockSvoAttendance } from "./svoTripLock";
@@ -28,16 +27,10 @@ const recordStatus = (
     [id, previous, next, userId, reason],
   );
 
-const requireManager = async (client: PoolClient, userId: string) => {
-  const actor = await authorizeTripActor(client, userId);
-  if (
-    !actor.manager ||
-    !(await profiles.permissions(userId, client))?.includes("svo:ler")
-  )
-    throw new DomainError(
-      403,
-      "Somente gestores podem decidir atendimentos SVO",
-    );
+const requireSvoManager = async (client: PoolClient, userId: string) => {
+  const permissions = await profiles.permissions(userId, client);
+  if (!permissions?.includes("svo:gerenciar"))
+    throw new DomainError(403, "Sem permissão para gerenciar atendimentos SVO");
 };
 
 const conflictAtDispatch = `status NOT IN ('Finalizada','Cancelada')
@@ -59,7 +52,7 @@ const hasDriverAppAccess = async (
 
 const resources = (userId: string) =>
   transaction(async (client) => {
-    await requireManager(client, userId);
+    await requireSvoManager(client, userId);
     const { rows: veiculos } = await client.query(
       `SELECT c.id,c.marca,c.modelo,c.placa,c.capacidade_maxima
        FROM veiculos c
@@ -148,7 +141,7 @@ const create = async (
 
 const approve = (id: string, input: SvoApproval, userId: string) =>
   transaction(async (client) => {
-    await requireManager(client, userId);
+    await requireSvoManager(client, userId);
     await lockSvoAttendance(client, id);
     const attendance = (
       await client.query<{ status: string }>(
@@ -256,7 +249,7 @@ const approve = (id: string, input: SvoApproval, userId: string) =>
 
 const reject = (id: string, reason: string, userId: string) =>
   transaction(async (client) => {
-    await requireManager(client, userId);
+    await requireSvoManager(client, userId);
     await lockSvoAttendance(client, id);
     const attendance = (
       await client.query<{ status: string }>(
@@ -293,7 +286,7 @@ const reject = (id: string, reason: string, userId: string) =>
 
 const cancel = (id: string, reason: string, userId: string) =>
   transaction(async (client) => {
-    await requireManager(client, userId);
+    await requireSvoManager(client, userId);
     await lockSvoAttendance(client, id);
     const attendance = (
       await client.query<{ status: string; viagem_id: string | null }>(
@@ -315,7 +308,8 @@ const cancel = (id: string, reason: string, userId: string) =>
         client,
         attendance.viagem_id,
         { status: "Cancelada", motivo: reason },
-        { userId, manager: true },
+        { userId, manager: false },
+        { allowSvoCancellation: true },
       );
     } else {
       await client.query(

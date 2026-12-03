@@ -23,7 +23,10 @@ import styles from './TripsPanelPage.module.scss'
 const loadPendingRequests = () => listPendingRequests(1)
 const loadPendingSvoRequests = () => listSvoRequests(1)
 
-const QUICK_ACTIONS: (QuickActionCardProps & { permission?: string })[] = [
+const QUICK_ACTIONS: (QuickActionCardProps & {
+  permission?: string
+  adminOnly?: boolean
+})[] = [
   {
     icon: 'car',
     title: 'Solicitar Veículo',
@@ -46,6 +49,24 @@ const QUICK_ACTIONS: (QuickActionCardProps & { permission?: string })[] = [
     to: '/viagens/atendimento-svo',
     permission: 'svo:registrar',
   },
+  {
+    icon: 'route',
+    title: 'Compartilhamento de viagens',
+    description: 'Organize solicitações compatíveis em uma única viagem.',
+    linkLabel: 'Gerenciar compartilhamentos',
+    to: '/viagens/compartilhamento',
+    permission: 'viagens:gerenciar',
+    adminOnly: true,
+  },
+  {
+    icon: 'document',
+    title: 'Relatórios de viagens',
+    description: 'Consulte os indicadores e registros da operação.',
+    linkLabel: 'Abrir relatórios',
+    to: '/relatorios',
+    permission: 'viagens:gerenciar',
+    adminOnly: true,
+  },
 ]
 
 function PendingRequests({ type }: { type?: 'SVO' }) {
@@ -67,6 +88,7 @@ export function TripsPanelPage() {
     return <PageSkeleton layout="trips" label="Carregando painel de viagens" />
 
   const permissions = user.permissoes
+  const isCompactTravelAdmin = permissions.includes('usuarios:gerenciar-perfis')
   const renderTrips = () => {
     if (trips.status === 'error') {
       return (
@@ -120,7 +142,9 @@ export function TripsPanelPage() {
         </h2>
         <div className={styles.quickActions}>
           {QUICK_ACTIONS.filter(
-            (action) => !action.permission || permissions.includes(action.permission),
+            (action) =>
+              (!action.permission || permissions.includes(action.permission)) &&
+              (!action.adminOnly || isCompactTravelAdmin),
           ).map((action) => (
             <QuickActionCard
               key={action.title}

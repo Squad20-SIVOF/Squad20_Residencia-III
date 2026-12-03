@@ -22,17 +22,21 @@ const columns = `
   ativo
 `;
 
-const getAllNotif = async () => {
+const getAllNotif = async (userId: string) => {
   const result = await pool.query(
-    `SELECT ${columns} FROM notificacoes ORDER BY criado_em, id`,
+    `SELECT ${columns} FROM notificacoes
+     WHERE usuario_id = $1 AND ativo = TRUE
+     ORDER BY criado_em DESC, id DESC LIMIT 100`,
+    [userId],
   );
-  return result.rows[0];
+  return result.rows;
 };
 
-const getNotifById = async (id: string) => {
+const getNotifById = async (id: string, userId: string) => {
   const result = await pool.query(
-    `SELECT ${columns} FROM notificacoes WHERE = $1`,
-    [id],
+    `SELECT ${columns} FROM notificacoes
+     WHERE id = $1 AND usuario_id = $2 AND ativo = TRUE`,
+    [id, userId],
   );
   return result.rows[0];
 };

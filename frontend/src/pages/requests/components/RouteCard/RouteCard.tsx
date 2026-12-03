@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useId, useState } from 'react'
-import { searchAddresses } from '../../services/routeService'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { searchAddresses, type AddressSuggestion } from '../../services/routeService'
 import { Route } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { TextField } from '@/components/TextField'
@@ -13,6 +13,8 @@ export interface RouteCardProps {
   destination: string
   onOriginChange: (value: string) => void
   onDestinationChange: (value: string) => void
+  onOriginSelect: (suggestion: AddressSuggestion) => void
+  onDestinationSelect: (suggestion: AddressSuggestion) => void
   originError?: string | undefined
   destinationError?: string | undefined
   originId: string
@@ -35,6 +37,8 @@ export function RouteCard({
   destination,
   onOriginChange,
   onDestinationChange,
+  onOriginSelect,
+  onDestinationSelect,
   originError,
   destinationError,
   originId,
@@ -51,29 +55,35 @@ export function RouteCard({
 }: RouteCardProps) {
   const titleId = useId()
   const [searching, setSearching] = useState(false)
-  const [options, setOptions] = useState<string[]>([])
+  const [options, setOptions] = useState<AddressSuggestion[]>([])
   const [searchMessage, setSearchMessage] = useState('')
   const [activeField, setActiveField] = useState<'origin' | 'destination' | null>(null)
+  const searchRequestId = useRef(0)
   const activeQuery = activeField === 'origin' ? origin : destination
 
   const search = useCallback(
-    async (field: 'origin' | 'destination') => {
+    async (field: 'origin' | 'destination', requestId: number, signal: AbortSignal) => {
       setSearching(true)
       setOptions([])
       setSearchMessage('')
       try {
-        const results = await searchAddresses(field === 'origin' ? origin : destination)
+        const results = await searchAddresses(
+          field === 'origin' ? origin : destination,
+          signal,
+        )
+        if (requestId !== searchRequestId.current) return
         setOptions(results)
         if (!results.length)
           setSearchMessage(
             'Nenhum endereço encontrado em Sergipe. Informe rua, número e município.',
           )
       } catch (error) {
+        if (signal.aborted || requestId !== searchRequestId.current) return
         setSearchMessage(
           error instanceof Error ? error.message : 'Não foi possível buscar endereços.',
         )
       } finally {
-        setSearching(false)
+        if (requestId === searchRequestId.current) setSearching(false)
       }
     },
     [origin, destination],
@@ -81,8 +91,17 @@ export function RouteCard({
 
   useEffect(() => {
     if (!activeField || activeQuery.trim().length < 3) return
-    const timer = window.setTimeout(() => void search(activeField), 500)
-    return () => window.clearTimeout(timer)
+    const requestId = ++searchRequestId.current
+    const controller = new AbortController()
+    const timer = window.setTimeout(
+      () => void search(activeField, requestId, controller.signal),
+      500,
+    )
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+      if (searchRequestId.current === requestId) searchRequestId.current += 1
+    }
   }, [activeField, activeQuery, search])
 
   return (
@@ -112,6 +131,7 @@ export function RouteCard({
                 setActiveField('origin')
                 setOptions([])
                 setSearchMessage('')
+                setSearching(false)
                 onOriginChange(value)
               }}
               autoComplete="off"
@@ -122,17 +142,17 @@ export function RouteCard({
             />
             {activeField === 'origin' && options.length > 0 && (
               <ul className={styles.suggestions} aria-label="Sugestões de origem">
-                {options.map((address) => (
-                  <li key={address}>
+                {options.map((suggestion) => (
+                  <li key={`${suggestion.latitude},${suggestion.longitude}`}>
                     <button
                       type="button"
                       onClick={() => {
-                        onOriginChange(address)
+                        onOriginSelect(suggestion)
                         setActiveField(null)
                         setOptions([])
                       }}
                     >
-                      {address}
+                      {suggestion.label}
                     </button>
                   </li>
                 ))}
@@ -153,6 +173,7 @@ export function RouteCard({
                 setActiveField('destination')
                 setOptions([])
                 setSearchMessage('')
+                setSearching(false)
                 onDestinationChange(value)
               }}
               autoComplete="off"
@@ -163,17 +184,17 @@ export function RouteCard({
             />
             {activeField === 'destination' && options.length > 0 && (
               <ul className={styles.suggestions} aria-label="Sugestões de destino">
-                {options.map((address) => (
-                  <li key={address}>
+                {options.map((suggestion) => (
+                  <li key={`${suggestion.latitude},${suggestion.longitude}`}>
                     <button
                       type="button"
                       onClick={() => {
-                        onDestinationChange(address)
+                        onDestinationSelect(suggestion)
                         setActiveField(null)
                         setOptions([])
                       }}
                     >
-                      {address}
+                      {suggestion.label}
                     </button>
                   </li>
                 ))}

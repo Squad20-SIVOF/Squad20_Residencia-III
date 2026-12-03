@@ -347,7 +347,7 @@ test('/viagens abre o Painel de Viagens, sem redirecionar', async () => {
   )
 })
 
-test('marca Viagens no menu ao abrir o monitoramento', async () => {
+test('não marca o painel de Viagens ao abrir uma rota específica', async () => {
   const user = userEvent.setup()
   localStorage.setItem(
     'frotamanager.dev.feature-flags',
@@ -359,7 +359,7 @@ test('marca Viagens no menu ao abrir o monitoramento', async () => {
     expect(document.title).toBe('Monitoramento de viagens — SIVOF Manager'),
   )
   await user.click(screen.getByRole('button', { name: /abrir menu/i }))
-  expect(screen.getByRole('link', { name: 'Viagens' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Viagens' })).not.toHaveAttribute(
     'aria-current',
     'page',
   )
