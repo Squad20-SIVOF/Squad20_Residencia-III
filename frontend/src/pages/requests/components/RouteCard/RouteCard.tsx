@@ -6,6 +6,7 @@ import { TextField } from '@/components/TextField'
 import type { GeoPoint } from '../../utils/routeGeometry'
 import { classNames } from '@/utils/classNames'
 import { RouteMap } from '../RouteMap'
+import { GeoapifyAttribution } from '../GeoapifyAttribution'
 import styles from './RouteCard.module.scss'
 
 export interface RouteCardProps {
@@ -26,6 +27,7 @@ export interface RouteCardProps {
   canCalculate?: boolean
   routePoints?: GeoPoint[]
   routeSummary?: string | undefined
+  usesGeoapify?: boolean
   routeError?: string | undefined
   onCalculate?: () => void
   className?: string
@@ -49,6 +51,7 @@ export function RouteCard({
   canCalculate = false,
   routePoints = [],
   routeSummary,
+  usesGeoapify,
   routeError,
   onCalculate,
   className,
@@ -217,6 +220,9 @@ export function RouteCard({
           {isCalculating ? 'Calculando rota...' : 'Calcular rota real'}
         </Button>
         {routeSummary && <p className={styles.routeSummary}>{routeSummary}</p>}
+        {(usesGeoapify || options.some(({ provider }) => provider === 'Geoapify')) && (
+          <GeoapifyAttribution />
+        )}
         {routeError && (
           <p className={styles.routeError} role="alert">
             {routeError}

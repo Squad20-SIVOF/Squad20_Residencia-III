@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { GeoapifyAttribution } from './components/GeoapifyAttribution'
 import { useNavigate } from 'react-router-dom'
 import { Alert } from '@/components/Alert'
 import { BackLink } from '@/components/BackLink/BackLink'
@@ -200,6 +201,7 @@ export function SharedTripsPage() {
                     </li>
                   ))}
                 </ol>
+                {suggestion.provider === 'Geoapify' && <GeoapifyAttribution />}
                 {suggestion.exceptionReasons.length > 0 && (
                   <Alert variant="warning">
                     Esta combinação excede alguns parâmetros. A validação manual está

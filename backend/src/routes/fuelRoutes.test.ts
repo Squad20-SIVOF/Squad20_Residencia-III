@@ -122,6 +122,7 @@ test("calcula valor no servidor, sinaliza teto e atualiza hodômetro atomicament
     62.76,
     1234,
     true,
+    null,
   ]);
   expect(query).toHaveBeenCalledWith(expect.stringContaining("GREATEST"), [
     vehicle,

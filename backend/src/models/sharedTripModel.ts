@@ -14,6 +14,7 @@ type SharedTripInput = {
   passengers: number;
   distanceMeters: number;
   durationSeconds: number;
+  provider: string;
   geometry: unknown;
   stops: unknown[];
 };
@@ -169,14 +170,15 @@ const create = (input: SharedTripInput, userId: string) =>
       [trip.id, requestIds],
     );
     await client.query(
-      `INSERT INTO viagens_rotas(viagem_id,geometria,distancia_m,duracao_s,paradas)
-       VALUES($1,$2::jsonb,$3,$4,$5::jsonb)`,
+      `INSERT INTO viagens_rotas(viagem_id,geometria,distancia_m,duracao_s,paradas,provedor)
+       VALUES($1,$2::jsonb,$3,$4,$5::jsonb,$6)`,
       [
         trip.id,
         JSON.stringify(input.geometry),
         input.distanceMeters,
         input.durationSeconds,
         JSON.stringify(input.stops),
+        input.provider,
       ],
     );
     await client.query(

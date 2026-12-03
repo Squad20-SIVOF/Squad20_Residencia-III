@@ -5,6 +5,7 @@ export const fuelInputSchema = z
   .object({
     veiculo_id: fuelIdSchema,
     motorista_id: fuelIdSchema,
+    cartao_id: fuelIdSchema.nullable().optional(),
     data_abastecimento: z.iso.datetime({ offset: true }),
     combustivel: z.string().trim().min(1).max(50),
     posto: z.string().trim().min(1).max(150),

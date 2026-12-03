@@ -188,9 +188,14 @@ export default function AbastecimentosPage() {
           subtitle="Acompanhe os registros, os volumes e o teto de gastos de cada veículo."
         />
         {canManage && (
-          <ButtonLink to="/abastecimentos/registrar" className={styles.btnPrimary}>
-            + Registrar abastecimento
-          </ButtonLink>
+          <div className={styles.headerActions}>
+            <ButtonLink variant="secondary" to="/abastecimentos/cartoes">
+              Cartões de abastecimento
+            </ButtonLink>
+            <ButtonLink to="/abastecimentos/registrar" className={styles.btnPrimary}>
+              + Registrar abastecimento
+            </ButtonLink>
+          </div>
         )}
       </div>
 

@@ -1,5 +1,22 @@
 # Roteamento de Sergipe
 
+## Alternativas para demonstração
+
+O backend aceita dois modos. O formulário **Solicitar Veículo** usa o mesmo fluxo
+de seleção de endereços, cálculo e exibição da rota nos dois modos.
+
+| Modo | Variáveis no backend |
+| --- | --- |
+| Geoapify | `ROUTING_PROVIDER=geoapify` e `GEOAPIFY_API_KEY` |
+| Gateway próprio | `ROUTING_PROVIDER=gateway`, `GEOCODING_BASE_URL`, `ROUTING_ENGINE_URL` e `ROUTING_SERVICE_TOKEN` |
+
+No Render, configure a chave Geoapify como variável de ambiente do backend.
+O modo gateway também é o padrão quando `ROUTING_PROVIDER` está ausente.
+Reinicie a API após trocar o modo. Use endereços públicos de Sergipe para os testes
+da demonstração, como Shopping Jardins e Shopping RioMar, em Aracaju. Se demonstrar
+o Atendimento SVO no modo Geoapify, use dados fictícios, pois a busca desse
+formulário também encaminha o endereço de remoção ao provedor configurado.
+
 ## Hospedagem em uma VM Linux
 
 O gateway HTTPS serve Nominatim e OSRM com o recorte de Sergipe. As portas dos serviços ficam dentro da rede Docker. O mapa e o GPS do motorista continuam passando pelo frontend e pela API do projeto.

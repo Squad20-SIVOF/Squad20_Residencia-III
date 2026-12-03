@@ -5,6 +5,7 @@ export interface AddressSuggestion {
   label: string
   latitude: number
   longitude: number
+  provider?: 'Geoapify'
 }
 
 export async function searchAddresses(

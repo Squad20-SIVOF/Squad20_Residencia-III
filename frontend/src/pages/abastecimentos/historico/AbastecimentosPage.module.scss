@@ -29,6 +29,12 @@
   }
 }
 
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-2;
+}
+
 .tetoCard {
   background: light-dark(#ffffff, dark.$card);
   border: 1px solid light-dark(#e2e8f0, dark.$border);

@@ -34,6 +34,7 @@ export function FuelDetailsDialog({
     ['Combustível', record.combustivel ?? 'Não registrado'],
     ['Hodômetro', formatKm(record.km_momento_abastecimento)],
     ['Volume abastecido', `${Number(record.litros).toLocaleString('pt-BR')} L`],
+    ...(record.numero_cartao ? [['Cartão', record.numero_cartao]] : []),
   ]
 
   return (

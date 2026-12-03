@@ -316,6 +316,7 @@ const listSuggestions = async () => {
         requiresManagerReview:
           routeSharing.manualValidation || !withinThresholds,
         geometry: combinedRoute.geometry,
+        provider: combinedRoute.provider,
         stops: orderedStops,
       });
       if (suggestions.length >= 10) return suggestions;
@@ -386,6 +387,7 @@ const createSharedTrip = async (body: unknown, userId?: string) => {
         distanceMeters: candidate.sharedDistanceMeters,
         durationSeconds: Math.round(candidate.sharedDurationSeconds),
         geometry: candidate.geometry,
+        provider: candidate.provider,
         stops: candidate.stops,
       },
       userId,
