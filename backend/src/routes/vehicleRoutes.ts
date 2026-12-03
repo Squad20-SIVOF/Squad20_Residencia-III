@@ -6,6 +6,11 @@ const router = Router();
 
 router.get("/", authorize("veiculos:ler"), vehicleController.getAllVehicles);
 router.get(
+  "/vinculos-qr-ativos",
+  authorize("veiculos:ler"),
+  vehicleController.getActiveQrLinks,
+);
+router.get(
   "/disponiveis",
   authorize("veiculos:ler"),
   vehicleController.getAvailableForPeriod,

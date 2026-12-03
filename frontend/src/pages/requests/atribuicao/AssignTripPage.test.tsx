@@ -9,6 +9,7 @@ import { api } from '@/service/api'
 import { REDIRECT_DELAY_MS } from './AssignTripPage'
 import {
   getAvailableDrivers,
+  getActiveQrLinks,
   getAvailableVehicles,
   saveAssignment,
 } from './services/assignmentService'
@@ -21,6 +22,7 @@ vi.mock('./services/assignmentService', async (importOriginal) => {
     ...actual,
     getAvailableVehicles: vi.fn<typeof actual.getAvailableVehicles>(),
     getAvailableDrivers: vi.fn<typeof actual.getAvailableDrivers>(),
+    getActiveQrLinks: vi.fn<typeof actual.getActiveQrLinks>(),
     saveAssignment: vi.fn<typeof actual.saveAssignment>(),
   }
 })
@@ -101,6 +103,7 @@ const fullText = (text: string) => (_: string, element: Element | null) =>
 const confirmButton = () => screen.getByRole('button', { name: 'Confirmar atribuição' })
 
 beforeEach(() => {
+  vi.mocked(getActiveQrLinks).mockResolvedValue([])
   vi.mocked(api).mockImplementation(async (path) => {
     if (
       path === '/solicitacoes?status=Pendente&pagina=1&limite=5' ||
@@ -157,6 +160,27 @@ beforeEach(() => {
   vi.mocked(getAvailableVehicles).mockResolvedValue(VEHICLES)
   vi.mocked(getAvailableDrivers).mockResolvedValue(DRIVERS)
   vi.mocked(saveAssignment).mockResolvedValue()
+})
+
+test('exibe o vínculo QR e seleciona o par disponível para o gestor', async () => {
+  vi.mocked(getActiveQrLinks).mockResolvedValue([
+    {
+      motoristaId: 'd2',
+      motoristaNome: 'Rafael Costa',
+      veiculoId: 'v2',
+      veiculoModelo: 'Hyundai HB20',
+      veiculoPlaca: 'HIJ-6K78',
+      vinculadoEm: '2026-12-03T12:00:00Z',
+    },
+  ])
+  renderAt()
+  expect(await screen.findByText('Vinculado por QR a Rafael Costa')).toBeVisible()
+  expect(screen.getByText('Vinculado por QR a Hyundai HB20 · HIJ-6K78')).toBeVisible()
+  await waitFor(() => expect(confirmButton()).toBeEnabled())
+  await userEvent.click(confirmButton())
+  expect(saveAssignment).toHaveBeenCalledWith(
+    expect.objectContaining({ vehicleId: 'v2', driverId: 'd2' }),
+  )
 })
 
 afterEach(() => {

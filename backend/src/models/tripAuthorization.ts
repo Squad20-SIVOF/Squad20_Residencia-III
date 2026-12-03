@@ -9,6 +9,7 @@ export const authorizeTripActor = async (
   userId: string,
   ownOnly = false,
   allowSvoCancellation = false,
+  missingDriverError?: { status: number; message: string },
 ) => {
   await client.query("SELECT pg_advisory_xact_lock_shared(2034, 1)");
   const { rows } = await client.query<{ motorista_id: string | null }>(
@@ -35,7 +36,10 @@ export const authorizeTripActor = async (
       [rows[0].motorista_id],
     );
     if (!driver.rows.length)
-      throw new DomainError(404, "Viagem não encontrada");
+      throw new DomainError(
+        missingDriverError?.status ?? 404,
+        missingDriverError?.message ?? "Viagem não encontrada",
+      );
   }
   return { userId, manager, svoManager };
 };
