@@ -23,10 +23,6 @@
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-
-  &:hover {
-    background-color: light-dark(#1d4ed8, dark.$primary-fill);
-  }
 }
 
 .headerActions {

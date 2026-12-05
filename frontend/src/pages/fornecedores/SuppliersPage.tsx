@@ -260,7 +260,7 @@ export function SuppliersPage() {
                             Editar
                           </Button>
                           <Button
-                            variant="danger-outline"
+                            variant="secondary"
                             data-table-destructive
                             onClick={() => setDeleting(row)}
                           >

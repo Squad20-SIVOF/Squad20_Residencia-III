@@ -298,7 +298,7 @@ export function FinesPage() {
                             Editar
                           </Button>
                           <Button
-                            variant="danger-outline"
+                            variant="secondary"
                             data-table-destructive
                             onClick={() => setDeleting(row)}
                           >
