@@ -268,6 +268,7 @@ test('alertas da frota mostram só os alertas existentes, cada um com seu destin
   const card = await findAlertsCard()
   expect(within(card).getByText('2 abertos')).toBeInTheDocument()
   expect(within(card).getAllByRole('listitem')).toHaveLength(2)
+  expect(within(card).queryByRole('navigation')).not.toBeInTheDocument()
 
   expect(within(card).getByRole('link', { name: 'CNH vencida' })).toHaveAttribute(
     'href',
@@ -284,6 +285,54 @@ test('alertas da frota mostram só os alertas existentes, cada um com seu destin
   expect(reports).toHaveLength(2)
   for (const report of reports) expect(report).toHaveAttribute('href', '/relatorios')
   expect(within(card).getByText('Status do sistema: OK')).toBeInTheDocument()
+})
+
+test('pagina a lista de alertas sem alterar o total de alertas abertos', async () => {
+  vi.mocked(getAlertSummary).mockResolvedValue({
+    ...EMPTY_ALERTS,
+    manutencao: {
+      total: 17,
+      criticas: 17,
+      itens: Array.from({ length: 17 }, (_, index) => ({
+        id: `m${index + 1}`,
+        placa: `DEMO-${index + 1}`,
+        quilometragem: 20000,
+        km_restantes: -1000,
+        severity: 'critica',
+      })),
+    },
+  })
+
+  renderHome()
+  const card = within(await findAlertsCard())
+  const list = within(card.getByRole('list', { name: 'Lista de alertas' }))
+  const pagination = within(
+    card.getByRole('navigation', { name: 'Paginação de alertas' }),
+  )
+  const previous = pagination.getByRole('button', { name: 'Anterior' })
+  const next = pagination.getByRole('button', { name: 'Próxima' })
+
+  expect(list.getAllByRole('listitem')).toHaveLength(5)
+  expect(list.getByText(/^DEMO-1 · /)).toBeInTheDocument()
+  expect(list.queryByText(/^DEMO-6 · /)).not.toBeInTheDocument()
+  expect(previous).toBeDisabled()
+
+  await userEvent.click(next)
+  expect(pagination.getByText('Página 2 de 4')).toBeInTheDocument()
+  expect(list.getByText(/^DEMO-6 · /)).toBeInTheDocument()
+  expect(list.queryByText(/^DEMO-1 · /)).not.toBeInTheDocument()
+
+  await userEvent.click(next)
+  await userEvent.click(next)
+  expect(pagination.getByText('Página 4 de 4')).toBeInTheDocument()
+  expect(pagination.getByText('Mostrando 2 de 17 alertas')).toBeInTheDocument()
+  expect(list.getAllByRole('listitem')).toHaveLength(2)
+  expect(next).toBeDisabled()
+  expect(card.getByText('17 abertos')).toBeInTheDocument()
+
+  await userEvent.click(previous)
+  expect(pagination.getByText('Página 3 de 4')).toBeInTheDocument()
+  expect(list.getAllByRole('listitem')).toHaveLength(5)
 })
 
 test('sem alertas, o card mostra só a faixa de status', async () => {

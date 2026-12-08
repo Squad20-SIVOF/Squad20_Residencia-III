@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { ButtonLink } from '@/components/ButtonLink'
 import { Card } from '@/components/Card'
+import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
 import { classNames } from '@/utils/classNames'
 import type { FleetAlert } from '../../types'
 import { plural } from '../../utils/dashboardRules'
@@ -37,14 +39,18 @@ function ReportIcon() {
   )
 }
 
-/** A lista acompanha a quantidade de alertas: sem alertas, fica só a faixa de status. */
 export function AlertsCard({
   alerts,
   canOpenDrivers,
   canOpenReports,
   className,
 }: AlertsCardProps) {
+  const [page, setPage] = useState(1)
   const hasCritical = alerts.some((alert) => alert.isCritical)
+  const totalPages = Math.max(1, Math.ceil(alerts.length / TABLE_PAGE_SIZE))
+  const currentPage = Math.min(page, totalPages)
+  const start = (currentPage - 1) * TABLE_PAGE_SIZE
+  const visibleAlerts = alerts.slice(start, start + TABLE_PAGE_SIZE)
 
   return (
     <Card
@@ -58,9 +64,9 @@ export function AlertsCard({
       }
       className={className}
     >
-      {alerts.length > 0 && (
-        <ul className={styles.list}>
-          {alerts.map((alert) => (
+      {visibleAlerts.length > 0 && (
+        <ul className={styles.list} aria-label="Lista de alertas">
+          {visibleAlerts.map((alert) => (
             <li key={alert.id} className={styles.item}>
               <WarningIcon
                 className={classNames(
@@ -98,6 +104,19 @@ export function AlertsCard({
             </li>
           ))}
         </ul>
+      )}
+      {totalPages > 1 && (
+        <Pagination
+          itemLabel="alertas"
+          shownCount={visibleAlerts.length}
+          totalCount={alerts.length}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          hasPrevious={currentPage > 1}
+          hasNext={currentPage < totalPages}
+          onPrevious={() => setPage(currentPage - 1)}
+          onNext={() => setPage(currentPage + 1)}
+        />
       )}
       <p className={styles.status}>
         <svg
