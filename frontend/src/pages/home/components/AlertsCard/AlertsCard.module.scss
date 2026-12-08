@@ -4,11 +4,46 @@
 
 .list {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: $space-2;
   margin: 0;
   padding: 0;
   list-style: none;
+
+  &[data-paginated] {
+    display: grid;
+    grid-template-rows: repeat(var(--alerts-per-page), minmax(7.75rem, max-content));
+    align-content: start;
+
+    @include up(sm) {
+      grid-template-rows: repeat(var(--alerts-per-page), minmax(4.5rem, max-content));
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-direction] {
+      --page-entry-offset: #{$space-2};
+
+      animation: pageEnter $transition-fast both;
+    }
+
+    &[data-direction='previous'] {
+      --page-entry-offset: #{-$space-2};
+    }
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateX(var(--page-entry-offset));
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .item {

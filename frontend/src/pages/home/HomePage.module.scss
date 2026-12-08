@@ -55,6 +55,7 @@
   @include up(lg) {
     grid-column: 1;
     grid-row: 2;
+    align-self: stretch;
   }
 }
 
@@ -62,6 +63,7 @@
   @include up(lg) {
     grid-column: 2;
     grid-row: 2;
+    align-self: stretch;
   }
 }
 

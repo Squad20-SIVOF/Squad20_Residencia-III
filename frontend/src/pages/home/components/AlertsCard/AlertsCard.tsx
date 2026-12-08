@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/Badge'
 import { ButtonLink } from '@/components/ButtonLink'
@@ -15,6 +15,10 @@ export interface AlertsCardProps {
   canOpenReports: boolean
   className?: string
 }
+
+type PageDirection = 'next' | 'previous'
+
+const pageSizeStyle = { '--alerts-per-page': TABLE_PAGE_SIZE } as CSSProperties
 
 function WarningIcon({ className }: { className: string }) {
   return (
@@ -46,11 +50,17 @@ export function AlertsCard({
   className,
 }: AlertsCardProps) {
   const [page, setPage] = useState(1)
+  const [direction, setDirection] = useState<PageDirection>()
   const hasCritical = alerts.some((alert) => alert.isCritical)
   const totalPages = Math.max(1, Math.ceil(alerts.length / TABLE_PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const start = (currentPage - 1) * TABLE_PAGE_SIZE
   const visibleAlerts = alerts.slice(start, start + TABLE_PAGE_SIZE)
+
+  function changePage(nextDirection: PageDirection) {
+    setDirection(nextDirection)
+    setPage(currentPage + (nextDirection === 'next' ? 1 : -1))
+  }
 
   return (
     <Card
@@ -65,7 +75,14 @@ export function AlertsCard({
       className={className}
     >
       {visibleAlerts.length > 0 && (
-        <ul className={styles.list} aria-label="Lista de alertas">
+        <ul
+          key={currentPage}
+          className={styles.list}
+          aria-label="Lista de alertas"
+          data-paginated={totalPages > 1 || undefined}
+          data-direction={direction}
+          style={pageSizeStyle}
+        >
           {visibleAlerts.map((alert) => (
             <li key={alert.id} className={styles.item}>
               <WarningIcon
@@ -114,8 +131,8 @@ export function AlertsCard({
           totalPages={totalPages}
           hasPrevious={currentPage > 1}
           hasNext={currentPage < totalPages}
-          onPrevious={() => setPage(currentPage - 1)}
-          onNext={() => setPage(currentPage + 1)}
+          onPrevious={() => changePage('previous')}
+          onNext={() => changePage('next')}
         />
       )}
       <p className={styles.status}>
