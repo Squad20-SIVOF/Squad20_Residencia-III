@@ -2,6 +2,13 @@ import { api } from '@/service/api'
 
 export type ReportKind =
   'Viagens' | 'Manutenção' | 'Combustível' | 'Motoristas' | 'Vistorias'
+export const reportPeriods = [
+  'Este mês',
+  'Mês anterior',
+  'Últimos 3 meses',
+  'Este ano',
+] as const
+
 export interface ReportRow {
   entidade_id: string
   entidade: string
@@ -12,7 +19,7 @@ export interface ReportRow {
 }
 export interface ReportFilters {
   kind: ReportKind
-  period: string
+  period: (typeof reportPeriods)[number]
 }
 const paths: Record<ReportKind, string> = {
   Viagens: 'viagens',
@@ -22,16 +29,31 @@ const paths: Record<ReportKind, string> = {
   Vistorias: 'vistorias',
 }
 
-function dateRange(period: string) {
-  const today = new Date()
-  const start = new Date(today.getFullYear(), today.getMonth(), 1)
-  if (period === 'Mês anterior') start.setMonth(start.getMonth() - 1)
-  if (period === 'Últimos 3 meses') start.setMonth(start.getMonth() - 2)
-  if (period === 'Este ano') start.setMonth(0)
-  const end =
-    period === 'Mês anterior' ? new Date(today.getFullYear(), today.getMonth(), 0) : today
-  const iso = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+function dateRange(period: ReportFilters['period']) {
+  const [year, month] = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bahia',
+    year: 'numeric',
+    month: '2-digit',
+  })
+    .formatToParts(new Date())
+    .filter(({ type }) => type === 'year' || type === 'month')
+    .map(({ value }) => Number(value)) as [number, number]
+  const currentMonth = month - 1
+  const startMonth = {
+    'Este mês': currentMonth,
+    'Mês anterior': currentMonth - 1,
+    'Últimos 3 meses': currentMonth - 2,
+    'Este ano': 0,
+  }[period]
+  const endMonth = {
+    'Este mês': currentMonth + 1,
+    'Mês anterior': currentMonth,
+    'Últimos 3 meses': currentMonth + 1,
+    'Este ano': 12,
+  }[period]
+  const start = new Date(Date.UTC(year, startMonth, 1))
+  const end = new Date(Date.UTC(year, endMonth, 0))
+  const iso = (date: Date) => date.toISOString().slice(0, 10)
   return { data_inicio: iso(start), data_fim: iso(end) }
 }
 

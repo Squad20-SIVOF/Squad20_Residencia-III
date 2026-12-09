@@ -7,7 +7,8 @@ import { AppRoutes } from './App'
 import { getReport } from '@/pages/relatorios/reportService'
 import * as authService from '@/service/authService'
 
-vi.mock('@/pages/relatorios/reportService', () => ({
+vi.mock('@/pages/relatorios/reportService', async (original) => ({
+  ...(await original<typeof import('@/pages/relatorios/reportService')>()),
   getReport: vi.fn<typeof getReport>(),
 }))
 
@@ -364,8 +365,6 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
   await chooseOption(user, screen.getByLabelText('Tipo de Relatório'), 'Manutenção')
   await chooseOption(user, screen.getByLabelText('Veículo/Motorista'), 'ABC-1234')
 
-  await user.click(screen.getByRole('button', { name: 'Gerar Relatório' }))
-
   expect(
     await screen.findByRole('heading', {
       name: 'Relatório de Manutenção — Mês anterior',
@@ -375,6 +374,52 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
     kind: 'Manutenção',
     period: 'Mês anterior',
   })
+  expect(await screen.findByText('Dados do sistema · ABC-1234')).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Gerar Relatório' }))
+  expect(await screen.findByText('Dados do sistema · ABC-1234')).toBeVisible()
+})
+
+test('imprime o relatório do cartão escolhido no primeiro clique após carregar os dados', async () => {
+  vi.mocked(getReport).mockImplementation(({ kind }) =>
+    Promise.resolve(kind === 'Manutenção' ? reportRows.maintenance : reportRows.trips),
+  )
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+  try {
+    const user = userEvent.setup()
+    renderAt('/relatorios')
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Exportar relatório de Manutenção em PDF',
+      }),
+    )
+    await waitFor(() => expect(print).toHaveBeenCalledTimes(1))
+    expect(
+      screen.getByRole('heading', { name: 'Relatório de Manutenção — Este mês' }),
+    ).toBeVisible()
+    expect(getReport).toHaveBeenLastCalledWith({ kind: 'Manutenção', period: 'Este mês' })
+  } finally {
+    print.mockRestore()
+  }
+})
+
+test('passar o mouse pelo cartão atualiza o tipo e os dados da prévia', async () => {
+  vi.mocked(getReport).mockImplementation(({ kind }) =>
+    Promise.resolve(kind === 'Manutenção' ? reportRows.maintenance : reportRows.trips),
+  )
+  const user = userEvent.setup()
+  renderAt('/relatorios')
+
+  await user.hover(await screen.findByRole('button', { name: 'Relatório de Manutenção' }))
+
+  expect(
+    await screen.findByRole('heading', { name: 'Relatório de Manutenção — Este mês' }),
+  ).toBeVisible()
+  expect(await screen.findByText('Mostrando 1 de 1 registros')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Relatório de Manutenção' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(getReport).toHaveBeenLastCalledWith({ kind: 'Manutenção', period: 'Este mês' })
 })
 
 test('/viagens abre o Painel de Viagens, sem redirecionar', async () => {
