@@ -18,7 +18,6 @@ import type { AppLayoutContext } from '@/layouts/AppLayout/AppLayout'
 import { listPendingRequests } from '@/pages/requests/services/requestApi'
 import {
   listSvoRequests,
-  svoAssignmentPath,
   svoDetailsPath,
   type SvoStatusFilter,
 } from '@/pages/requests/atendimento-svo/services/svoApi'
@@ -40,6 +39,7 @@ interface RequestCardData {
   searchValues?: string[]
   detailsPath: string
   assignmentPath?: string
+  canAnalyze?: boolean
 }
 
 const SVO_STATUS_OPTIONS: SelectOption<SvoStatusFilter>[] = [
@@ -64,7 +64,7 @@ const svoExamples: RequestCardData[] = svoAssignmentExamples.map((example) => ({
   ],
   searchValues: Object.values(example.formValues),
   detailsPath: svoDetailsPath(example.id),
-  assignmentPath: svoAssignmentPath(example.id),
+  canAnalyze: true,
 }))
 
 function RequestFields({ fields }: { fields: RequestCardData['fields'] }) {
@@ -80,7 +80,7 @@ function RequestFields({ fields }: { fields: RequestCardData['fields'] }) {
   )
 }
 
-function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
+function RequestCard({ row }: { row: RequestCardData }) {
   return (
     <article className={styles.card} data-important={row.important || undefined}>
       <header className={styles.cardHeader}>
@@ -103,25 +103,25 @@ function RequestCard({ row, isSvo }: { row: RequestCardData; isSvo: boolean }) {
       <div className={styles.actions}>
         {row.assignmentPath && (
           <ButtonLink
-            variant={isSvo ? 'success' : 'primary-outline'}
+            variant="primary-outline"
             to={row.assignmentPath}
-            aria-label={
-              isSvo
-                ? `Analisar solicitação ${row.code}`
-                : `Atribuir veículo e motorista à solicitação ${row.code}`
-            }
+            aria-label={`Atribuir veículo e motorista à solicitação ${row.code}`}
             iconStart={<Car size={16} />}
           >
-            {isSvo ? 'Analisar solicitação' : 'Atribuir'}
+            Atribuir
           </ButtonLink>
         )}
         <ButtonLink
-          variant="secondary"
+          variant={row.canAnalyze ? 'success' : 'secondary'}
           to={row.detailsPath}
-          aria-label={`Ver detalhes da solicitação ${row.code}`}
-          iconStart={<Info size={16} />}
+          aria-label={
+            row.canAnalyze
+              ? `Analisar solicitação ${row.code}`
+              : `Ver detalhes da solicitação ${row.code}`
+          }
+          iconStart={row.canAnalyze ? <Car size={16} /> : <Info size={16} />}
         >
-          Ver detalhes
+          {row.canAnalyze ? 'Analisar solicitação' : 'Ver detalhes'}
         </ButtonLink>
       </div>
     </article>
@@ -172,10 +172,9 @@ export default function SolicitacoesPendentesPage() {
             ? svoDetailsPath(row.id)
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}`,
           assignmentPath: isSvo
-            ? row.status === 'Registrada'
-              ? svoDetailsPath(row.id)
-              : undefined
+            ? undefined
             : `/viagens/solicitacoes/${encodeURIComponent(row.id)}/atribuir`,
+          canAnalyze: isSvo && row.status === 'Registrada',
           fields: isSvo
             ? [
                 ['Endereço da remoção', row.origem || 'Não informado'],
@@ -311,7 +310,7 @@ export default function SolicitacoesPendentesPage() {
           {rows.length ? (
             <div className={styles.cards}>
               {rows.map((row) => (
-                <RequestCard key={row.detailsPath} row={row} isSvo={isSvo} />
+                <RequestCard key={row.detailsPath} row={row} />
               ))}
             </div>
           ) : (

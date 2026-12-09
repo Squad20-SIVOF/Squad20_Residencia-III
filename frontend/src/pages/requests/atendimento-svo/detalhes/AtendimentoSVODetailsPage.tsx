@@ -61,6 +61,11 @@ export function AtendimentoSVODetailsPage() {
   const address = attendance?.endereco_ocorrencia ?? example?.origin
   const registeredAt = attendance?.criado_em ?? example?.registeredAt
   const status = attendance?.status ?? (example ? 'Pendente' : undefined)
+  const canDecide =
+    canManage &&
+    !!attendance &&
+    !['Finalizada', 'Cancelada', 'Recusada'].includes(attendance.status)
+  const canReject = status === 'Registrada'
   const code = example?.code ?? attendance?.id.slice(0, 8)
   const values: Record<string, string | null | undefined> = example?.formValues ?? {
     ...responses?.campos,
@@ -323,55 +328,49 @@ export function AtendimentoSVODetailsPage() {
                 <p className={layout.callout}>Veículo e motorista não informados.</p>
               )}
               {attendance?.motivo_recusa && (
-                <p className={layout.callout}>
-                  Motivo da recusa: {attendance.motivo_recusa}
-                </p>
-              )}
-              {canManage &&
-                !example &&
-                !['Finalizada', 'Cancelada', 'Recusada'].includes(status ?? '') && (
-                  <div className={styles.assignmentActions}>
-                    {status === 'Registrada' && !example && (
-                      <Button
-                        variant="danger-outline"
-                        disabled={savingDecision}
-                        onClick={() => {
-                          setDecision('reject')
-                          setReason('')
-                          setDecisionError('')
-                        }}
-                      >
-                        Recusar atendimento
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      disabled={savingDecision}
-                      onClick={() => {
-                        setDecision('cancel')
-                        setReason('')
-                        setDecisionError('')
-                      }}
-                    >
-                      Cancelar atendimento
-                    </Button>
+                <dl className={layout.details}>
+                  <div
+                    className={`${layout.fullField} ${layout.callout} ${styles.narrative}`}
+                  >
+                    <dt>Motivo da recusa</dt>
+                    <dd>{attendance.motivo_recusa}</dd>
                   </div>
-                )}
-              {decision && (
+                </dl>
+              )}
+              {canDecide && !decision && (
+                <div className={styles.assignmentActions}>
+                  <Button
+                    variant={canReject ? 'danger-outline' : 'danger'}
+                    disabled={savingDecision}
+                    onClick={() => {
+                      setDecision(canReject ? 'reject' : 'cancel')
+                      setReason('')
+                      setDecisionError('')
+                    }}
+                  >
+                    {canReject ? 'Recusar atendimento' : 'Cancelar atendimento'}
+                  </Button>
+                </div>
+              )}
+              {canDecide && decision && (
                 <form className={styles.decisionForm} onSubmit={submitDecision}>
-                  <p>
-                    {decision === 'reject'
-                      ? 'Informe o motivo da recusa.'
-                      : 'Informe o motivo do cancelamento. A viagem vinculada também será cancelada.'}
-                  </p>
+                  {decision === 'cancel' && (
+                    <p>A viagem vinculada também será cancelada.</p>
+                  )}
                   <TextAreaField
                     label={
                       decision === 'reject'
                         ? 'Motivo da recusa'
                         : 'Motivo do cancelamento'
                     }
+                    placeholder={
+                      decision === 'reject'
+                        ? 'Descreva por que o atendimento foi recusado.'
+                        : undefined
+                    }
                     value={reason}
                     onChange={setReason}
+                    minLength={3}
                     maxLength={500}
                     required
                     disabled={savingDecision}
