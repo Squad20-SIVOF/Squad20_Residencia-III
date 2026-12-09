@@ -44,6 +44,27 @@
   background-color: $color-card;
   border: 1px solid $color-border;
   border-radius: $radius-md;
+
+  &[data-active],
+  &:focus-within {
+    border-color: $color-primary;
+  }
+
+  @include hover {
+    border-color: $color-primary;
+    box-shadow: $shadow-card;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition:
+      border-color $transition-fast,
+      box-shadow $transition-fast,
+      transform $transition-fast;
+
+    @include hover {
+      transform: translateY(-2px);
+    }
+  }
 }
 
 .reportIcon {
@@ -67,6 +88,20 @@
     margin: 0;
     color: $color-text-muted;
     font-size: $font-size-xsmall;
+  }
+}
+
+.reportSelect {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    color: $color-primary;
   }
 }
 
@@ -107,6 +142,10 @@
   background-color: $color-surface;
   border-radius: $radius-md;
 
+  @media screen and (prefers-reduced-motion: no-preference) {
+    animation: showPreview $transition-fast both;
+  }
+
   > h3 {
     margin: 0;
     font-size: $font-size-small;
@@ -117,6 +156,18 @@
     margin: 0;
     color: $color-text-muted;
     font-size: $font-size-xsmall;
+  }
+}
+
+@keyframes showPreview {
+  from {
+    opacity: 0;
+    transform: translateY($space-1);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -181,6 +232,12 @@
   }
 }
 
+.previewOnScreen {
+  display: grid;
+  gap: $space-gutter-xs;
+  min-width: 0;
+}
+
 .previewOnPrint {
   display: none;
 }
@@ -219,11 +276,18 @@
 }
 
 @media print {
+  :global(#root) :has(> main .page):has(> aside) {
+    display: block;
+
+    > :global(aside) {
+      display: none;
+    }
+  }
+
   .filters,
   .catalog,
   .notice,
-  .previewOnScreen,
-  .previewPagination {
+  .previewOnScreen {
     display: none !important;
   }
 
@@ -238,6 +302,10 @@
   .previewOuter {
     border: 0;
     box-shadow: none;
+  }
+
+  .previewTable {
+    overflow: visible;
   }
 
   .chart {

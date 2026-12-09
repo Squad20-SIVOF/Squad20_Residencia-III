@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ClipboardCheck, FileDown, Fuel, Route, Users, Wrench } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
@@ -12,6 +12,7 @@ import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { formatDecimal } from '@/utils/format'
 import {
   getReport,
+  reportPeriods,
   type ReportFilters,
   type ReportKind,
   type ReportRow,
@@ -21,7 +22,7 @@ import styles from './RelatoriosPage.module.scss'
 const kinds: { name: ReportKind; subtitle: string; icon: typeof Route }[] = [
   {
     name: 'Viagens',
-    subtitle: 'Viagens finalizadas e quilômetros registrados',
+    subtitle: 'Viagens agendadas, em andamento e concluídas por veículo',
     icon: Route,
   },
   {
@@ -36,7 +37,7 @@ const kinds: { name: ReportKind; subtitle: string; icon: typeof Route }[] = [
   },
   {
     name: 'Motoristas',
-    subtitle: 'Viagens finalizadas e quilômetros por motorista',
+    subtitle: 'Viagens e quilômetros das viagens concluídas por motorista',
     icon: Users,
   },
   {
@@ -45,7 +46,6 @@ const kinds: { name: ReportKind; subtitle: string; icon: typeof Route }[] = [
     icon: ClipboardCheck,
   },
 ]
-const periods = ['Este mês', 'Mês anterior', 'Últimos 3 meses', 'Este ano']
 const initial: ReportFilters = { period: 'Este mês', kind: 'Viagens' }
 const number = (value: number | string | null | undefined) =>
   value == null ? '—' : formatDecimal(Number(value))
@@ -53,6 +53,12 @@ const currency = (value: number | string | null | undefined) =>
   value == null
     ? '—'
     : Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+const csvNumber = (value: number | string | null) => String(value ?? '').replace('.', ',')
+const csvText = (value: string) => {
+  const text = /^\s*[=+@-]/.test(value) ? `'${value}` : value
+  return `"${text.replace(/"/g, '""')}"`
+}
 
 const COLUMNS: DataTableColumn<ReportRow>[] = [
   {
@@ -90,19 +96,24 @@ const COLUMNS: DataTableColumn<ReportRow>[] = [
 
 export function RelatoriosPage() {
   useDocumentTitle('Relatórios')
-  const [draft, setDraft] = useState(initial)
   const [filters, setFilters] = useState(initial)
   const [entity, setEntity] = useState('Todos')
   const [page, setPage] = useState(1)
   const [message, setMessage] = useState('')
+  const [printPending, setPrintPending] = useState(false)
+  const previewTimer = useRef<number | undefined>(undefined)
+  const cancelHoverPreview = useCallback(
+    () => window.clearTimeout(previewTimer.current),
+    [],
+  )
+  useEffect(() => cancelHoverPreview, [cancelHoverPreview])
   const load = useCallback(() => getReport(filters), [filters])
   const result = useAsync(load)
-  const rows = useMemo(() => {
-    if (result.status !== 'success') return []
-    return entity === 'Todos'
-      ? result.data
-      : result.data.filter((row) => row.entidade_id === entity)
-  }, [entity, result])
+  const reportRows = result.status === 'success' ? result.data : []
+  const rows =
+    entity === 'Todos'
+      ? reportRows
+      : reportRows.filter((row) => row.entidade_id === entity)
   const totalPages = Math.max(1, Math.ceil(rows.length / TABLE_PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const pageRows = rows.slice(
@@ -120,15 +131,44 @@ export function RelatoriosPage() {
   )
   const maxBar = Math.max(1, ...rows.map((row) => row.registros))
 
+  useEffect(() => {
+    if (!printPending || result.status === 'loading') return
+    const frame = window.requestAnimationFrame(() => {
+      if (result.status === 'error') {
+        setMessage('Não foi possível carregar os dados para exportação.')
+      } else if (rows.length === 0) {
+        setMessage('Nenhum registro para exportar com os filtros selecionados.')
+      } else {
+        window.print()
+      }
+      setPrintPending(false)
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [printPending, result.status, rows.length])
+
+  function selectFilters(next: ReportFilters) {
+    cancelHoverPreview()
+    if (next.kind === filters.kind && next.period === filters.period) return
+    setFilters(next)
+    setEntity('Todos')
+    setPage(1)
+    setMessage('')
+    setPrintPending(false)
+  }
+
   function downloadCsv(exportRows: ReportRow[], kind: ReportKind) {
+    if (exportRows.length === 0) {
+      setMessage('Nenhum registro para exportar com os filtros selecionados.')
+      return
+    }
     const csv = [
       ['Veículo/Motorista', 'Registros', 'Km', 'Litros', 'Custo'],
       ...exportRows.map((row) => [
-        row.entidade,
+        csvText(row.entidade),
         String(row.registros),
-        String(row.quilometros ?? ''),
-        String(row.litros ?? ''),
-        String(row.custo ?? ''),
+        csvNumber(row.quilometros),
+        csvNumber(row.litros),
+        csvNumber(row.custo),
       ]),
     ]
       .map((row) => row.join(';'))
@@ -148,20 +188,24 @@ export function RelatoriosPage() {
       downloadCsv(rows, kind)
       return
     }
+    const exportEntity = kind === filters.kind ? entity : 'Todos'
     void getReport({ kind, period: filters.period })
-      .then((data) => downloadCsv(data, kind))
+      .then((data) =>
+        downloadCsv(
+          exportEntity === 'Todos'
+            ? data
+            : data.filter((row) => row.entidade_id === exportEntity),
+          kind,
+        ),
+      )
       .catch(() => setMessage('Não foi possível carregar os dados para exportação.'))
   }
 
   function exportPdf(kind: ReportKind) {
-    if (kind === filters.kind) {
-      window.print()
-      return
-    }
-    setDraft((current) => ({ ...current, kind }))
-    setFilters((current) => ({ ...current, kind }))
-    setEntity('Todos')
-    setMessage(`Prévia de ${kind} carregada. Selecione PDF novamente para imprimir.`)
+    cancelHoverPreview()
+    if (kind !== filters.kind) selectFilters({ ...filters, kind })
+    setMessage('')
+    setPrintPending(true)
   }
 
   return (
@@ -175,38 +219,41 @@ export function RelatoriosPage() {
         label="Filtros do relatório"
         onSubmit={(event) => {
           event.preventDefault()
-          setFilters(draft)
-          setEntity('Todos')
-          setPage(1)
+          setMessage('')
+          result.reload()
         }}
       >
-        <SelectField
+        <SelectField<ReportFilters['period']>
           label="Período"
-          value={draft.period}
-          options={periods.map((value) => ({ value, label: value }))}
-          onChange={(period) => setDraft((current) => ({ ...current, period }))}
+          value={filters.period}
+          options={reportPeriods.map((value) => ({ value, label: value }))}
+          onChange={(period) => selectFilters({ ...filters, period })}
         />
         <SelectField<ReportKind>
           label="Tipo de Relatório"
-          value={draft.kind}
+          value={filters.kind}
           options={kinds.map(({ name }) => ({ value: name, label: name }))}
-          onChange={(kind) => setDraft((current) => ({ ...current, kind }))}
+          onChange={(kind) => selectFilters({ ...filters, kind })}
         />
         <SelectField
           label="Veículo/Motorista"
           value={entity}
           options={[
             { value: 'Todos', label: 'Todos' },
-            ...(result.status === 'success'
-              ? result.data.map((row) => ({
-                  value: row.entidade_id,
-                  label: row.entidade,
-                }))
-              : []),
+            ...reportRows.map((row) => ({ value: row.entidade_id, label: row.entidade })),
           ]}
-          onChange={setEntity}
+          onChange={(value) => {
+            setEntity(value)
+            setPage(1)
+            setMessage('')
+            setPrintPending(false)
+          }}
         />
-        <Button type="submit" iconStart={<FileDown size={16} />}>
+        <Button
+          type="submit"
+          isLoading={result.status === 'loading'}
+          iconStart={<FileDown size={16} />}
+        >
           Gerar Relatório
         </Button>
       </Toolbar>
@@ -216,18 +263,46 @@ export function RelatoriosPage() {
           <h2 id="report-types-title">Tipos de Relatório</h2>
           <div className={styles.list}>
             {kinds.map(({ name, subtitle, icon: Icon }) => (
-              <article className={styles.report} key={name}>
+              <article
+                className={styles.report}
+                key={name}
+                data-active={filters.kind === name || undefined}
+                onPointerEnter={(event) => {
+                  if (
+                    event.pointerType !== 'mouse' ||
+                    printPending ||
+                    filters.kind === name
+                  )
+                    return
+                  cancelHoverPreview()
+                  previewTimer.current = window.setTimeout(
+                    () => selectFilters({ ...filters, kind: name }),
+                    160,
+                  )
+                }}
+                onPointerLeave={cancelHoverPreview}
+              >
                 <span className={styles.reportIcon} aria-hidden="true">
                   <Icon size={19} />
                 </span>
                 <div className={styles.reportText}>
-                  <h3>Relatório de {name}</h3>
+                  <h3>
+                    <button
+                      type="button"
+                      className={styles.reportSelect}
+                      aria-pressed={filters.kind === name}
+                      onClick={() => selectFilters({ ...filters, kind: name })}
+                    >
+                      Relatório de {name}
+                    </button>
+                  </h3>
                   <p>{subtitle}</p>
                 </div>
                 <div className={styles.export}>
                   <Button
                     variant="danger-outline"
                     onClick={() => exportPdf(name)}
+                    disabled={printPending}
                     aria-label={`Exportar relatório de ${name} em PDF`}
                   >
                     PDF
@@ -247,7 +322,11 @@ export function RelatoriosPage() {
 
         <section className={styles.previewOuter} aria-labelledby="report-preview-title">
           <h2 id="report-preview-title">Pré-visualização do Relatório</h2>
-          <div className={styles.preview}>
+          <div
+            className={styles.preview}
+            key={filters.kind}
+            aria-busy={result.status === 'loading'}
+          >
             <h3>
               Relatório de {filters.kind} —{' '}
               {filters.kind === 'Vistorias' ? 'Checklist atual' : filters.period}
@@ -304,44 +383,62 @@ export function RelatoriosPage() {
                     </dd>
                   </div>
                 </dl>
-                <figure
-                  className={styles.chart}
-                  aria-label="Registros por veículo ou motorista"
-                >
-                  {rows.slice(0, 7).map((row) => (
-                    <div
-                      className={styles.bar}
-                      key={row.entidade_id}
-                      title={`${row.entidade}: ${row.registros} registros`}
-                      style={{
-                        height: `${Math.max(2, (row.registros / maxBar) * 100)}%`,
-                      }}
-                    />
-                  ))}
-                  {rows.length === 0 && (
-                    <p>Sem dados registrados para o período selecionado.</p>
-                  )}
-                </figure>
-                <DataTable
-                  className={styles.previewTable}
-                  caption="Dados do relatório"
-                  rows={pageRows}
-                  columns={COLUMNS}
-                  getRowKey={(row) => row.entidade_id}
-                />
-                <div className={styles.previewPagination}>
-                  <Pagination
-                    itemLabel="registros"
-                    shownCount={pageRows.length}
-                    totalCount={rows.length}
-                    currentPage={currentPage}
-                    totalPages={totalPages}
-                    hasPrevious={currentPage > 1}
-                    hasNext={currentPage < totalPages}
-                    onPrevious={() => setPage(currentPage - 1)}
-                    onNext={() => setPage(currentPage + 1)}
+                {rows.length ? (
+                  <>
+                    <figure
+                      className={styles.chart}
+                      aria-label="Registros por veículo ou motorista"
+                    >
+                      {rows.slice(0, 7).map((row) => (
+                        <div
+                          className={styles.bar}
+                          key={row.entidade_id}
+                          title={`${row.entidade}: ${row.registros} registros`}
+                          style={{
+                            height: `${Math.max(2, (row.registros / maxBar) * 100)}%`,
+                          }}
+                        />
+                      ))}
+                    </figure>
+                    <div className={styles.previewOnScreen}>
+                      <DataTable
+                        className={styles.previewTable}
+                        caption="Dados do relatório"
+                        rows={pageRows}
+                        columns={COLUMNS}
+                        getRowKey={(row) => row.entidade_id}
+                      />
+                      <Pagination
+                        itemLabel="registros"
+                        shownCount={pageRows.length}
+                        totalCount={rows.length}
+                        currentPage={currentPage}
+                        totalPages={totalPages}
+                        hasPrevious={currentPage > 1}
+                        hasNext={currentPage < totalPages}
+                        onPrevious={() => setPage(currentPage - 1)}
+                        onNext={() => setPage(currentPage + 1)}
+                      />
+                    </div>
+                    <div className={styles.previewOnPrint}>
+                      <DataTable
+                        className={styles.previewTable}
+                        caption="Dados do relatório"
+                        rows={rows}
+                        columns={COLUMNS}
+                        getRowKey={(row) => row.entidade_id}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <StateMessage
+                    title={
+                      filters.kind === 'Vistorias'
+                        ? 'Nenhum checklist de vistoria registrado.'
+                        : 'Sem dados registrados para o período selecionado.'
+                    }
                   />
-                </div>
+                )}
               </>
             )}
           </div>
