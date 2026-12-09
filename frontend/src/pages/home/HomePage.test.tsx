@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { maintenanceService } from '@/pages/manutencoes/services/maintenanceService'
 import type { Maintenance } from '@/pages/manutencoes/types/maintenance'
+import { getReport } from '@/pages/relatorios/reportService'
 import { listTrackedTrips } from '@/pages/requests/monitoramento/services/trackedTripService'
 import type { TrackedTrip } from '@/pages/requests/types'
 import { getVehicles } from '@/pages/vehicles/services/vehicleService'
@@ -23,6 +24,9 @@ vi.mock('@/pages/vehicles/services/vehicleService', () => ({
 vi.mock('@/pages/manutencoes/services/maintenanceService', () => ({
   maintenanceService: { list: vi.fn<typeof maintenanceService.list>() },
 }))
+vi.mock('@/pages/relatorios/reportService', () => ({
+  getReport: vi.fn<typeof getReport>(),
+}))
 vi.mock('@/pages/requests/monitoramento/services/trackedTripService', () => ({
   listTrackedTrips: vi.fn<typeof listTrackedTrips>(),
 }))
@@ -35,6 +39,7 @@ const ALL_PERMISSIONS = [
   'motoristas:ler',
   'manutencoes:ler',
   'viagens:gerenciar',
+  'abastecimentos:ler',
 ]
 
 function vehicle(id: string, status: Vehicle['status']): Vehicle {
@@ -160,6 +165,7 @@ beforeEach(() => {
   vi.mocked(getVehicles).mockResolvedValue(dashboardVehicles)
   vi.mocked(getAlertSummary).mockResolvedValue(ALERTS)
   vi.mocked(getWeeklyTrips).mockResolvedValue(WEEKLY_TRIPS)
+  vi.mocked(getReport).mockResolvedValue([])
   vi.mocked(maintenanceService.list).mockResolvedValue([
     maintenance('1', '2026-11-18'),
     maintenance('2', '2026-11-20'),
@@ -261,6 +267,40 @@ test('gráfico de utilização tem descrição acessível com o valor de cada di
     /Gráfico de barras das viagens realizadas nos últimos 7 dias/,
   )
   expect(chart).toHaveAccessibleName(/quarta-feira \(hoje\): 16 viagens/)
+})
+
+test('mostra os registros do mês mesmo quando ainda não há viagens concluídas na semana', async () => {
+  vi.mocked(getWeeklyTrips).mockResolvedValue({
+    ...WEEKLY_TRIPS,
+    days: WEEKLY_TRIPS.days.map(({ date }) => ({ date, trips: 0 })),
+  })
+  vi.mocked(getReport).mockImplementation(async ({ kind }) => [
+    {
+      entidade_id: 'v1',
+      entidade: 'ABC-1234',
+      registros: kind === 'Viagens' ? 7 : kind === 'Manutenção' ? 5 : 6,
+      quilometros: kind === 'Viagens' ? 0 : null,
+      litros: kind === 'Combustível' ? '140' : null,
+      custo: kind === 'Combustível' ? '760' : null,
+    },
+  ])
+
+  renderHome()
+  const monthly = within(
+    await screen.findByRole('region', { name: 'Atividade deste mês' }),
+  )
+  expect(monthly.getByRole('link', { name: /Viagens registradas/ })).toHaveTextContent(
+    '7',
+  )
+  expect(
+    monthly.getByRole('link', { name: /Manutenções registradas/ }),
+  ).toHaveTextContent('5')
+  expect(
+    monthly.getByRole('link', { name: /Abastecimentos registrados/ }),
+  ).toHaveTextContent('140 L')
+  expect(screen.getByText('Nenhuma viagem concluída nos últimos 7 dias.')).toBeVisible()
+  expect(getReport).toHaveBeenCalledTimes(3)
+  expect(getReport).toHaveBeenCalledWith({ kind: 'Combustível', period: 'Este mês' })
 })
 
 test('alertas da frota mostram só os alertas existentes, cada um com seu destino', async () => {
@@ -454,6 +494,7 @@ test('sem permissão de manutenções, os blocos de alertas e manutenções fica
   expect(screen.queryByText('Alertas operacionais')).not.toBeInTheDocument()
   expect(getAlertSummary).not.toHaveBeenCalled()
   expect(maintenanceService.list).not.toHaveBeenCalled()
+  expect(getReport).not.toHaveBeenCalled()
 })
 
 test('sem permissão de veículos, os blocos da frota ficam ocultos', async () => {
