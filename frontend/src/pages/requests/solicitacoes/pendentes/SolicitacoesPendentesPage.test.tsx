@@ -22,6 +22,8 @@ beforeEach(() => {
               setor_nome: 'Operacional',
               flag_urgencia: true,
               data_necessidade: '2026-12-01T12:00:00Z',
+              criado_em: '2026-12-01T12:00:00Z',
+              status: path.includes('status=Recusada') ? 'Recusada' : 'Registrada',
             },
           ],
           total,
@@ -44,6 +46,12 @@ test('lista SVO consulta os atendimentos em todas as páginas', async () => {
     await screen.findByRole('heading', { name: 'Solicitações SVO Pendentes' }),
   ).toBeVisible()
   expect(api).toHaveBeenCalledWith('/svo/atendimentos?pagina=1&limite=5')
+  expect(
+    await screen.findByRole('link', { name: 'Analisar solicitação #11111111' }),
+  ).toHaveAttribute('href', `/viagens/atendimento-svo/${id}`)
+  expect(
+    screen.queryByRole('link', { name: /Ver detalhes da solicitação/ }),
+  ).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Ver exemplos' }))
   expect(screen.getByText('Demonstração')).toBeVisible()
   await userEvent.click(screen.getByRole('button', { name: 'Ver solicitações reais' }))
@@ -62,10 +70,24 @@ test('lista SVO vazia mostra dois exemplos com links para os detalhes', async ()
   expect(screen.getAllByRole('article')).toHaveLength(2)
   expect(screen.queryByText(/importante/i)).not.toBeInTheDocument()
   expect(
-    screen.getByRole('link', { name: 'Ver detalhes da solicitação #SVO-01' }),
+    screen.getByRole('link', { name: 'Analisar solicitação #SVO-01' }),
   ).toHaveAttribute('href', '/viagens/atendimento-svo/exemplo-svo-01')
+  expect(
+    screen.queryByRole('link', { name: /Ver detalhes da solicitação/ }),
+  ).not.toBeInTheDocument()
   expect(api).toHaveBeenCalledTimes(1)
 })
+
+test('atendimento SVO recusado mantém o acesso aos detalhes', async () => {
+  mount('/viagens/solicitacoes?tipo=SVO&status=Recusada')
+  expect(
+    await screen.findByRole('link', { name: 'Ver detalhes da solicitação #11111111' }),
+  ).toHaveAttribute('href', `/viagens/atendimento-svo/${id}`)
+  expect(
+    screen.queryByRole('link', { name: /Analisar solicitação/ }),
+  ).not.toBeInTheDocument()
+})
+
 test('consulta pendentes reais e abre detalhes pelo UUID, sem ações simuladas', async () => {
   mount()
   expect(await screen.findByText('Maria Real')).toBeInTheDocument()
