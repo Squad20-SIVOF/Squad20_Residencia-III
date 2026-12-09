@@ -209,7 +209,7 @@ test('abre os detalhes e a atribuição pelo exemplo SVO e volta à lista', asyn
   expect(await screen.findByText('Demonstração')).toBeVisible()
   await user.click(
     await screen.findByRole('link', {
-      name: 'Ver detalhes da solicitação #SVO-01',
+      name: 'Analisar solicitação #SVO-01',
     }),
   )
   expect(
