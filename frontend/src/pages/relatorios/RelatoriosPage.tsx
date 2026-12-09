@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ClipboardCheck, FileDown, Fuel, Route, Users, Wrench } from 'lucide-react'
+import { ClipboardCheck, Fuel, Route, Users, Wrench } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { PageHeader } from '@/components/PageHeader'
 import { Pagination, TABLE_PAGE_SIZE } from '@/components/Pagination'
@@ -214,15 +214,7 @@ export function RelatoriosPage() {
         title="Exportação de Relatórios"
         subtitle="Consulte e exporte dados registrados no sistema"
       />
-      <Toolbar
-        className={styles.filters}
-        label="Filtros do relatório"
-        onSubmit={(event) => {
-          event.preventDefault()
-          setMessage('')
-          result.reload()
-        }}
-      >
+      <Toolbar className={styles.filters} label="Filtros do relatório">
         <SelectField<ReportFilters['period']>
           label="Período"
           value={filters.period}
@@ -249,13 +241,6 @@ export function RelatoriosPage() {
             setPrintPending(false)
           }}
         />
-        <Button
-          type="submit"
-          isLoading={result.status === 'loading'}
-          iconStart={<FileDown size={16} />}
-        >
-          Gerar Relatório
-        </Button>
       </Toolbar>
 
       <div className={styles.columns}>

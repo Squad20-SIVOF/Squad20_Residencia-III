@@ -9,7 +9,13 @@
 }
 
 .filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   max-width: 56rem;
+
+  @container (width < 30rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .columns {
