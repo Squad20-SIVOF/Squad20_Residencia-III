@@ -375,8 +375,9 @@ test('abre a exportação de relatórios pelo menu com a configuração padrão'
     period: 'Mês anterior',
   })
   expect(await screen.findByText('Dados do sistema · ABC-1234')).toBeVisible()
-  await user.click(screen.getByRole('button', { name: 'Gerar Relatório' }))
-  expect(await screen.findByText('Dados do sistema · ABC-1234')).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Gerar Relatório' }),
+  ).not.toBeInTheDocument()
 })
 
 test('imprime o relatório do cartão escolhido no primeiro clique após carregar os dados', async () => {
