@@ -20,6 +20,13 @@ export interface WeeklyTrips {
   dailyGoal: number | null
 }
 
+export interface MonthlyReportTotals {
+  records: number
+  kilometers: number
+  liters: number
+  cost: number
+}
+
 /** Dados brutos que alimentam o dashboard. */
 export interface DashboardData {
   vehicles: DashboardSection<Vehicle[]>
@@ -27,6 +34,11 @@ export interface DashboardData {
   maintenances: DashboardSection<Maintenance[]>
   trips: DashboardSection<TrackedTrip[]>
   weeklyTrips: DashboardSection<WeeklyTrips>
+  monthly: {
+    trips: DashboardSection<MonthlyReportTotals>
+    maintenances: DashboardSection<MonthlyReportTotals>
+    fuel: DashboardSection<MonthlyReportTotals>
+  }
 }
 
 export const ALERT_KINDS = ['cnh', 'manutencao'] as const

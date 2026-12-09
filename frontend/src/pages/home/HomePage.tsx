@@ -10,7 +10,7 @@ import { StateMessage } from '@/components/StateMessage'
 import type { StatCardProps } from '@/components/StatCard'
 import { useAsync } from '@/hooks/useAsync'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { formatLongDate } from '@/utils/format'
+import { formatCurrency, formatDecimal, formatKm, formatLongDate } from '@/utils/format'
 import { AlertsCard } from './components/AlertsCard'
 import { AvailabilityCard } from './components/AvailabilityCard'
 import { FleetTodayCard } from './components/FleetTodayCard'
@@ -20,7 +20,7 @@ import { SectionErrorCard } from './components/SectionErrorCard'
 import { UtilizationCard } from './components/UtilizationCard'
 import { useDashboard } from './hooks/useDashboard'
 import { getRequesterDashboard } from './services/requesterDashboardService'
-import type { DashboardData } from './types'
+import type { DashboardData, MonthlyReportTotals } from './types'
 import {
   buildFleetAlerts,
   buildNextActions,
@@ -35,6 +35,37 @@ import styles from './HomePage.module.scss'
 
 const UNAVAILABLE = '—'
 
+const monthlyCards: {
+  source: keyof DashboardData['monthly']
+  label: string
+  to: string
+  variant: StatCardProps['variant']
+  detail: (totals: MonthlyReportTotals) => string
+}[] = [
+  {
+    source: 'trips',
+    label: 'Viagens registradas',
+    to: '/viagens',
+    variant: 'info',
+    detail: ({ kilometers }) => `${formatKm(kilometers)} em viagens concluídas`,
+  },
+  {
+    source: 'maintenances',
+    label: 'Manutenções registradas',
+    to: '/manutencoes',
+    variant: 'warning',
+    detail: ({ cost }) => `${formatCurrency(cost)} em custos registrados`,
+  },
+  {
+    source: 'fuel',
+    label: 'Abastecimentos registrados',
+    to: '/abastecimentos',
+    variant: 'success',
+    detail: ({ liters, cost }) =>
+      `${formatDecimal(liters, 2)} L · ${formatCurrency(cost)}`,
+  },
+]
+
 interface DashboardContentProps {
   data: DashboardData
   permissions: string[]
@@ -46,12 +77,29 @@ function DashboardContent({ data, permissions, today, onRetry }: DashboardConten
   const notificationsEnabled = useFeatureFlag('gestor_notificacoes')
   const driversEnabled = useFeatureFlag('gestor_motoristas')
   const reportsEnabled = useFeatureFlag('gestor_relatorios')
+  const fuelEnabled = useFeatureFlag('gestor_abastecimentos')
   const canOpenDrivers =
     driversEnabled &&
     permissions.some((permission) =>
       ['motoristas:ler', 'motoristas:gerenciar'].includes(permission),
     )
   const { vehicles, alerts, maintenances, trips, weeklyTrips } = data
+  const monthCards: StatCardProps[] = monthlyCards.flatMap(
+    ({ source, label, to, variant, detail }) => {
+      const section = data.monthly[source]
+      if (section.status === 'forbidden') return []
+      return [
+        {
+          label,
+          variant,
+          ...(source !== 'fuel' || fuelEnabled ? { to } : {}),
+          value: section.status === 'ok' ? section.data.records : UNAVAILABLE,
+          detail:
+            section.status === 'ok' ? detail(section.data) : 'Não foi possível carregar',
+        },
+      ]
+    },
+  )
   const fleet = vehicles.status === 'ok' ? summarizeFleet(vehicles.data) : null
   const tripSummary = trips.status === 'ok' ? summarizeTrips(trips.data) : null
   const openAlerts = alerts.status === 'ok' ? countOpenAlerts(alerts.data) : null
@@ -174,6 +222,13 @@ function DashboardContent({ data, permissions, today, onRetry }: DashboardConten
           columns={cards.length === 4 ? 4 : 3}
         />
       </section>
+
+      {monthCards.length > 0 && (
+        <section className={styles.monthly} aria-labelledby="dashboard-activity">
+          <h2 id="dashboard-activity">Atividade deste mês</h2>
+          <StatGrid label="Registros do mês" cards={monthCards} />
+        </section>
+      )}
 
       <div
         className={styles.panels}

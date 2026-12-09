@@ -19,6 +19,19 @@
   }
 }
 
+.monthly {
+  display: grid;
+  gap: $space-2;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    color: $color-primary;
+    font-size: $font-size-body;
+    font-weight: 600;
+  }
+}
+
 // Celular: uma coluna, na ordem do código. Desktop: duas colunas como no Figma.
 .panels {
   display: grid;

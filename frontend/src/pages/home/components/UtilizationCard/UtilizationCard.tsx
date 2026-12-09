@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Badge } from '@/components/Badge'
 import { Card } from '@/components/Card'
+import { StateMessage } from '@/components/StateMessage'
 import { classNames } from '@/utils/classNames'
 import { formatDecimal } from '@/utils/format'
 import type { FleetUtilization } from '../../types'
@@ -16,16 +17,24 @@ export interface UtilizationCardProps {
 const SLOT_WIDTH = 100
 const BAR_WIDTH = 56
 const PLOT_HEIGHT = 100
+const TITLE = 'Utilização da frota · últimos 7 dias'
 
 export function UtilizationCard({ utilization, className }: UtilizationCardProps) {
   const captionId = useId()
+  if (utilization.weeklyTotal === 0)
+    return (
+      <Card title={TITLE} className={className}>
+        <StateMessage title="Nenhuma viagem concluída nos últimos 7 dias." />
+      </Card>
+    )
+
   const { bars, scaleMax, ticks, dailyAverage, dailyGoal, variationPercent } = utilization
   const average = `${formatDecimal(dailyAverage)} viagens`
   const toY = (value: number) => PLOT_HEIGHT - (value / scaleMax) * PLOT_HEIGHT
 
   return (
     <Card
-      title="Utilização da frota · últimos 7 dias"
+      title={TITLE}
       action={<Badge variant="info">Viagens realizadas</Badge>}
       className={className}
     >
