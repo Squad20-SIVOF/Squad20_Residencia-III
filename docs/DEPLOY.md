@@ -75,6 +75,21 @@ A migração do frontend não altera o backend nem move o banco. O [serviço Ren
 
 Configuração: pasta `backend`, build `HUSKY=0 npm ci --include=dev && npm run build`, início `npm start`, health check `/health` e Node conforme `backend/.nvmrc`. Não habilite outro auto-deploy sem revisar se publicaria antes dos checks ou geraria deploys duplicados.
 
+### Busca de endereços e cálculo de rotas
+
+O backend do Render chama o Geoapify diretamente pela internet. Ele não depende do Docker local nem de uma VM de roteamento estar ligada. Para manter a busca e o preview funcionando no deploy, configure no ambiente do serviço `frotamanager-api`:
+
+| Variável | Valor |
+| --- | --- |
+| `ROUTING_PROVIDER` | `geoapify` |
+| `GEOAPIFY_API_KEY` | Chave da conta Geoapify, cadastrada como segredo no Render |
+
+Depois de salvar as variáveis, reinicie ou faça novo deploy da API. A chave fica somente no Render/backend: não a coloque em `VITE_*`, no Cloudflare Pages, no código React ou em arquivos versionados. O Cloudflare Pages usa `FRONTEND_API_URL=https://frotamanager-api.onrender.com`, e o navegador consulta a API; é a API que usa a chave para geocodificação e cálculo da rota.
+
+O Docker local é independente dessa hospedagem e usa Nominatim e OSRM de código aberto em containers no perfil de roteamento local. Não é necessário configurar Geoapify no Compose. Se o Docker estiver desligado, o ambiente local não atende; os domínios publicados continuam usando Cloudflare, Render e a configuração do Render.
+
+GPS do motorista é outra integração: usa a permissão de localização do navegador/celular e envia as coordenadas à API. Não depende da chave Geoapify nem do Docker local. O mapa também carrega tiles externos e precisa de internet. Geocoding e cálculo de rota dependem da cota e disponibilidade do provedor Geoapify.
+
 Valide [a saúde da API](https://frotamanager-api.onrender.com/health), login e uma operação autorizada. Health 200 não comprova que todas as migrations e operações funcionam. `ENABLE_PANEL_DEMO` deve ficar ausente ou `false` em produção.
 
 ## Neon e migrations
