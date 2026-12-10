@@ -20,6 +20,7 @@ if ($LASTEXITCODE -ne 0) {
   throw "Docker Engine indisponivel. Abra o Docker Desktop, aguarde ficar pronto e execute este script novamente."
 }
 
+if (-not (Test-Path $localPbfPath) -or (Get-Item $localPbfPath).Length -lt 1MB) {
 if ((Test-Path $pbfPath) -and (Get-Item $pbfPath).Length -lt 400MB -and -not (Test-Path $pbfPartPath)) {
   Move-Item -LiteralPath $pbfPath -Destination $pbfPartPath
 }
@@ -59,6 +60,9 @@ if (-not (Test-Path $localPbfPath) -or (Get-Item $localPbfPath).Length -lt 1MB) 
   Move-Item -LiteralPath $localPbfTempPath -Destination $localPbfPath -Force
 }
 
+} else {
+  Write-Host "O recorte PBF de Sergipe ja existe; pulando download e recorte regional."
+}
 if (-not (Test-Path (Join-Path $dataDir "sergipe.osrm"))) {
   docker run --rm -t -v $mount $osrmImage osrm-extract -p /opt/car.lua /data/sergipe.osm.pbf
   if ($LASTEXITCODE -ne 0) { throw "Falha no osrm-extract." }

@@ -18,36 +18,36 @@ docker info --format '{{.ServerVersion}}' >/dev/null || {
 mkdir -p "$data_dir"
 cd "$repo_root"
 
-pbf_part="$data_dir/nordeste-latest.osm.pbf.part"
-if [[ -s "$data_dir/nordeste-latest.osm.pbf" && $(stat -c '%s' "$data_dir/nordeste-latest.osm.pbf") -lt 419430400 && ! -e "$pbf_part" ]]; then
-  mv "$data_dir/nordeste-latest.osm.pbf" "$pbf_part"
-fi
-
-if [[ -e "$pbf_part" && $(stat -c '%s' "$pbf_part") -ge 419430400 ]]; then
-  mv "$pbf_part" "$data_dir/nordeste-latest.osm.pbf"
-fi
-
-if [[ ! -s "$data_dir/nordeste-latest.osm.pbf" || $(stat -c '%s' "$data_dir/nordeste-latest.osm.pbf") -lt 419430400 ]]; then
-  echo "Baixando dados OpenStreetMap do Nordeste (centenas de MB)..."
-  docker run --rm -v "$data_dir:/data" curlimages/curl:8.12.1 \
-    --fail --location --retry 3 --connect-timeout 12 --continue-at - \
-    --output /data/nordeste-latest.osm.pbf.part "$pbf_url"
-  [[ -s "$pbf_part" && $(stat -c '%s' "$pbf_part") -ge 419430400 ]] || {
-    echo "O PBF do Nordeste ficou incompleto." >&2
-    exit 1
-  }
-  mv "$pbf_part" "$data_dir/nordeste-latest.osm.pbf"
-fi
-
-if [[ ! -s "$data_dir/sergipe.geojson" ]]; then
-  echo "Baixando o limite estadual oficial do IBGE..."
-  docker run --rm -v "$data_dir:/data" curlimages/curl:8.12.1 \
-    --fail --location --retry 3 --connect-timeout 12 \
-    --output /data/sergipe.geojson.part "$boundary_url"
-  mv "$data_dir/sergipe.geojson.part" "$data_dir/sergipe.geojson"
-fi
-
 if [[ ! -s "$data_dir/sergipe.osm.pbf" || $(stat -c '%s' "$data_dir/sergipe.osm.pbf") -lt 1048576 ]]; then
+  pbf_part="$data_dir/nordeste-latest.osm.pbf.part"
+  if [[ -s "$data_dir/nordeste-latest.osm.pbf" && $(stat -c '%s' "$data_dir/nordeste-latest.osm.pbf") -lt 419430400 && ! -e "$pbf_part" ]]; then
+    mv "$data_dir/nordeste-latest.osm.pbf" "$pbf_part"
+  fi
+
+  if [[ -e "$pbf_part" && $(stat -c '%s' "$pbf_part") -ge 419430400 ]]; then
+    mv "$pbf_part" "$data_dir/nordeste-latest.osm.pbf"
+  fi
+
+  if [[ ! -s "$data_dir/nordeste-latest.osm.pbf" || $(stat -c '%s' "$data_dir/nordeste-latest.osm.pbf") -lt 419430400 ]]; then
+    echo "Baixando dados OpenStreetMap do Nordeste (centenas de MB)..."
+    docker run --rm -v "$data_dir:/data" curlimages/curl:8.12.1 \
+      --fail --location --retry 3 --connect-timeout 12 --continue-at - \
+      --output /data/nordeste-latest.osm.pbf.part "$pbf_url"
+    [[ -s "$pbf_part" && $(stat -c '%s' "$pbf_part") -ge 419430400 ]] || {
+      echo "O PBF do Nordeste ficou incompleto." >&2
+      exit 1
+    }
+    mv "$pbf_part" "$data_dir/nordeste-latest.osm.pbf"
+  fi
+
+  if [[ ! -s "$data_dir/sergipe.geojson" ]]; then
+    echo "Baixando o limite estadual oficial do IBGE..."
+    docker run --rm -v "$data_dir:/data" curlimages/curl:8.12.1 \
+      --fail --location --retry 3 --connect-timeout 12 \
+      --output /data/sergipe.geojson.part "$boundary_url"
+    mv "$data_dir/sergipe.geojson.part" "$data_dir/sergipe.geojson"
+  fi
+
   echo "Construindo Osmium e recortando a malha de Sergipe..."
   docker build -f infra/routing/osmium.Dockerfile -t "$osmium_image" .
   rm -f "$data_dir/sergipe.osm.pbf" "$data_dir/sergipe.tmp.osm.pbf"
@@ -62,8 +62,9 @@ if [[ ! -s "$data_dir/sergipe.osm.pbf" || $(stat -c '%s' "$data_dir/sergipe.osm.
     exit 1
   }
   mv "$data_dir/sergipe.tmp.osm.pbf" "$data_dir/sergipe.osm.pbf"
+else
+  echo "O recorte PBF de Sergipe já existe; pulando download e recorte regional."
 fi
-
 if [[ ! -s "$data_dir/sergipe.osrm" ]]; then
   echo "Preparando o grafo OSRM (pode levar alguns minutos)..."
   docker run --rm -t -v "$data_dir:/data" "$osrm_image" \
