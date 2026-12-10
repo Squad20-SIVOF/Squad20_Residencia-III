@@ -1,57 +1,186 @@
-version: '3.8'
+name: sivof
 
 services:
-  # Serviço do Banco de Dados (PostgreSQL)
   db:
-    image: postgres:15-alpine
-    container_name: postgres_db
-    restart: always
+    image: postgres:17.9-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_DB: sivof_dev
+      POSTGRES_USER: sivof
+      POSTGRES_PASSWORD: sivof_local_only
     ports:
-      - "0.0.0.0:5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    networks:
-      - app_network
+      - sivof-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      test: ["CMD-SHELL", "pg_isready -U sivof -d sivof_dev"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 20
 
-  # Serviço do Backend (Node.js)
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    image: sivof-backend:local
+    environment:
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+    command:
+      - ./node_modules/.bin/node-pg-migrate
+      - -j
+      - sql
+      - -m
+      - migrations
+      - up
+      - --check-order=false
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: node_backend
-    restart: always
-    ports:
-      - "${BACKEND_PORT:-3000}:3000"
+      target: runtime
+    image: sivof-backend:local
+    restart: unless-stopped
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME}
-      DATABASE_URL: postgresql://${DB_USER}:${DB_PASSWORD}@db:5432/${DB_NAME}?schema=public
-    # Executa o script de migration e depois inicia o servidor Node
-    command: sh -c "npm run migrate:up && npm run dev"
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+      CORS_ORIGINS: http://localhost:5173,http://localhost:5175
+      ROUTING_PROVIDER: gateway
+      GEOCODING_BASE_URL: ${DOCKER_GEOCODING_BASE_URL:-https://nominatim.openstreetmap.org}
+      ROUTING_ENGINE_URL: ${DOCKER_ROUTING_ENGINE_URL:-https://router.project-osrm.org}
+      ROUTING_TIMEOUT_MS: ${ROUTING_TIMEOUT_MS:-8000}
+      ROUTING_USER_AGENT: ${ROUTING_USER_AGENT:-SIVOF/1.0 (local development)}
+      ROUTING_SERVICE_TOKEN: ${DOCKER_ROUTING_SERVICE_TOKEN:-}
+      EMAIL_ALERTS_ENABLED: ${EMAIL_ALERTS_ENABLED:-false}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-FrotaManager}
+      MAINTENANCE_INTERVAL_KM: ${MAINTENANCE_INTERVAL_KM:-10000}
+      MAINTENANCE_WARN_KM: ${MAINTENANCE_WARN_KM:-500}
+    ports:
+      - "127.0.0.1:${DOCKER_API_PORT:-3001}:3000"
     depends_on:
-      db:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  manager:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: gestor
+        VITE_API_URL: /api
+    image: sivof-manager:local
+    restart: unless-stopped
+    environment:
+      BACKEND_UPSTREAM: backend:3000
+      NGINX_ENVSUBST_FILTER: BACKEND_UPSTREAM
+    ports:
+      - "127.0.0.1:${DOCKER_MANAGER_PORT:-4173}:80"
+    depends_on:
+      backend:
         condition: service_healthy
-    networks:
-      - app_network
 
-# Volumes para persistência de dados
+  driver:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        APP: motorista
+        VITE_API_URL: /api
+    image: sivof-driver:local
+    restart: unless-stopped
+    environment:
+      BACKEND_UPSTREAM: backend:3000
+      NGINX_ENVSUBST_FILTER: BACKEND_UPSTREAM
+    ports:
+      - "127.0.0.1:${DOCKER_DRIVER_PORT:-4175}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  nominatim:
+    profiles: [local-geocoder]
+    image: mediagis/nominatim:5.3.3
+    restart: unless-stopped
+    mem_limit: 3g
+    memswap_limit: 4g
+    cpus: 2
+    environment:
+      PBF_PATH: /data/sergipe.osm.pbf
+      UPDATE_MODE: none
+      THREADS: ${NOMINATIM_THREADS:-1}
+      GUNICORN_WORKERS: 1
+      WARMUP_ON_STARTUP: "false"
+      POSTGRES_SHARED_BUFFERS: 256MB
+      POSTGRES_MAINTENANCE_WORK_MEM: 256MB
+      POSTGRES_AUTOVACUUM_WORK_MEM: 128MB
+      POSTGRES_WORK_MEM: 16MB
+      POSTGRES_EFFECTIVE_CACHE_SIZE: 1GB
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infra/routing/data:/data:ro
+      - nominatim-data:/var/lib/postgresql/16/main
+      - nominatim-flatnode:/nominatim/flatnode
+    shm_size: 256mb
+
+  osrm:
+    profiles: [local-routing]
+    image: ghcr.io/project-osrm/osrm-backend:v26.11.0-debian
+    restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 768m
+    cpus: 1
+    command: osrm-routed --algorithm mld --threads 1 /data/sergipe.osrm
+    ports:
+      - "127.0.0.1:${OSRM_HOST_PORT:-5000}:5000"
+    volumes:
+      - ./infra/routing/data:/data:ro
+
+  tools:
+    profiles: [tools]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: tools
+    image: sivof-backend-tools:local
+    environment:
+      DATABASE_URL: postgresql://sivof:sivof_local_only@db:5432/sivof_dev
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrador local}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  e2e:
+    profiles: [e2e]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.e2e
+    image: sivof-frontend-e2e:local
+    environment:
+      CI: "true"
+    restart: "no"
+
 volumes:
-  postgres_data:
-
-# Rede interna
-networks:
-  app_network:
-    driver: bridge
+  sivof-db-data:
+  nominatim-data:
+  nominatim-flatnode:

@@ -65,7 +65,7 @@ docker compose --project-name sivof-routing-hosted --profile local-geocoder --pr
 
 O modo de teste pode usar as APIs públicas do Nominatim e do OSRM, sem executar containers. Assim, evita importar os dados do mapa localmente. As APIs são gratuitas, têm capacidade limitada, podem enviar endereços e coordenadas a serviços externos e não oferecem garantia de disponibilidade. O backend limita cada integração pública a uma chamada por segundo e mantém cache em memória para geocodificação. Use apenas para desenvolvimento e testes; não dependa dos servidores de demonstração em produção. Confira as [regras do Nominatim](https://operations.osmfoundation.org/policies/nominatim/) e as [regras do servidor de demonstração OSRM](https://github.com/Project-OSRM/osrm-backend/wiki/Demo-server).
 
-O setup continua permitindo Nominatim próprio, caso necessário. A Geofabrik publica o recorte OpenStreetMap do Nordeste, atualmente com aproximadamente 426 MB; o setup usa a malha oficial do IBGE para recortar somente Sergipe. Os dados derivados ficam fora do Git.
+Para desenvolvimento rápido sem Docker, a API também pode consultar Nominatim e OSRM públicos; esse modo tem limites e disponibilidade externa. O setup completo descrito abaixo executa Nominatim e OSRM em containers. A Geofabrik publica o recorte OpenStreetMap do Nordeste, atualmente com aproximadamente 426 MB; o setup usa a malha oficial do IBGE para recortar somente Sergipe. Os dados derivados ficam fora do Git.
 
 ## Iniciar
 
@@ -75,12 +75,23 @@ Abra o Docker Desktop e aguarde o Engine ficar pronto. Na raiz do reposititorio,
 ./infra/routing/setup.ps1
 ```
 
-O script prepara o recorte de Sergipe, prepara a rede OSRM com o perfil de carro e inicia o OSRM. A geocodificação usa a API pública configurada no `.env` de desenvolvimento. Para optar por Nominatim local, inicie-o explicitamente com `docker compose --profile local-geocoder -f infra/routing/compose.yaml up -d` e configure `GEOCODING_BASE_URL=http://127.0.0.1:8080`.
+O script prepara o recorte de Sergipe, prepara a rede OSRM com o perfil de carro e inicia o stack completo da raiz (banco, migrations, backend, Manager, Driver, Nominatim e OSRM). A primeira importação do Nominatim leva tempo; acompanhe o log antes de testar a pesquisa de endereços.
 
 Para acompanhar a importação longa do Nominatim local:
 
 ```powershell
-docker compose -f infra/routing/compose.yaml logs -f nominatim
+docker compose --profile local-geocoder --profile local-routing logs -f nominatim
+```
+
+Depois de gerado o mapa, se for iniciar manualmente em vez de usar o script, configure no `.env` as URLs internas do Docker e suba os perfis:
+
+```dotenv
+DOCKER_GEOCODING_BASE_URL=http://nominatim:8080
+DOCKER_ROUTING_ENGINE_URL=http://osrm:5000
+```
+
+```powershell
+docker compose --profile local-geocoder --profile local-routing up --build -d
 ```
 
 Os arquivos OSM, o limite estadual e dados derivados ficam em `infra/routing/data/`, ignorados pelo Git. O PostgreSQL interno do Nominatim e o arquivo flatnode ficam em volumes Docker persistentes. As portas locais ficam expostas somente em `127.0.0.1`. Rotas que tentem sair de Sergipe podem nao ser calculadas, pois a malha local termina no limite estadual.
@@ -104,7 +115,7 @@ autoMemoryReclaim=gradual
 Estas opcoes afetam todos os ambientes WSL2. Feche o Docker Desktop, execute `wsl --shutdown` e reabra o Docker para aplicar. Se o WSL estiver travado e nao encerrar, reinicie o Windows. Depois, aplique os limites dos containers sem apagar os volumes:
 
 ```powershell
-docker compose -f infra/routing/compose.yaml up -d --force-recreate
+docker compose --profile local-geocoder --profile local-routing up -d --force-recreate
 ```
 
 O software e os dados OpenStreetMap nao exigem assinatura de API. A maquina local fornece armazenamento, processamento e energia. O uso dos dados requer a atribuicao OpenStreetMap.
@@ -132,22 +143,22 @@ Se o backend for executado dentro de um container Docker, configure as URLs para
 ## Operacao
 
 ```powershell
-docker compose -f infra/routing/compose.yaml ps
-docker compose -f infra/routing/compose.yaml logs -f
-docker compose -f infra/routing/compose.yaml down
+docker compose ps
+docker compose logs -f
+docker compose down
 ```
 
 `down` mantem os volumes persistentes; nao use `down -v` a menos que queira apagar o banco importado do Nominatim. Antes de producao, fixe versoes das imagens, planeje backups e monitoramento e configure atualizacoes dos dados OSM. O setup usa a imagem comunitaria `mediagis/nominatim-docker`; as instrucoes de Docker nao sao mantidas pelo projeto principal Nominatim.
 
 ## API e PostgreSQL locais em Docker
 
-Para iniciar uma API de desenvolvimento com um PostgreSQL descartável, sem baixar o mapa, rode na raiz do repositório:
+Para iniciar a aplicação integrada com PostgreSQL local, migrations, backend, Manager e Driver, sem baixar o mapa, rode na raiz do repositório:
 
 ```bash
-docker compose -f infra/routing/compose.yaml up -d --build db backend
+docker compose up -d --build
 ```
 
-Esse modo usa o OSRM público. Não use essa base local para dados de produção. Para preparar o OSRM local de Sergipe e iniciar também a API, rode:
+Esse modo usa Nominatim e OSRM públicos para desenvolvimento. Não use essa base local para dados de produção. Para preparar o OSRM local de Sergipe e iniciar a aplicação completa, rode:
 
 ```bash
 ./infra/routing/setup.sh
@@ -158,9 +169,12 @@ No Windows, `./infra/routing/setup.ps1` prepara o mapa e inicia os serviços loc
 Confira os serviços:
 
 ```bash
-docker compose -f infra/routing/compose.yaml ps
-curl --fail http://127.0.0.1:3000/health
+docker compose --profile local-geocoder --profile local-routing ps
+curl --fail http://127.0.0.1:3001/health
+curl --fail 'http://127.0.0.1:8080/search?q=Aracaju%2C%20Sergipe&format=jsonv2&limit=1'
 curl --fail 'http://127.0.0.1:5000/route/v1/driving/-37.0628,-10.9091;-37.0545,-10.9111?overview=false'
 ```
 
-A API e o banco ficam disponíveis apenas no computador local. Os dados do banco ficam no volume `sivof-db-data`; `docker compose down` preserva os volumes. Use `docker compose down -v` somente se quiser apagar também o banco e os índices locais.
+Se a porta local `5000` já estiver em uso, o script mantém o outro serviço rodando e publica o OSRM de Sergipe em `127.0.0.1:5001`; a API da aplicação continua usando a rede interna Docker (`osrm:5000`).
+
+A aplicação e o banco ficam disponíveis apenas no computador local. Os dados do banco ficam no volume `sivof-db-data`; `docker compose down` preserva os volumes. Use `docker compose down -v` somente se quiser apagar também o banco e os índices locais.

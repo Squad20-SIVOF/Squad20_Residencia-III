@@ -63,7 +63,7 @@ A mudança de origem não transfere a sessão salva nem a instalação PWA. Os u
 
 O mapa oficial fica no [frontend do gestor](https://frotamanager-gestor.pages.dev/viagens/monitoramento). A tela consulta `GET /viagens/acompanhamento` no Render com a sessão e a permissão `viagens:gerenciar`. Ela apresenta a rota planejada e, quando o motorista compartilha o GPS, a última posição com horário de medição. O [app do motorista](https://frotamanager-motorista.pages.dev/) usa HTTPS e a API existente.
 
-Para planejar novas viagens, use o [setup Linux do roteamento de Sergipe](../infra/routing/README.md). Ele prepara Nominatim e OSRM em uma VM e publica os serviços por um gateway HTTPS autenticado. Configure as duas URLs e `ROUTING_SERVICE_TOKEN` no Render. Uma VM Oracle Always Free atende ao perfil de recursos do setup, sujeito a capacidade na região e recuperação de instâncias ociosas. O mapa mantém os tiles do OpenStreetMap e segue a política de uso deles. [Oracle Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Política de tiles OSM](https://operations.osmfoundation.org/policies/tiles/)
+Para planejar viagens no deploy atual, configure Geoapify no Render conforme a seção [Busca de endereços e cálculo de rotas](#busca-de-endereços-e-cálculo-de-rotas). O [setup Linux do roteamento de Sergipe](../infra/routing/README.md) é uma alternativa auto-hospedada para quem tiver uma VM sempre ligada; nesse caso, o backend precisa das duas URLs HTTPS e de `ROUTING_SERVICE_TOKEN`. O mapa mantém os tiles do OpenStreetMap e segue a política de uso deles. [Política de tiles OSM](https://operations.osmfoundation.org/policies/tiles/)
 
 Se a intenção for permitir que um cliente externo veja apenas a própria viagem, crie uma rota de compartilhamento somente leitura com token de escopo e expiração. Não reutilize o endpoint atual de monitoramento da frota para acesso público.
 
@@ -74,6 +74,21 @@ A migração do frontend não altera o backend nem move o banco. O [serviço Ren
 `.github/workflows/backend-ci.yml` testa e compila o backend e, na `main` oficial, chama `RENDER_DEPLOY_HOOK_URL` com o SHA validado. O secret permanece apenas no GitHub. Resposta bem-sucedida do hook não significa publicação concluída: confira commit e status **Live** no Render.
 
 Configuração: pasta `backend`, build `HUSKY=0 npm ci --include=dev && npm run build`, início `npm start`, health check `/health` e Node conforme `backend/.nvmrc`. Não habilite outro auto-deploy sem revisar se publicaria antes dos checks ou geraria deploys duplicados.
+
+### Busca de endereços e cálculo de rotas
+
+O backend do Render chama o Geoapify diretamente pela internet. Ele não depende do Docker local nem de uma VM de roteamento estar ligada. Para manter a busca e o preview funcionando no deploy, configure no ambiente do serviço `frotamanager-api`:
+
+| Variável | Valor |
+| --- | --- |
+| `ROUTING_PROVIDER` | `geoapify` |
+| `GEOAPIFY_API_KEY` | Chave da conta Geoapify, cadastrada como segredo no Render |
+
+Depois de salvar as variáveis, reinicie ou faça novo deploy da API. A chave fica somente no Render/backend: não a coloque em `VITE_*`, no Cloudflare Pages, no código React ou em arquivos versionados. O Cloudflare Pages usa `FRONTEND_API_URL=https://frotamanager-api.onrender.com`, e o navegador consulta a API; é a API que usa a chave para geocodificação e cálculo da rota.
+
+O Docker local é independente dessa hospedagem e usa Nominatim e OSRM de código aberto em containers no perfil de roteamento local. Não é necessário configurar Geoapify no Compose. Se o Docker estiver desligado, o ambiente local não atende; os domínios publicados continuam usando Cloudflare, Render e a configuração do Render.
+
+GPS do motorista é outra integração: usa a permissão de localização do navegador/celular e envia as coordenadas à API. Não depende da chave Geoapify nem do Docker local. O mapa também carrega tiles externos e precisa de internet. Geocoding e cálculo de rota dependem da cota e disponibilidade do provedor Geoapify.
 
 Valide [a saúde da API](https://frotamanager-api.onrender.com/health), login e uma operação autorizada. Health 200 não comprova que todas as migrations e operações funcionam. `ENABLE_PANEL_DEMO` deve ficar ausente ou `false` em produção.
 
